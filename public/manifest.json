@@ -1,0 +1,23 @@
+{
+  "name": "E-WARDROBE — 韓系雜誌電子衣櫃工作室",
+  "short_name": "E-WARDROBE",
+  "description": "29CM / Ader Error 韓系雜誌風個人電子衣櫃與穿搭規劃工作室",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F2",
+  "theme_color": "#18181B",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png?v=3",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
