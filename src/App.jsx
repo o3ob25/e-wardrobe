@@ -315,6 +315,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   // Auto-outfit states & recent 3 recommendations anti-repeat memory
   const [autoOutfitLoading, setAutoOutfitLoading] = useState(false);
   const [autoOutfitNote, setAutoOutfitNote] = useState(null);
+  const [isOutfitNoteOpen, setIsOutfitNoteOpen] = useState(false);
   const [recentRecommendations, setRecentRecommendations] = useState([]);
   const recentRecommendationsRef = useRef([]);
 
@@ -1145,6 +1146,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             isSummerMode: geminiResult.isSummerMode,
             isAcIndoorMode: geminiResult.isAcIndoorMode,
           });
+          setIsOutfitNoteOpen(true);
           notify(
             pinnedItemIds.length > 0
               ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
@@ -1181,6 +1183,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         isSummerMode: localResult.isSummerMode,
         isAcIndoorMode: localResult.isAcIndoorMode,
       });
+      setIsOutfitNoteOpen(true);
       notify(
         pinnedItemIds.length > 0
           ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
@@ -1327,9 +1330,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             pinnedItemIds={pinnedItemIds}
             onTogglePinItem={handleTogglePinItem}
             onClearPinnedItems={handleClearPinnedItems}
-            seasonMode={wardrobeSeasonMode}
-            isAcIndoorMode={isAcIndoorMode}
-            onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
             canvasMode={canvasMode}
             onChangeCanvasMode={handleChangeCanvasMode}
             onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1340,11 +1340,14 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onClearCanvas={() => {
               setCanvasItems([]);
               setAutoOutfitNote(null);
+              setIsOutfitNoteOpen(false);
             }}
             onAutoOutfit={handleAutoOutfit}
             autoOutfitLoading={autoOutfitLoading}
             autoOutfitNote={autoOutfitNote}
-            onDismissOutfitNote={() => setAutoOutfitNote(null)}
+            isOutfitNoteOpen={isOutfitNoteOpen}
+            onToggleOutfitNote={() => setIsOutfitNoteOpen((v) => !v)}
+            onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
             onOpenSaveOotd={() => setShowSaveOotdModal(true)}
             onOpenAiComposite={() => setShowAiCompositeModal(true)}
             onSnapToProportion={handleSnapToProportion}
@@ -1419,9 +1422,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               pinnedItemIds={pinnedItemIds}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
-              seasonMode={wardrobeSeasonMode}
-              isAcIndoorMode={isAcIndoorMode}
-              onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
               canvasMode={canvasMode}
               onChangeCanvasMode={handleChangeCanvasMode}
               onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1432,11 +1432,14 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onClearCanvas={() => {
                 setCanvasItems([]);
                 setAutoOutfitNote(null);
+                setIsOutfitNoteOpen(false);
               }}
               onAutoOutfit={handleAutoOutfit}
               autoOutfitLoading={autoOutfitLoading}
               autoOutfitNote={autoOutfitNote}
-              onDismissOutfitNote={() => setAutoOutfitNote(null)}
+              isOutfitNoteOpen={isOutfitNoteOpen}
+              onToggleOutfitNote={() => setIsOutfitNoteOpen((v) => !v)}
+              onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
               onOpenSaveOotd={() => setShowSaveOotdModal(true)}
               onOpenAiComposite={() => setShowAiCompositeModal(true)}
               onSnapToProportion={handleSnapToProportion}

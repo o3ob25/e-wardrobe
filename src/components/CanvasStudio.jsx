@@ -147,9 +147,6 @@ export default function CanvasStudio({
   pinnedItemIds = [],
   onTogglePinItem,
   onClearPinnedItems,
-  seasonMode = 'all',
-  isAcIndoorMode = false,
-  onToggleAcIndoorMode,
   canvasMode,
   onChangeCanvasMode,
   onUpdateCanvasItem,
@@ -161,7 +158,9 @@ export default function CanvasStudio({
   onAutoOutfit,
   autoOutfitLoading,
   autoOutfitNote,
-  onDismissOutfitNote,
+  isOutfitNoteOpen = false,
+  onToggleOutfitNote,
+  onCloseOutfitNote,
   onOpenSaveOotd,
   onOpenAiComposite,
   onSnapToProportion,
@@ -741,8 +740,8 @@ export default function CanvasStudio({
             </div>
           )}
 
-          {/* Auto-Outfit Curated Styling Reason & Tips Banner */}
-          {autoOutfitNote && (
+          {/* Auto-Outfit Curated Styling Reason & Tips Floating Overlay Card */}
+          {autoOutfitNote && isOutfitNoteOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
               className="absolute bottom-3 inset-x-3 sm:inset-x-4 z-30 bg-[#18181B]/95 backdrop-blur-sm text-white p-3 border border-[#9A5B32]/50 shadow-float animate-editorial-in"
@@ -783,9 +782,10 @@ export default function CanvasStudio({
                 </div>
                 <button
                   type="button"
-                  onClick={onDismissOutfitNote}
+                  onClick={onCloseOutfitNote}
                   className="p-1 text-[#A1A1AA] hover:text-white shrink-0"
-                  aria-label="關閉搭配理由"
+                  aria-label="收起造型師點評"
+                  title="收起點評框（可隨時按下方「✨ 造型師點評」重新展開）"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -835,7 +835,7 @@ export default function CanvasStudio({
 
       {/* Bottom Studio Action Bar */}
       <div className="px-3 sm:px-4 py-2.5 pb-[calc(4.4rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        {/* Left AI Action Capsule Buttons + HK Summer AC Toggle */}
+        {/* Left AI Action Capsule Buttons + Collapsible Stylist Note Pill */}
         <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none">
           <button
             type="button"
@@ -851,27 +851,26 @@ export default function CanvasStudio({
 
           <button
             type="button"
-            role="switch"
-            aria-checked={isAcIndoorMode}
-            onClick={onToggleAcIndoorMode}
+            disabled={!autoOutfitNote}
+            aria-expanded={Boolean(autoOutfitNote && isOutfitNoteOpen)}
+            onClick={onToggleOutfitNote}
             title={
-              seasonMode === 'summer' || (weather?.temp ?? 18) >= 27
-                ? '夏日預設單穿無外套；開啟後將額外建議配搭薄長袖裇衫或輕薄外搭應對室內冷氣'
-                : '開啟後於夏日／≥27°C 穿搭中額外配搭薄長袖裇衫或輕薄外搭'
+              !autoOutfitNote
+                ? '點擊左側「✨ 一鍵為我搭配」生成造型後即可查看或收起造型師點評'
+                : isOutfitNoteOpen
+                ? '收起畫布底部的造型師推薦點評框，還原完整無遮擋畫布'
+                : '重新展開畫布底部的造型師推薦點評框'
             }
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-all whitespace-nowrap ${
-              isAcIndoorMode
-                ? 'bg-[#3B4D61] text-white border-[#3B4D61] shadow-sm'
-                : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B] hover:text-[#18181B]'
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap ${
+              !autoOutfitNote
+                ? 'bg-[#EFECE5] text-[#A1A1AA] border-[#E2DFD7] cursor-not-allowed opacity-65'
+                : isOutfitNoteOpen
+                ? 'bg-[#F4EAE2] text-[#7C4421] border-[#9A5B32] hover:bg-[#EAD7C7] shadow-sm'
+                : 'bg-white text-[#18181B] border-[#18181B]/30 hover:border-[#9A5B32] hover:text-[#9A5B32]'
             }`}
           >
-            <span>❄️ 冷氣房／室內多</span>
-            <span
-              className={`font-mono text-[9.5px] px-1 py-0.2 rounded-full ${
-                isAcIndoorMode ? 'bg-white/20 text-white' : 'bg-[#F0EDE6] text-[#71717A]'
-              }`}
-            >
-              {isAcIndoorMode ? 'ON' : 'OFF'}
+            <span>
+              {autoOutfitNote && isOutfitNoteOpen ? '✨ 收起點評 ▴' : '✨ 造型師點評 ▾'}
             </span>
           </button>
 
