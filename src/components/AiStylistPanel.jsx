@@ -41,6 +41,7 @@ export default function AiStylistPanel({
   seasonMode = 'all',
   isAcIndoorMode = false,
   onToggleAcIndoorMode,
+  isSmartCasual = false,
   onTogglePinItem,
   onClearPinnedItems,
   weather,
@@ -194,6 +195,7 @@ export default function AiStylistPanel({
       recentHistory,
       seasonMode,
       isAcIndoorMode,
+      isSmartCasual,
       userQuestion: chatInput.trim(),
     });
 
@@ -253,6 +255,7 @@ export default function AiStylistPanel({
         recentHistory,
         seasonMode,
         isAcIndoorMode,
+        isSmartCasual,
         userMessage: question,
         chatHistory: messages.filter((m) => m.id !== 'welcome'),
       });

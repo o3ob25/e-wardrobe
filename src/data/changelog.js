@@ -1,12 +1,25 @@
 /**
- * E-WARDROBE 完整更新日誌資料（繁體中文・香港書面語）
- * 由專案首日 Initial Commit (d285a6f) 至今，按時間倒序（最新在最頂）與根目錄 CHANGELOG.md 同步維護。
+ * E-WARDROBE 完整更新日誌資料（繁體中文・香港書面語｜0.x.x Beta 版本制式）
+ * 由專案首日 Initial Commit (d285a6f, 0.1.0) 至今按時間倒序排列（最新在最頂），並與根目錄 CHANGELOG.md 同步維護。
  */
 export const CHANGELOG_ENTRIES = [
   {
-    version: 'v1.7.1',
-    date: '2026-12-09 00:20',
+    version: '0.19.0',
+    stage: 'Beta',
+    date: '2026-12-09 00:30',
     commit: '最新',
+    title: '新增「Smart Casual」風格開關、日常街頭混搭演算法與 0.x.x Beta 版本制式',
+    changes: [
+      '於穿搭畫布上方「IG 平鋪／29CM」排版切換按鈕正下方新增「👔 Smart Casual」膠囊形風格開關（預設關閉為日常出街模式；開啟呈實心高亮，關閉呈低調線框）。',
+      '優化日常模式下西裝外套與西褲／休閒長褲的 High-Low City Boy 街頭混搭演算法（徹底去返工感）：西裝外套強制配搭衛衣／T 裇、牛仔／工裝／運動棉褲與運動鞋，西褲配搭街頭上衣與運動鞋，並嚴禁選用領呔；開啟 Smart Casual 後解鎖西裝外套搭裇衫、領呔及西褲配皮鞋／靴款等斯文層次。',
+      '將全站更新日誌及系統版本號統一改為由 0.1.0 遞增至 0.19.0 的 0.x.x Beta 編號制式，並於設定視窗清晰呈現 Beta 版本標籤。',
+    ],
+  },
+  {
+    version: '0.18.0',
+    stage: 'Beta',
+    date: '2026-12-09 00:20',
+    commit: 'b134304',
     title: '優化畫布底部工具列與造型師點評收放互動',
     changes: [
       '移除畫布底部重複的「❄️ 冷氣房／室內多」按鈕（完整保留右側 AI 造型師面板內之冷氣房模式控制項）。',
@@ -14,7 +27,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.7.0',
+    version: '0.17.0',
+    stage: 'Beta',
     date: '2026-12-09 00:05',
     commit: '99d27ff',
     title: '介面精簡、平鋪排版修復與「設定／更新日誌」視窗',
@@ -25,7 +39,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.6.0',
+    version: '0.16.0',
+    stage: 'Beta',
     date: '2026-12-08 23:44',
     commit: 'b2b3040',
     title: '全站香港繁體書面語與電商級雙層衣櫃分類系統',
@@ -36,7 +51,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.5.2',
+    version: '0.15.0',
+    stage: 'Beta',
     date: '2026-12-08 21:33',
     commit: 'b195fbb',
     title: '修復 AI 層次平鋪效果圖生圖模型錯誤與動態偵測備援',
@@ -46,7 +62,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.5.1',
+    version: '0.14.0',
+    stage: 'Beta',
     date: '2026-12-08 20:28',
     commit: 'ea2eca1',
     title: '植入專業男裝穿搭憲法與放寬氣溫候選池',
@@ -56,7 +73,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.5.0',
+    version: '0.13.0',
+    stage: 'Beta',
     date: '2026-12-08 20:20',
     commit: '4553475',
     title: '新增「品牌／公司」欄位與既有單品自動拆名',
@@ -66,7 +84,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.4.2',
+    version: '0.12.0',
+    stage: 'Beta',
     date: '2026-12-08 19:53',
     commit: 'ca5a3b2',
     title: '統一新增與編輯彈窗圖片工具列及原圖還原機制',
@@ -76,7 +95,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.4.1',
+    version: '0.11.0',
+    stage: 'Beta',
     date: '2026-12-08 19:04',
     commit: 'b01efad',
     title: '夏天衣櫃換季管理與香港夏日 AI 穿搭規則',
@@ -86,7 +106,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.4.0',
+    version: '0.10.0',
+    stage: 'Beta',
     date: '2026-12-08 18:54',
     commit: '73d70e9',
     title: '單品詳情彈窗新增互動剪裁與縮放功能',
@@ -95,7 +116,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.3.2',
+    version: '0.9.0',
+    stage: 'Beta',
     date: '2026-12-08 18:37',
     commit: 'a1a5a74',
     title: '修復貼圖自動去背功能',
@@ -104,7 +126,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.3.1',
+    version: '0.8.0',
+    stage: 'Beta',
     date: '2026-12-08 18:28',
     commit: '80cfdd1',
     title: '優化一鍵搭配多樣性與防重複輪換',
@@ -113,7 +136,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.3.0',
+    version: '0.7.0',
+    stage: 'Beta',
     date: '2026-12-08 18:19',
     commit: 'eb7ec5a',
     title: '新增多人獨立衣櫃選擇器',
@@ -122,7 +146,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.2.2',
+    version: '0.6.0',
+    stage: 'Beta',
     date: '2026-12-08 18:08',
     commit: '51cd062',
     title: '重構統一 3:4 比例人台畫布座標系統',
@@ -131,7 +156,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.2.1',
+    version: '0.5.0',
+    stage: 'Beta',
     date: '2026-12-08 17:57',
     commit: '6aee2e0',
     title: '新增「📌 鎖定必穿單品」功能',
@@ -140,7 +166,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.2.0',
+    version: '0.4.0',
+    stage: 'Beta',
     date: '2026-12-08 17:52',
     commit: 'bf31647',
     title: '修正手機版人台比例與鞋履圖層順序',
@@ -149,7 +176,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.1.1',
+    version: '0.3.0',
+    stage: 'Beta',
     date: '2026-12-08 17:44',
     commit: 'bedfd4a',
     title: '製作 PWA 應用程式圖示與 Manifest 設定',
@@ -158,7 +186,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.1.0',
+    version: '0.2.0',
+    stage: 'Beta',
     date: '2026-12-08 17:36',
     commit: 'f32c357',
     title: '修正 175cm 比例百分比對齊與圖層順序',
@@ -167,7 +196,8 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
   {
-    version: 'v1.0.0',
+    version: '0.1.0',
+    stage: 'Beta',
     date: '2026-12-08 12:43',
     commit: 'd285a6f',
     title: 'E-WARDROBE 初始版本上線',
@@ -176,3 +206,10 @@ export const CHANGELOG_ENTRIES = [
     ],
   },
 ];
+
+export const APP_VERSION = CHANGELOG_ENTRIES[0]?.version || '0.19.0';
+
+export function formatBetaVersionLabel(version) {
+  const clean = String(version || '').replace(/^v/i, '').trim();
+  return clean ? `v${clean} Beta` : 'v0.1.0 Beta';
+}

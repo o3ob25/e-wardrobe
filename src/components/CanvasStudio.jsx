@@ -161,6 +161,8 @@ export default function CanvasStudio({
   isOutfitNoteOpen = false,
   onToggleOutfitNote,
   onCloseOutfitNote,
+  isSmartCasual = false,
+  onToggleSmartCasual,
   onOpenSaveOotd,
   onOpenAiComposite,
   onSnapToProportion,
@@ -275,10 +277,10 @@ export default function CanvasStudio({
 
   return (
     <section className="h-full flex flex-col bg-[#F6F5F2] overflow-hidden border-x border-[#E2DFD7]">
-      {/* Studio Top Bar with 3-Mode Switcher + Layering Quick Helpers */}
+      {/* Studio Top Bar with 3-Mode Switcher + Smart Casual Style Toggle */}
       <div className="px-3 sm:px-4 py-2 bg-[#F6F5F2] border-b border-[#E2DFD7] flex flex-col gap-2 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-2 pt-0.5">
             <div>
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
@@ -292,44 +294,77 @@ export default function CanvasStudio({
             </div>
           </div>
 
-          {/* 3-Mode Capsule Switcher */}
-          <div className="inline-flex items-center p-0.5 rounded-full bg-[#E9E6DF] border border-[#D8D4CB] max-w-full overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => onChangeCanvasMode('flatlay')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
-                canvasMode === 'flatlay'
-                  ? 'bg-[#18181B] text-white shadow-sm'
-                  : 'text-[#52525B] hover:text-[#18181B]'
-              }`}
-            >
-              <LayoutGrid className="w-3 h-3 shrink-0" />
-              <span>IG 平鋪</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeCanvasMode('editorialOffset')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
-                canvasMode === 'editorialOffset'
-                  ? 'bg-[#18181B] text-[#F4EAE2] shadow-sm'
-                  : 'text-[#52525B] hover:text-[#18181B]'
-              }`}
-            >
-              <Layers className="w-3 h-3 shrink-0 text-[#D8B296]" />
-              <span>29CM 雜誌拼貼</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeCanvasMode('proportion')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
-                canvasMode === 'proportion'
-                  ? 'bg-[#9A5B32] text-white shadow-sm'
-                  : 'text-[#52525B] hover:text-[#18181B]'
-              }`}
-            >
-              <Ruler className="w-3 h-3 shrink-0" />
-              <span>175cm 比例參考線</span>
-            </button>
+          {/* 3-Mode Capsule Switcher + Smart Casual Toggle Pill directly underneath IG 平鋪 / 29CM */}
+          <div className="flex flex-col items-start gap-1.5 max-w-full">
+            <div className="inline-flex items-center p-0.5 rounded-full bg-[#E9E6DF] border border-[#D8D4CB] max-w-full overflow-x-auto no-scrollbar">
+              <button
+                type="button"
+                onClick={() => onChangeCanvasMode('flatlay')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+                  canvasMode === 'flatlay'
+                    ? 'bg-[#18181B] text-white shadow-sm'
+                    : 'text-[#52525B] hover:text-[#18181B]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3 shrink-0" />
+                <span>IG 平鋪</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeCanvasMode('editorialOffset')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+                  canvasMode === 'editorialOffset'
+                    ? 'bg-[#18181B] text-[#F4EAE2] shadow-sm'
+                    : 'text-[#52525B] hover:text-[#18181B]'
+                }`}
+              >
+                <Layers className="w-3 h-3 shrink-0 text-[#D8B296]" />
+                <span>29CM 雜誌拼貼</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeCanvasMode('proportion')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
+                  canvasMode === 'proportion'
+                    ? 'bg-[#9A5B32] text-white shadow-sm'
+                    : 'text-[#52525B] hover:text-[#18181B]'
+                }`}
+              >
+                <Ruler className="w-3 h-3 shrink-0" />
+                <span>175cm 比例參考線</span>
+              </button>
+            </div>
+
+            {/* Sleek Japanese Editorial Capsule Toggle Pill directly below IG 平鋪 / 29CM */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isSmartCasual}
+                onClick={onToggleSmartCasual}
+                title={
+                  isSmartCasual
+                    ? 'Smart Casual 模式已開啟：解鎖西裝外套搭裇衫、領呔及西褲配皮鞋／靴款等斯文層次'
+                    : '目前為日常出街模式（點擊開啟 Smart Casual）：選用西裝外套／西褲時將強制以衛衣、T 裇、牛仔褲及運動鞋混搭去返工感，並停用領呔'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold tracking-wide transition-all whitespace-nowrap ${
+                  isSmartCasual
+                    ? 'bg-[#18181B] text-[#F4EAE2] border-[#18181B] shadow-sm hover:bg-[#9A5B32] hover:border-[#9A5B32]'
+                    : 'bg-transparent text-[#52525B] border-[#C9C4B8] hover:border-[#18181B] hover:text-[#18181B] hover:bg-white/70'
+                }`}
+              >
+                <span>👔 Smart Casual</span>
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                    isSmartCasual ? 'bg-[#D8B296]' : 'border border-[#A1A1AA] bg-transparent'
+                  }`}
+                />
+              </button>
+              <span className="text-[10px] text-[#71717A] whitespace-nowrap">
+                {isSmartCasual ? '已解鎖斯文／領呔層次' : '日常街頭混搭・去返工感'}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -758,6 +793,11 @@ export default function CanvasStudio({
                     {autoOutfitNote.themeLabel && (
                       <span className="px-1.5 py-0.5 bg-[#9A5B32]/30 border border-[#D8B296]/40 text-[#F4EAE2] text-[9.5px] font-semibold">
                         {autoOutfitNote.themeLabel}
+                      </span>
+                    )}
+                    {autoOutfitNote.isSmartCasual && (
+                      <span className="px-1.5 py-0.5 bg-white/15 border border-[#D8B296]/50 text-[#F4EAE2] text-[9.5px] font-semibold">
+                        👔 Smart Casual
                       </span>
                     )}
                     {autoOutfitNote.isSummerMode && (

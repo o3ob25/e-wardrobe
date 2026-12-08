@@ -271,6 +271,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
   const [mobileTab, setMobileTab] = useState('wardrobe'); // 'wardrobe' | 'studio' | 'ai'
   const [canvasMode, setCanvasMode] = useState('flatlay'); // 'flatlay' | 'editorialOffset' | 'proportion'
+  const [isSmartCasual, setIsSmartCasual] = useState(false); // 預設關閉：日常出街模式（High-Low 街頭混搭去返工感）
 
   // Supabase Cloud Sync states
   const [syncStatus, setSyncStatus] = useState(
@@ -1098,6 +1099,18 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     notify('已依統一 3:4 人台寬度比例對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5 → 袋款／配飾 6）');
   };
 
+  const handleToggleSmartCasual = useCallback(() => {
+    setIsSmartCasual((prev) => {
+      const next = !prev;
+      notify(
+        next
+          ? '👔 已開啟 Smart Casual 模式：解鎖西裝外套搭裇衫、領呔及西褲配皮鞋等斯文層次'
+          : '已切換至日常出街模式：啟用 High-Low 街頭混搭去返工感（停用領呔）'
+      );
+      return next;
+    });
+  }, [notify]);
+
   // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)
   // Tracks the last 3 recommendations (outerwear + main items + no-outerwear solo layer) for anti-repeat rotation
   const handleAutoOutfit = async () => {
@@ -1133,6 +1146,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             recentHistory: currentHistory,
             seasonMode: wardrobeSeasonMode,
             isAcIndoorMode,
+            isSmartCasual,
           });
           setCanvasItems(geminiResult.canvasItems);
           commitHistory(geminiResult);
@@ -1145,6 +1159,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             isSoloLayer: geminiResult.isSoloLayer,
             isSummerMode: geminiResult.isSummerMode,
             isAcIndoorMode: geminiResult.isAcIndoorMode,
+            isSmartCasual: geminiResult.isSmartCasual,
           });
           setIsOutfitNoteOpen(true);
           notify(
@@ -1152,6 +1167,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
               : geminiResult.isSummerMode
               ? `☀️ Gemini 已依香港夏日${geminiResult.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
+              : geminiResult.isSmartCasual
+              ? `👔 Gemini 已依 Smart Casual 模式完成斯文層次搭配！`
               : geminiResult.themeLabel
               ? `✨ Gemini 已切換【${geminiResult.themeLabel}】風格完成搭配！`
               : `✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`
@@ -1171,6 +1188,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         recentHistory: currentHistory,
         seasonMode: wardrobeSeasonMode,
         isAcIndoorMode,
+        isSmartCasual,
       });
       setCanvasItems(localResult.canvasItems);
       commitHistory(localResult);
@@ -1182,6 +1200,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         isSoloLayer: localResult.isSoloLayer,
         isSummerMode: localResult.isSummerMode,
         isAcIndoorMode: localResult.isAcIndoorMode,
+        isSmartCasual: localResult.isSmartCasual,
       });
       setIsOutfitNoteOpen(true);
       notify(
@@ -1189,6 +1208,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
           : localResult.isSummerMode
           ? `☀️ 已套用香港夏日${localResult.isAcIndoorMode ? '＋❄️ 冷氣房薄外搭' : '清爽單穿'}搭配！`
+          : localResult.isSmartCasual
+          ? `👔 已依 Smart Casual 模式完成都會層次配搭！`
           : localResult.themeLabel
           ? `✨ 已切換【${localResult.themeLabel}】${
               localResult.isSoloLayer ? '（單穿層次）' : ''
@@ -1348,6 +1369,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             isOutfitNoteOpen={isOutfitNoteOpen}
             onToggleOutfitNote={() => setIsOutfitNoteOpen((v) => !v)}
             onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
+            isSmartCasual={isSmartCasual}
+            onToggleSmartCasual={handleToggleSmartCasual}
             onOpenSaveOotd={() => setShowSaveOotdModal(true)}
             onOpenAiComposite={() => setShowAiCompositeModal(true)}
             onSnapToProportion={handleSnapToProportion}
@@ -1370,6 +1393,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               seasonMode={wardrobeSeasonMode}
               isAcIndoorMode={isAcIndoorMode}
               onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
+              isSmartCasual={isSmartCasual}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}
@@ -1440,6 +1464,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               isOutfitNoteOpen={isOutfitNoteOpen}
               onToggleOutfitNote={() => setIsOutfitNoteOpen((v) => !v)}
               onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
+              isSmartCasual={isSmartCasual}
+              onToggleSmartCasual={handleToggleSmartCasual}
               onOpenSaveOotd={() => setShowSaveOotdModal(true)}
               onOpenAiComposite={() => setShowAiCompositeModal(true)}
               onSnapToProportion={handleSnapToProportion}
@@ -1457,6 +1483,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               seasonMode={wardrobeSeasonMode}
               isAcIndoorMode={isAcIndoorMode}
               onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
+              isSmartCasual={isSmartCasual}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}

@@ -46,19 +46,19 @@ export const MENSWEAR_STYLING_CONSTITUTION = `你是一位精通韓系簡約、�
 3. 上長下短比例：下身著用及膝寬鬆短褲時，上身應維持適度寬鬆度（落肩或 Oversize），避免上緊下寬導致比例失衡。
 
 【四、風格統一與安全混搭邊界（有型但不破格）】
-1. 鼓勵高質感跨風格混搭（Smart Casual × 街頭 × 運動）：
-   - 長袖牛津裇衫＋水洗工裝氣球牛仔褲（中和正式感，帶出日韓街頭味）。
-   - 復古啡色皮褸＋黑色或炭灰西裝闊褲（硬朗與斯文平衡）。
-   - 運動／機能拉鍊外套＋素色垂墜闊褲或牛仔褲（現代韓系運動休閒，比全套運動裝更日常）。
+1. 鼓勵高質感跨風格混搭（High-Low 街頭 × City Boy × 運動）：
+   - 日常出街模式（未開啟 Smart Casual）下允許選用西裝外套與西褲／休閒長褲，但必須徹底去除返工感：西裝外套配連帽衛衣／圓領衛衣／T 裇＋牛仔／工裝／運動棉褲＋運動鞋（嚴禁搭正裝裇衫、領呔或皮鞋）；西褲／風琴褲配街頭上衣（Oversize T 裇、衛衣、運動／機能外套、皮褸或開胸裇衫）＋運動鞋營造 City Boy 鬆弛感；嚴禁選用領呔。
+   - 開啟 Smart Casual 模式時，解鎖西裝外套內搭裇衫、領呔及西褲配皮鞋／靴款等斯文與半正式層次配搭。
+   - 復古啡色皮褸＋黑色或炭灰西裝闊褲（硬朗與斯文平衡）；運動／機能拉鍊外套＋素色垂墜闊褲或牛仔褲（現代韓系運動休閒，比全套運動裝更日常）。
 2. 避雷準則：除非刻意做時尚層次，否則避免將強烈運動感單品（如雙線條白色運動拉鍊外套）與斯文扣領牛津裇衫混在一起穿；同系列運動套裝偶爾可成套配搭，但日常應優先『拆開混搭』素色基本款，免得像穿體育服。
 
 【五、色彩配搭、袋款與配飾呼應】
 1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加不佔色彩名額）。
 2. 零失誤配色公式：黑白炭灰韓系極簡、復古深啡（皮褸／短褲）配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲製造俐落對比。
 3. 鞋袋配飾對齊與數量規則：
-   - 皮鞋／靴款（如 Dr. Martens）優先配搭西褲／休閒長褲、牛津裇衫、牛仔褲與皮褸；波鞋／運動鞋優先配搭短褲／及膝褲、運動棉褲與美式印花短袖 T 裇。
+   - 日常出街模式下，若配搭西裝外套或西褲／休閒長褲，必須配搭波鞋／運動鞋（可搭帽款或耳機）徹底消除返工感，並嚴禁使用領呔；開啟 Smart Casual 模式後才解鎖西褲配皮鞋／靴款與領呔配搭。
    - **袋款（每次最多選 1 個）**：可選 1 個背囊、斜孭袋／側孭袋或手提袋，色調盡量與鞋履或上身單品呼應，切勿重複挑選多個袋款。
-   - **配飾（按風格彈性配搭）**：日常／街頭／City Boy 可配搭 1 頂帽款（如冷帽、鴨舌帽）及／或 1 件耳機／數碼裝備；正式／Smart Casual 可配搭領呔／頸巾或眼鏡／飾物，切勿同時挑選兩頂帽或兩副耳機。
+   - **配飾（按風格彈性配搭）**：日常／街頭／City Boy 可配搭 1 頂帽款（如冷帽、鴨舌帽）及／或 1 件耳機／數碼裝備；僅於 Smart Casual 開啟時才配搭領呔，切勿同時挑選兩頂帽或兩副耳機。
 
 【六、輸出細節與多樣性要求】
 1. 每次搭配必須主動輪換衣櫃單品，避免反覆只挑選同一兩件安全牌。
@@ -123,40 +123,40 @@ export const OUTFIT_STYLE_THEMES = [
     id: 'cityboy',
     label: 'City Boy 休閒',
     promptGuide:
-      'City Boy 韓系鬆弛休閒風（優先考慮寬鬆 Oversize 裇衫、裇衫外套、格仔衫、針織層次、闊腳褲、背囊／斜孭袋與耳機／冷帽，切勿選用正式西裝外套）',
+      'City Boy 韓系鬆弛休閒風（優先運用寬鬆 Oversize 裇衫開胸外搭、T 裇、衛衣、西褲／風琴褲配街頭上衣與運動鞋，或以西裝外套內搭衛衣／T 裇配牛仔／工裝褲作 High-Low 混搭，配背囊／斜孭袋與耳機／冷帽，徹底去返工感且嚴禁領呔）',
     boostPattern:
-      /city boy|cityboy|oversize|寬鬆|闊腳|格仔|oxford|裇衫|shirt|overshirt|針織|冷衫|airpods|雙褶|層次|假兩件|背囊|斜孭|冷帽|帽款/i,
-    penalizePattern: /西裝外套|西裝褸|suit jacket|blazer|office|見工|面試|領呔|領帶|tie|正裝/i,
+      /city boy|cityboy|oversize|寬鬆|闊腳|格仔|oxford|裇衫|shirt|overshirt|衛衣|hoodie|針織|冷衫|airpods|雙褶|風琴|層次|假兩件|背囊|斜孭|冷帽|帽款|運動鞋|波鞋/i,
+    penalizePattern: /office|見工|面試|領呔|領帶|\btie\b|正裝/i,
     noOuterBonus: 8,
   },
   {
     id: 'sporty',
     label: '運動混搭',
     promptGuide:
-      '韓系運動混搭（優先運用運動／機能外套、連帽衛衣、寬鬆闊腳褲或牛仔褲、波鞋／運動鞋與背囊／耳機配飾混搭出街頭感，切勿選用西裝外套）',
+      '韓系運動混搭（優先運用運動／機能外套、連帽衛衣、西裝外套內搭衛衣作 High-Low 混搭、牛仔褲／工裝褲／西褲配波鞋／運動鞋與背囊／耳機／帽款，嚴禁領呔與正裝皮鞋返工感）',
     boostPattern:
-      /運動|adidas|track|機能|連帽|衛衣|hood|街頭|闊腳|牛仔|denim|airpods|寬鬆|休閒|層次|波鞋|運動鞋|背囊|斜孭|帽款/i,
-    penalizePattern: /西裝|suit|office|領呔|領帶|tie|見工|面試|正裝|blazer/i,
+      /運動|adidas|track|機能|連帽|衛衣|hood|街頭|闊腳|牛仔|denim|工裝|airpods|寬鬆|休閒|層次|波鞋|運動鞋|背囊|斜孭|帽款/i,
+    penalizePattern: /office|領呔|領帶|\btie\b|見工|面試|正裝/i,
     noOuterBonus: 4,
   },
   {
     id: 'vintage',
     label: '復古街頭',
     promptGuide:
-      '復古街頭風（優先考慮夾克／皮褸、牛仔褲、格仔褲／格仔裇衫、麻花或亨利領針織衫、厚底皮鞋、斜孭袋與有線耳機／冷帽，避免呆板正裝西裝）',
+      '復古街頭風（優先考慮夾克／皮褸、牛仔褲、工裝褲、格仔裇衫、衛衣／針織衫、或西裝外套混搭 T 裇與牛仔褲，配運動鞋或復古靴款、斜孭袋與有線耳機／冷帽，絕不配領呔與呆板正裝）',
     boostPattern:
       /復古|vintage|皮褸|皮革|leather|牛仔|denim|格仔|check|麻花|亨利|dr\. martens|有線耳機|古著|短版|工裝|斜孭|冷帽/i,
-    penalizePattern: /西裝外套|西裝褸|suit jacket|blazer|office|見工|面試|領呔|領帶|tie|正裝/i,
+    penalizePattern: /office|見工|面試|領呔|領帶|\btie\b|正裝/i,
     noOuterBonus: 5,
   },
   {
     id: 'smart_casual',
     label: 'Smart Casual',
     promptGuide:
-      '韓系都會 Smart Casual（可選俐落大衣／外套、牛津長袖裇衫、半高領針織衫、垂墜西褲或風琴褲、皮鞋與手提袋／領呔，呈現 29CM 簡約都會線條）',
+      '韓系都會 Smart Casual（已解鎖西裝外套內搭長袖／短袖裇衫、領呔、垂墜西褲／風琴褲配皮鞋／靴款、針織衫與手提袋，呈現 29CM 斯文俐落都會線條）',
     boostPattern:
-      /smart casual|smartcasual|西裝|suit|oxford|風琴|slacks|極簡|簡約|垂墜|領呔|領帶|半高領|dr\. martens|手提袋|皮鞋/i,
-    penalizePattern: /運動|連帽|衛衣|hood|拖鞋|涼鞋/i,
+      /smart casual|smartcasual|西裝|suit|blazer|oxford|裇衫|風琴|slacks|極簡|簡約|垂墜|領呔|領帶|\btie\b|半高領|dr\. martens|手提袋|皮鞋/i,
+    penalizePattern: /運動棉褲|連帽衛衣|hoodie|拖鞋|涼鞋/i,
     noOuterBonus: 4,
   },
 ];
@@ -185,16 +185,24 @@ function weightedPickTopK(scoredList, k = 3) {
   return top[0];
 }
 
-export function pickRotatingStyleTheme({ scenarioText = '', recentHistory = [] } = {}) {
+export function pickRotatingStyleTheme({
+  scenarioText = '',
+  recentHistory = [],
+  isSmartCasual = false,
+} = {}) {
+  if (isSmartCasual) {
+    return OUTFIT_STYLE_THEMES.find((t) => t.id === 'smart_casual') || null;
+  }
   if (scenarioText && scenarioText.trim().length > 0) {
     return null;
   }
+  const casualThemes = OUTFIT_STYLE_THEMES.filter((t) => t.id !== 'smart_casual');
   const recentThemeIds = (recentHistory || [])
     .slice(0, 2)
     .map((h) => h?.themeId)
     .filter(Boolean);
-  const freshThemes = OUTFIT_STYLE_THEMES.filter((t) => !recentThemeIds.includes(t.id));
-  const pool = freshThemes.length > 0 ? freshThemes : OUTFIT_STYLE_THEMES;
+  const freshThemes = casualThemes.filter((t) => !recentThemeIds.includes(t.id));
+  const pool = freshThemes.length > 0 ? freshThemes : casualThemes;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -473,6 +481,63 @@ export function isTieOrScarfItem(item) {
   return /領呔|領帶|頸巾|圍巾|tie|scarf/i.test(getItemTextBlob(item));
 }
 
+export function isTieItem(item) {
+  if (!item || (item.category !== '配飾' && item.category !== '配件')) return false;
+  const blob = getItemTextBlob(item);
+  if (/領呔|領帶|\btie\b|necktie|bow\s*tie/i.test(blob)) return true;
+  if (item.sub_category === '領呔／頸巾' && !/頸巾|圍巾|scarf/i.test(blob)) return true;
+  return false;
+}
+
+export function isSuitJacketItem(item) {
+  if (!item || item.category !== '外套') return false;
+  if (item.sub_category === '西裝外套') return true;
+  return SUIT_JACKET_PATTERN.test(getItemTextBlob(item));
+}
+
+export function isCasualBottomItem(item) {
+  if (!item || item.category !== '下身') return false;
+  if (['牛仔褲', '工裝褲', '運動棉褲'].includes(item.sub_category)) return true;
+  return /牛仔|丹寧|denim|jeans|工裝|cargo|運動褲|棉褲|衛褲|sweatpant|jogger/i.test(
+    getItemTextBlob(item)
+  );
+}
+
+export function isTailoredTrouserItem(item) {
+  if (!item || item.category !== '下身') return false;
+  if (isShortsItem(item) || isCasualBottomItem(item)) return false;
+  if (item.sub_category === '西褲／休閒長褲') return true;
+  return /西褲|西裝褲|休閒長褲|風琴褲|slacks|打褶|trouser|chino/i.test(getItemTextBlob(item));
+}
+
+export function isCasualTopForBlazer(item) {
+  if (!item || item.category !== '上衣') return false;
+  if (isButtonShirtItem(item)) return false;
+  if (['短袖 T 裇', '長袖 T 裇', '連帽衛衣／衛衣'].includes(item.sub_category)) return true;
+  return isBaseLayerTopItem(item) || isHoodieItem(item);
+}
+
+/**
+ * Generates the mandatory Smart Casual vs. Daily High-Low Streetwear rule block
+ * injected into Gemini Auto-Outfit, Gemini Chat, and One-Click Copy Prompt.
+ */
+export function buildSmartCasualRuleBlock(isSmartCasual = false) {
+  if (isSmartCasual) {
+    return [
+      '👔 當前風格模式：【Smart Casual 模式（已開啟）】',
+      '- 已全面解鎖「西裝外套內搭長袖／短袖裇衫」、「領呔（配搭裇衫時）」以及「西褲／休閒長褲配皮鞋／靴款」等斯文、商務休閒與半正式層次配搭。',
+      '- 請優先呈現乾淨俐落的 29CM 韓系都會 Smart Casual 輪廓，同時嚴格遵守物理三層禁區與 175cm 比例。',
+    ].join('\n');
+  }
+  return [
+    '🧢 當前風格模式：【日常出街模式（Smart Casual：關閉）】— 強制執行「High-Low 街頭混搭法則」以徹底消除返工感：',
+    '- 允許選用「西裝外套」與「西褲／休閒長褲」，但必須遵守以下三條鐵則：',
+    '  1. 若選用【西裝外套】：內搭必須是休閒單品（如連帽衛衣、圓領衛衣、短袖／長袖 T 裇），下身建議配搭牛仔褲、工裝褲、運動棉褲與運動鞋（可配帽款或耳機）；嚴禁將西裝外套與正裝裇衫、領呔或皮鞋同時組合！',
+    '  2. 若選用【西褲／休閒長褲（如風琴褲）】：上身必須配搭街頭或休閒單品（如 Oversize T 裇、衛衣、運動／機能外套、皮褸，或解開鈕扣當薄外套穿的裇衫）並配運動鞋，營造日系 City Boy 鬆弛感。',
+    '  3. 日常模式下【嚴禁選用任何「領呔」】。',
+  ].join('\n');
+}
+
 /**
  * Classifies garment into the physical top/outer layers by sub-category (Rule 1.1):
  * - 'base': 短袖 T 裇、長袖 T 裇、素色打底衣
@@ -500,7 +565,12 @@ export function classifyGarmentLayer(item) {
  * - Hooded thick shirt NEVER stacks under another outer jacket
  * - At 17–20°C, avoid stuffing long-sleeve Oxford shirts inside leather or zip track jackets
  */
-export function hasInvalidLayerCollision(outerItem, innerTopItem, temp = 18) {
+export function hasInvalidLayerCollision(
+  outerItem,
+  innerTopItem,
+  temp = 18,
+  { isSmartCasual = false } = {}
+) {
   if (!outerItem || !innerTopItem) return false;
 
   // Hard Prohibition: NEVER wear an outer jacket or hoodie/sweatshirt UNDER a button-down shirt!
@@ -519,12 +589,15 @@ export function hasInvalidLayerCollision(outerItem, innerTopItem, temp = 18) {
     return !isBaseLayerTopItem(innerTopItem);
   }
 
-  // Formal suit jacket + hoodie collision
-  if (
-    (outerItem.sub_category === '西裝外套' || SUIT_JACKET_PATTERN.test(getItemTextBlob(outerItem))) &&
-    isHoodieItem(innerTopItem)
-  ) {
-    return true;
+  // Suit jacket / Blazer layering depends on Smart Casual mode:
+  // - Casual mode (OFF): High-Low streetwear mix -> ALLOWS Hoodie / Crewneck / Tee; FORBIDS dress/button shirt!
+  // - Smart Casual (ON): Unlocks Blazer + Button Shirt / Knit / Tee; avoids bulky hoodie under formal blazer.
+  if (isSuitJacketItem(outerItem)) {
+    if (!isSmartCasual) {
+      if (isButtonShirtItem(innerTopItem)) return true;
+    } else {
+      if (isHoodieItem(innerTopItem)) return true;
+    }
   }
 
   if (
@@ -565,11 +638,14 @@ export function getStylistCandidatePool({
   temp = 18,
   seasonMode = 'all',
   pinnedItemIds = [],
+  isSmartCasual = false,
 } = {}) {
   const pinnedSet = new Set(pinnedItemIds || []);
   return (items || []).filter((item) => {
     if (!item) return false;
     if (pinnedSet.has(item.id)) return true;
+    // Daily casual mode (Smart Casual OFF): strictly forbid ties (`領呔`)!
+    if (!isSmartCasual && isTieItem(item)) return false;
     // Relaxed Rule 1: 14–24°C base-layer short-sleeve Tee exemption
     if (isRelaxedBaseTeeCandidate(item, temp)) return true;
     // Relaxed Rule 2: 18–26°C transitional shorts exemption ("上長下短")
@@ -592,12 +668,18 @@ function scoreItemForContext(
     selectedTops = [],
     selectedBottom = null,
     isBaseLayerSlot = false,
+    isSmartCasual = false,
   } = {}
 ) {
   let score = 50;
   const { min, max, isAllYear } = parseTempRange(item.tempRange);
   const blob = getItemTextBlob(item);
-  const isFormal = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+  const isFormal = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+
+  // Hard guard in casual mode: never score ties positively
+  if (!isSmartCasual && isTieItem(item)) {
+    return -200;
+  }
 
   const isRelaxedTee = isRelaxedBaseTeeCandidate(item, temp);
   const isRelaxedShorts = isRelaxedTransitionalShortsCandidate(item, temp);
@@ -645,17 +727,55 @@ function scoreItemForContext(
     if (styleTheme.penalizePattern?.test(blob)) {
       score -= 30;
     }
-  } else if (!isFormal) {
-    // Even with a non-formal custom scenario, avoid defaulting to suit jacket unless asked
-    if (SUIT_JACKET_PATTERN.test(blob)) {
-      score -= 12;
+  }
+
+  // Smart Casual ON vs. Daily Casual High-Low Mix scoring
+  if (isSmartCasual) {
+    if (isSuitJacketItem(item) || isButtonShirtItem(item) || isTailoredTrouserItem(item)) {
+      score += 18;
+    }
+    if (isLeatherShoeItem(item)) {
+      score += 18;
+    }
+    if (isTieItem(item)) {
+      score += 20;
+    }
+  } else {
+    // Daily Casual Mode (Smart Casual OFF): allow blazers & tailored trousers,
+    // but enforce High-Low streetwear mix to eliminate any office/commuter vibe!
+    if (chosenOuter && isSuitJacketItem(chosenOuter)) {
+      if (item.category === '上衣') {
+        if (isCasualTopForBlazer(item)) score += 34;
+        if (isButtonShirtItem(item)) score -= 90;
+      }
+      if (item.category === '下身') {
+        if (isCasualBottomItem(item)) score += 32;
+        if (isTailoredTrouserItem(item)) score -= 70;
+      }
+      if (item.category === '鞋履') {
+        if (isSneakerItem(item)) score += 36;
+        if (isLeatherShoeItem(item)) score -= 65;
+      }
+      if (item.category === '配飾' || item.category === '配件') {
+        if (isHatItem(item) || isAudioGearItem(item)) score += 16;
+      }
+    }
+    if (selectedBottom && isTailoredTrouserItem(selectedBottom)) {
+      if (item.category === '外套') {
+        if (isTrackJacketItem(item) || isLeatherJacketItem(item)) score += 24;
+        if (isSuitJacketItem(item)) score -= 70;
+      }
+      if (item.category === '上衣') {
+        if (isCasualTopForBlazer(item) || /oversize|寬鬆|街頭|衛衣|tee/i.test(blob)) score += 22;
+        if (isSoloLayer && isButtonShirtItem(item)) score -= 18;
+      }
     }
   }
 
   // Physical layering compatibility with selected outerwear (Rule 1.2, 1.3, 2.3, 4.2)
   if (chosenOuter && item.category === '上衣') {
-    if (hasInvalidLayerCollision(chosenOuter, item, temp)) {
-      score -= 80;
+    if (hasInvalidLayerCollision(chosenOuter, item, temp, { isSmartCasual })) {
+      score -= 85;
     }
     if (isTrackJacketItem(chosenOuter) && isShortSleeveTeeItem(item)) {
       score += 28;
@@ -734,12 +854,33 @@ function scoreItemForContext(
         score += 12;
       }
     }
+    // Rule 5.3 + Smart Casual Toggle: Shoes & Bag style alignment
+    if (item.category === '下身' && !isSmartCasual && isTailoredTrouserItem(item)) {
+      const hasCasualStreetUpper =
+        (chosenOuter && (isTrackJacketItem(chosenOuter) || isLeatherJacketItem(chosenOuter))) ||
+        (selectedTops || []).some(
+          (t) =>
+            isBaseLayerTopItem(t) ||
+            isHoodieItem(t) ||
+            /oversize|寬鬆|印花|衛衣|tee/i.test(getItemTextBlob(t))
+        ) ||
+        (selectedTops || []).length >= 2;
+      if (chosenOuter && isSuitJacketItem(chosenOuter)) {
+        score -= 70;
+      } else if (hasCasualStreetUpper) {
+        score += 18;
+      } else if ((selectedTops || []).some((t) => isButtonShirtItem(t)) && (selectedTops || []).length === 1) {
+        score -= 22;
+      }
+    }
   }
 
   // Rule 5.3: Shoes & Bag style alignment
   if (item.category === '鞋履') {
     const contextPieces = [chosenOuter, ...(selectedTops || []), selectedBottom].filter(Boolean);
     const wearingShorts = Boolean(selectedBottom && isShortsItem(selectedBottom));
+    const wearingBlazer = Boolean(chosenOuter && isSuitJacketItem(chosenOuter));
+    const wearingTailoredTrousers = Boolean(selectedBottom && isTailoredTrouserItem(selectedBottom));
     const wearingSportOrTee = contextPieces.some(
       (p) => isTrackJacketItem(p) || /運動褲|印花|短袖|tee|棉質短褲/i.test(getItemTextBlob(p))
     );
@@ -750,12 +891,15 @@ function scoreItemForContext(
         /西裝|slacks|風琴|牛仔|denim/i.test(getItemTextBlob(p))
     );
 
-    if (wearingShorts || wearingSportOrTee) {
+    if (!isSmartCasual && (wearingBlazer || wearingTailoredTrousers)) {
+      // High-Low casual rule: pair blazers or tailored trousers with sneakers to eliminate office vibe
+      if (isSneakerItem(item)) score += 38;
+      if (isLeatherShoeItem(item)) score -= 55;
+    } else if (wearingShorts || wearingSportOrTee) {
       if (isSneakerItem(item)) score += 18;
       if (wearingShorts && isLeatherShoeItem(item)) score -= 12;
-    }
-    if (wearingSmartOrLeather && !wearingShorts) {
-      if (isLeatherShoeItem(item)) score += 16;
+    } else if (wearingSmartOrLeather && !wearingShorts) {
+      if (isLeatherShoeItem(item)) score += isSmartCasual ? 26 : 14;
     }
   }
 
@@ -763,11 +907,19 @@ function scoreItemForContext(
   if (pinnedItems.length > 0) {
     const pinnedBlob = pinnedItems.map(getItemTextBlob).join(' ');
 
-    if (/smart casual|smartcasual|西裝|領呔|領帶|suit|tie|見工|正裝/.test(pinnedBlob)) {
+    if (isSmartCasual && /smart casual|smartcasual|西裝|領呔|領帶|suit|tie|見工|正裝/.test(pinnedBlob)) {
       if (/smart casual|smartcasual|西裝|領呔|領帶|oxford|slacks|風琴|dr\. martens|皮鞋|顯瘦/.test(blob)) {
         score += 26;
       }
       if (/運動|格仔連帽/.test(blob)) score -= 18;
+    } else if (!isSmartCasual && pinnedItems.some((p) => isSuitJacketItem(p) || isTailoredTrouserItem(p))) {
+      // High-Low mix when user pinned a blazer or tailored trousers in daily casual mode
+      if (isCasualTopForBlazer(item) || isCasualBottomItem(item) || isSneakerItem(item) || isHatItem(item) || isAudioGearItem(item)) {
+        score += 22;
+      }
+      if (isLeatherShoeItem(item) || isTieItem(item)) {
+        score -= 40;
+      }
     }
     if (/復古|皮革|vintage|牛仔|丹寧|格仔/.test(pinnedBlob)) {
       if (/復古|闊腳|打褶|oxford|有線耳機|dr\. martens|city boy|cityboy|冷衫|tee/.test(blob)) {
@@ -1084,12 +1236,13 @@ export function generateLocalOutfitRecommendation({
   forcedTheme = null,
   seasonMode = 'all',
   isAcIndoorMode = false,
+  isSmartCasual = false,
 }) {
   const temp = weather?.temp ?? 18;
   const humidity = weather?.humidity ?? 70;
   const scenarioLower = scenarioText.toLowerCase();
   const hasExplicitScenario = Boolean(scenarioText && scenarioText.trim());
-  const isFormalScenario = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+  const isFormalScenario = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
 
   // Hong Kong Summer AI Rules trigger whenever user activates ☀️ 夏天模式 OR live temp >= 27°C
   const isSummerContext = seasonMode === 'summer' || temp >= 27;
@@ -1100,14 +1253,16 @@ export function generateLocalOutfitRecommendation({
     .filter(Boolean);
   const coveredCategories = new Set(pinnedItems.map((i) => i.category));
 
-  // Relaxed candidate pool:
+  // Relaxed candidate pool + Daily Casual Mode tie exclusion:
   // - 14–24°C keeps short-sleeve Tees (even 23–33°C / summer-tagged) for inner base layering
   // - 18–26°C keeps shorts alongside long trousers for "上長下短" transitional styling
+  // - When isSmartCasual is OFF, strictly excludes unpinned ties (`領呔`)
   const scopedItems = getStylistCandidatePool({
     items,
     temp,
     seasonMode,
     pinnedItemIds,
+    isSmartCasual,
   });
 
   const getCandidatesForCategory = (category) => {
@@ -1118,12 +1273,17 @@ export function generateLocalOutfitRecommendation({
       // In Summer mode, respect hiding winter coats rather than pulling winter coats back
       if (inScope.length > 0 || category === '外套') return inScope;
     }
-    return items.filter((i) => i.category === category && !pinnedIdSet.has(i.id));
+    return items.filter(
+      (i) =>
+        i.category === category &&
+        !pinnedIdSet.has(i.id) &&
+        (isSmartCasual || !isTieItem(i))
+    );
   };
 
   // Rotate style theme randomly when user has not typed a specific occasion
   const activeTheme =
-    forcedTheme || pickRotatingStyleTheme({ scenarioText, recentHistory });
+    forcedTheme || pickRotatingStyleTheme({ scenarioText, recentHistory, isSmartCasual });
 
   // Build anti-repeat lookup maps from the last 3 recommendations
   const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
@@ -1182,13 +1342,26 @@ export function generateLocalOutfitRecommendation({
 
   if (!isSummerContext && !coveredCategories.has('外套')) {
     const rawOuterCandidates = getCandidatesForCategory('外套');
-    // Respect Rule 1.2/1.3 when user already pinned a top (never pick an outer jacket that collides with pinned top!)
+    // Respect Rule 1.2/1.3 & High-Low casual rules when user already pinned a top or tailored trousers
     const pinnedTops = pinnedItems.filter((p) => p.category === '上衣');
-    const compatibleOuters = rawOuterCandidates.filter(
-      (outer) => !pinnedTops.some((pt) => hasInvalidLayerCollision(outer, pt, temp))
-    );
+    const pinnedTailoredTrouser = pinnedItems.some((p) => isTailoredTrouserItem(p));
+    const pinnedLeatherShoe = pinnedItems.some((p) => isLeatherShoeItem(p));
+    const compatibleOuters = rawOuterCandidates.filter((outer) => {
+      if (pinnedTops.some((pt) => hasInvalidLayerCollision(outer, pt, temp, { isSmartCasual }))) {
+        return false;
+      }
+      // In daily casual mode, never pair a blazer with pinned tailored trousers or leather shoes (anti-office rule)
+      if (!isSmartCasual && isSuitJacketItem(outer) && (pinnedTailoredTrouser || pinnedLeatherShoe)) {
+        return false;
+      }
+      return true;
+    });
     const outerCandidates =
-      compatibleOuters.length > 0 ? compatibleOuters : pinnedTops.length > 0 ? [] : rawOuterCandidates;
+      compatibleOuters.length > 0
+        ? compatibleOuters
+        : pinnedTops.length > 0
+        ? []
+        : rawOuterCandidates;
 
     const hasAnyTop = items.some((i) => i.category === '上衣');
     const mustWearOuter =
@@ -1235,16 +1408,11 @@ export function generateLocalOutfitRecommendation({
               humidity,
               scenarioLower,
               pinnedItems,
-              { styleTheme: activeTheme, isSoloLayer: false }
+              { styleTheme: activeTheme, isSoloLayer: false, isSmartCasual }
             );
-            if (
-              SUIT_JACKET_PATTERN.test(
-                `${opt.item.name} ${(opt.item.tags || []).join(' ')}`
-              ) &&
-              !isFormalScenario &&
-              activeTheme?.id !== 'smart_casual'
-            ) {
-              score -= 14;
+            // Keep blazer gently balanced in casual rotation (allowed, never monopolizing)
+            if (isSuitJacketItem(opt.item) && !isSmartCasual) {
+              score -= 4;
             }
           }
 
@@ -1314,6 +1482,7 @@ export function generateLocalOutfitRecommendation({
             selectedTops: currentTops,
             selectedBottom: currentBottom,
             isBaseLayerSlot,
+            isSmartCasual,
           }
         );
         // Summer context: strongly prioritize breathable tees / short-sleeve shirts / shorts / airy trousers
@@ -1359,12 +1528,26 @@ export function generateLocalOutfitRecommendation({
     } else if (chosenOuter) {
       // Non-track outerwear (Leather / Suit / Coat / Overshirt)
       const allTops = getCandidatesForCategory('上衣');
-      const safeTops = allTops.filter((t) => !hasInvalidLayerCollision(chosenOuter, t, temp));
-      const candidateTops = safeTops.length > 0 ? safeTops : allTops;
+      const safeTops = allTops.filter(
+        (t) => !hasInvalidLayerCollision(chosenOuter, t, temp, { isSmartCasual })
+      );
+      let candidateTops = safeTops.length > 0 ? safeTops : allTops;
+
+      // High-Low Casual Rule 1: Blazer in daily casual mode MUST layer over casual top (Hoodie / Crewneck / Tee), NEVER dress shirt!
+      if (!isSmartCasual && isSuitJacketItem(chosenOuter)) {
+        const casualBlazerTops = candidateTops.filter((t) => isCasualTopForBlazer(t));
+        if (casualBlazerTops.length > 0) {
+          candidateTops = casualBlazerTops;
+        }
+      }
 
       if (temp <= 14) {
         // Rule 2.4: ≤ 14°C sandwich layering (Base Tee + Mid Shirt/Knit + Outer Coat/Leather)
-        const midCandidates = candidateTops.filter((t) => classifyGarmentLayer(t) === 'mid');
+        const midCandidates = candidateTops.filter(
+          (t) =>
+            classifyGarmentLayer(t) === 'mid' ||
+            (!isSmartCasual && isSuitJacketItem(chosenOuter) && isHoodieItem(t))
+        );
         const baseCandidates = candidateTops.filter((t) => isBaseLayerTopItem(t));
         const midTop = pickBest('上衣', {
           customPool: midCandidates.length > 0 ? midCandidates : candidateTops,
@@ -1377,7 +1560,7 @@ export function generateLocalOutfitRecommendation({
           baseCandidates.length > 0 &&
           midTop &&
           !isBaseLayerTopItem(midTop) &&
-          !SUIT_JACKET_PATTERN.test(getItemTextBlob(chosenOuter))
+          (!isSuitJacketItem(chosenOuter) || !isSmartCasual)
         ) {
           const baseTee = pickBest('上衣', {
             customPool: baseCandidates,
@@ -1482,14 +1665,48 @@ export function generateLocalOutfitRecommendation({
   }
 
   if (!coveredCategories.has('下身')) {
-    const bottom = pickBest('下身');
+    const allBottoms = getCandidatesForCategory('下身');
+    let customBottomPool = null;
+    if (!isSmartCasual && chosenOuter && isSuitJacketItem(chosenOuter)) {
+      // High-Low Casual Rule 1: Blazer pairs with Jeans / Cargo / Sweatpants (never tailored suit trousers)
+      const casualBottoms = allBottoms.filter((b) => isCasualBottomItem(b));
+      if (casualBottoms.length > 0) {
+        customBottomPool = casualBottoms;
+      } else {
+        const nonTailored = allBottoms.filter((b) => !isTailoredTrouserItem(b));
+        if (nonTailored.length > 0) customBottomPool = nonTailored;
+      }
+    }
+    const bottom = pickBest('下身', customBottomPool ? { customPool: customBottomPool } : {});
     if (bottom) {
       selected.push(bottom);
       filledCategories.push('下身');
     }
   }
   if (!coveredCategories.has('鞋履')) {
-    const shoes = pickBest('鞋履');
+    const allShoes = getCandidatesForCategory('鞋履');
+    const chosenBottom = selected.find((i) => i.category === '下身');
+    const needCasualSneakers =
+      !isSmartCasual &&
+      ((chosenOuter && isSuitJacketItem(chosenOuter)) ||
+        (chosenBottom && isTailoredTrouserItem(chosenBottom)));
+    let customShoePool = null;
+    if (needCasualSneakers) {
+      const sneakers = allShoes.filter((s) => isSneakerItem(s));
+      if (sneakers.length > 0) {
+        customShoePool = sneakers;
+      }
+    } else if (
+      isSmartCasual &&
+      ((chosenOuter && isSuitJacketItem(chosenOuter)) ||
+        (chosenBottom && isTailoredTrouserItem(chosenBottom)))
+    ) {
+      const leatherShoes = allShoes.filter((s) => isLeatherShoeItem(s));
+      if (leatherShoes.length > 0) {
+        customShoePool = leatherShoes;
+      }
+    }
+    const shoes = pickBest('鞋履', customShoePool ? { customPool: customShoePool } : {});
     if (shoes) {
       selected.push(shoes);
       filledCategories.push('鞋履');
@@ -1506,11 +1723,11 @@ export function generateLocalOutfitRecommendation({
   }
 
   // Accessories (`配飾`): Style-aware selection — can pair 1 帽款 AND/OR 1 耳機／數碼裝備
-  // (or 1 領呔／頸巾 in formal shirt outfits), never duplicating the same accessory sub-category!
+  // Ties (`領呔`) are STRICTLY FORBIDDEN when Smart Casual is OFF, and unlocked ONLY when Smart Casual is ON!
   const accCandidates = [
     ...getCandidatesForCategory('配飾'),
     ...getCandidatesForCategory('配件'),
-  ];
+  ].filter((a) => isSmartCasual || !isTieItem(a));
   if (accCandidates.length > 0) {
     const pinnedAccSubs = new Set(
       pinnedItems
@@ -1521,14 +1738,14 @@ export function generateLocalOutfitRecommendation({
     const hasButtonShirt = selected.some((i) => isButtonShirtItem(i));
     const hatPool = accCandidates.filter((a) => isHatItem(a));
     const audioPool = accCandidates.filter((a) => isAudioGearItem(a));
-    const tiePool = accCandidates.filter((a) => isTieOrScarfItem(a));
+    const tiePool = isSmartCasual ? accCandidates.filter((a) => isTieOrScarfItem(a)) : [];
     const otherAccPool = accCandidates.filter(
       (a) => !isHatItem(a) && !isAudioGearItem(a) && !isTieOrScarfItem(a)
     );
 
     let addedAnyAcc = false;
 
-    if ((isFormalScenario || activeTheme?.id === 'smart_casual') && hasButtonShirt) {
+    if (isSmartCasual && hasButtonShirt) {
       if (!pinnedAccSubs.has('領呔／頸巾') && tiePool.length > 0) {
         const tie = pickBest('配飾', { customPool: tiePool });
         if (tie) {
@@ -1596,6 +1813,10 @@ export function generateLocalOutfitRecommendation({
   const finalIsSolo = !outerItem && !addedLightAcLayer && !openShirtLayer;
   const wearingShorts = Boolean(bottomItem && isShortsItem(bottomItem));
   const wearingTrackOuter = Boolean(outerItem && isTrackJacketItem(outerItem));
+  const wearingCasualBlazer = Boolean(!isSmartCasual && outerItem && isSuitJacketItem(outerItem));
+  const wearingCasualTrousers = Boolean(
+    !isSmartCasual && bottomItem && isTailoredTrouserItem(bottomItem)
+  );
 
   // Build curated editorial reason & concrete Rule 6.2 real-wear styling tip in Traditional Chinese
   const isFukuoka = /福岡|日本|旅行/.test(scenarioLower) || weather?.cityId === 'fukuoka';
@@ -1648,9 +1869,15 @@ export function generateLocalOutfitRecommendation({
   } else if (wearingShorts && temp >= 18 && temp <= 26) {
     reason = `${themeTag}${temp}°C 經典 City Boy「上長下短」：以「${outerItem?.name || topItem?.name || '寬鬆長袖上身'}」配「${bottomItem.name}」，應對香港微暖換季氣候同時營造清爽層次。`;
     tip = '實穿細節：寬鬆長袖袖口向上反摺兩摺露出手腕，上衣自然垂放不紮維持落肩寬鬆感，配及膝寬鬆短褲與波鞋／運動鞋平衡重心。';
-  } else if (hasExplicitScenario && isFormalScenario) {
-    reason = `針對 ${temp}°C（濕度 ${humidity}%）與 Smart Casual 需求，以俐落線條配合垂墜感褲型打造 175cm 顯瘦 3:7 比例。`;
-    tip = '實穿細節：裇衫解開第一粒鈕扣並微攝前擺露出褲頭打褶，袖口向上反摺兩摺露出手腕，搭厚底皮鞋拉長腿線。';
+  } else if (wearingCasualBlazer) {
+    reason = `${themeTag}${temp}°C 採用「High-Low 街頭混搭」去返工感：以「${outerItem.name}」內搭休閒「${topItem?.name || '衛衣／T 裇'}」，下身配「${bottomItem?.name || '休閒褲款'}」與運動鞋，保留俐落肩線同時充滿日常街頭味。`;
+    tip = '實穿細節：西裝外套全開不扣露出內搭下擺製造高腰線，袖口微推露手腕，配運動鞋及帽款／耳機徹底消除正裝拘謹感。';
+  } else if (wearingCasualTrousers && !wearingTrackOuter && !openShirtLayer) {
+    reason = `${themeTag}${temp}°C 以「${bottomItem.name}」混搭「${outerItem?.name || topItem?.name || '街頭寬鬆上身'}」與運動鞋，用 High-Low 街頭感中和西褲正式度，展現日系 City Boy 鬆弛比例。`;
+    tip = '實穿細節：上衣自然垂放不紮或敞開外搭，袖口向上反摺兩摺露手腕，配厚底運動鞋撐起垂墜褲腳，輕鬆去返工感。';
+  } else if (isSmartCasual || (hasExplicitScenario && isFormalScenario)) {
+    reason = `👔 【Smart Casual】針對 ${temp}°C（濕度 ${humidity}%）解鎖斯文都會層次，以「${outerItem?.name || topItem?.name || '俐落上身'}」配「${bottomItem?.name || '垂墜西褲'}」打造 175cm 顯瘦 3:7 比例。`;
+    tip = '實穿細節：裇衫領口可配領呔或解開第一粒鈕扣，前擺微攝露出褲頭打褶，袖口反摺露手腕並搭皮鞋／靴款拉長腿線。';
   } else if (choseNoOuterLayer || !outerItem) {
     reason = `${themeTag}${temp}°C 採用「無外套／單穿層次」方案，以「${topItem?.name || '上衣'}」配「${bottomItem?.name || '闊腳褲'}」，呈現乾淨自然的 29CM 日常比例。`;
     tip = '實穿細節：上衣自然垂放不紮或微攝前擺露出腰線，長袖袖口向上反摺兩摺露出手腕，配份量感鞋履撐起寬褲褲腳。';
@@ -1675,6 +1902,7 @@ export function generateLocalOutfitRecommendation({
     isSoloLayer: finalIsSolo,
     isSummerMode: isSummerContext,
     isAcIndoorMode: isSummerContext && isAcIndoorMode,
+    isSmartCasual,
     source: 'local',
   };
 }
@@ -1688,6 +1916,7 @@ export function buildStylingPrompt({
   recentHistory = [],
   seasonMode = 'all',
   isAcIndoorMode = false,
+  isSmartCasual = false,
   userQuestion = '',
   includeConstitution = true,
 }) {
@@ -1703,11 +1932,13 @@ export function buildStylingPrompt({
   // Relaxed candidate pool:
   // - 14–24°C keeps short-sleeve Tees (even 23–33°C) available as inner base layer
   // - 18–26°C keeps shorts alongside long trousers for "上長下短" styling
+  // - Daily casual mode (Smart Casual OFF) strictly hides unpinned ties (`領呔`)
   const visibleItems = getStylistCandidatePool({
     items,
     temp,
     seasonMode,
     pinnedItemIds,
+    isSmartCasual,
   });
 
   const byCat = ITEM_CATEGORIES.map((cat) => {
@@ -1802,10 +2033,12 @@ export function buildStylingPrompt({
       ? `🔁 防重複輪換（最近 3 次已推薦過，請優先避開改搭其他單品）：${recentAvoidNames.join('、')}`
       : '';
 
+  const smartCasualRuleBlock = buildSmartCasualRuleBlock(isSmartCasual);
+
   return [
     includeConstitution ? MENSWEAR_STYLING_CONSTITUTION : '',
     includeConstitution ? '---' : '',
-    '請嚴格遵守上述「專業男裝穿搭憲法」六大規則，根據以下個人電子衣櫃與即時情境，以繁體中文提供具體、實用且立即可執行的穿搭建議：',
+    '請嚴格遵守上述「專業男裝穿搭憲法」六大規則，根據以下個人電子衣櫃與即時情境，以繁體中文（香港書面語）提供具體、實用且立即可執行的穿搭建議：',
     '',
     `📍 當前地點與天氣：${cityLabel}｜氣溫 ${tempLabel}｜濕度 ${humidityLabel}｜${condLabel}${
       seasonMode === 'summer'
@@ -1813,13 +2046,23 @@ export function buildStylingPrompt({
         : seasonMode === 'autumn_winter'
         ? '｜衣櫃模式：🍂 秋冬模式'
         : ''
-    }${isAcIndoorMode ? '｜❄️ 冷氣房／室內多：開啟' : ''}`,
-    `🎯 穿搭情境需求：${scenarioText?.trim() || '未指定場合（請自由探索 City Boy 休閒、運動混搭、復古街頭或 Smart Casual 等多元風格）'}`,
+    }${isAcIndoorMode ? '｜❄️ 冷氣房／室內多：開啟' : ''}｜風格模式：${
+      isSmartCasual ? '👔 Smart Casual（已開啟）' : '🧢 日常出街模式（Smart Casual 關閉）'
+    }`,
+    `🎯 穿搭情境需求：${
+      scenarioText?.trim() ||
+      (isSmartCasual
+        ? '未指定場合（目前為 Smart Casual 模式，請打造俐落斯文都會層次）'
+        : '未指定場合（目前為日常出街模式，請自由探索 City Boy 休閒、運動混搭、復古街頭及 High-Low 混搭）')
+    }`,
+    smartCasualRuleBlock,
     summerRuleBlock,
     relaxedPoolBlock,
     pinnedBlock,
     recentAvoidBlock,
-    '⚖️ 多元選衫原則：請平均探索衣櫃內各種風格單品（包括運動外套、皮褸、開胸裇衫外搭、不同上衣／褲款及無外套單穿層次），切勿重複優先選擇西裝外套（除非情境明確指定正式／見工場合或用戶已鎖定必穿）。',
+    isSmartCasual
+      ? '⚖️ 多元選衫原則：目前為 Smart Casual 模式，請在西裝外套、大衣、裇衫、針織衫、垂墜西褲、皮鞋／靴款與領呔之間靈活組合，呈現自然斯文而不呆板的 29CM 韓系質感。'
+      : '⚖️ 多元選衫原則：請平均探索衣櫃內各種日常單品（運動／機能外套、皮褸、開胸裇衫、西裝外套 High-Low 街頭混搭、不同上衣／褲款及無外套單穿層次），切勿搭出返工正裝感，並嚴禁使用領呔。',
     `🖼️ 目前畫布已選單品：${currentCanvasNames.length ? currentCanvasNames.join(' ＋ ') : '（畫布目前空白）'}`,
     userQuestion?.trim() ? `💬 我的提問：${userQuestion.trim()}` : '',
     '',
@@ -1848,6 +2091,7 @@ export async function callGeminiStylistChat({
   recentHistory = [],
   seasonMode = 'all',
   isAcIndoorMode = false,
+  isSmartCasual = false,
   userMessage,
   chatHistory = [],
 }) {
@@ -1866,6 +2110,7 @@ export async function callGeminiStylistChat({
     recentHistory,
     seasonMode,
     isAcIndoorMode,
+    isSmartCasual,
     userQuestion: userMessage,
     includeConstitution: false,
   });
@@ -1930,6 +2175,7 @@ export async function callGeminiAutoOutfit({
   recentHistory = [],
   seasonMode = 'all',
   isAcIndoorMode = false,
+  isSmartCasual = false,
 }) {
   if (!apiKey?.trim()) {
     throw new Error('No API key');
@@ -1938,7 +2184,7 @@ export async function callGeminiAutoOutfit({
   const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
   const temp = weather?.temp ?? 18;
   const scenarioLower = (scenarioText || '').toLowerCase();
-  const isFormalScenario = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+  const isFormalScenario = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
   const isSummerContext = seasonMode === 'summer' || temp >= 27;
 
   const pinnedItems = (pinnedItemIds || [])
@@ -1947,19 +2193,24 @@ export async function callGeminiAutoOutfit({
   const coveredCats = new Set(pinnedItems.map((i) => i.category));
   const missingCats = ITEM_CATEGORIES.filter((c) => !coveredCats.has(c));
 
-  // Relaxed candidate pool:
+  // Relaxed candidate pool + Daily Casual tie exclusion:
   // - 14–24°C allows short-sleeve Tees (including 23–33°C) into inner base-layer candidate pool
   // - 18–26°C keeps both long trousers and shorts for flexible "上長下短" styling
+  // - When isSmartCasual is OFF, excludes unpinned ties (`領呔`) while retaining blazers & trousers for High-Low mixing
   const scopedItems = getStylistCandidatePool({
     items,
     temp,
     seasonMode,
     pinnedItemIds,
+    isSmartCasual,
   });
-  const effectivePool = scopedItems.length >= 2 ? scopedItems : items;
+  const effectivePool =
+    scopedItems.length >= 2
+      ? scopedItems
+      : items.filter((i) => isSmartCasual || pinnedItemIds.includes(i.id) || !isTieItem(i));
 
-  // Pick rotating random theme when user didn't specify a scenario
-  const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory });
+  // Pick rotating random theme (Smart Casual when ON; casual themes when OFF)
+  const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory, isSmartCasual });
 
   // Collect anti-repeat history from the last 3 runs
   const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
@@ -2058,13 +2309,23 @@ export async function callGeminiAutoOutfit({
     ? `\n🎨 本次指定風格主題：【${activeTheme.label}】— ${activeTheme.promptGuide}\n`
     : '';
 
-  const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的日常穿搭（全程使用繁體中文香港書面語）。
-${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
+  const smartCasualInstruction = `\n${buildSmartCasualRuleBlock(isSmartCasual)}\n`;
+
+  const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格模式與主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的穿搭（全程使用繁體中文香港書面語）。
+${smartCasualInstruction}${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
 ⚖️ 部位數量與細分類層級規範：
 - 袋款：每次最多只選 1 個（背囊、斜孭袋／側孭袋或手提袋）。
-- 配飾：可按風格配搭 1 頂帽款及／或 1 件耳機／數碼裝備（正式場合改配領呔／頸巾），切勿同時選兩頂帽或兩副耳機。
+- 配飾：${
+    isSmartCasual
+      ? 'Smart Casual 模式可配搭 1 件領呔／頸巾（搭配裇衫時）或眼鏡／飾物，切勿重複同細分類配飾。'
+      : '日常出街模式可按風格配搭 1 頂帽款及／或 1 件耳機／數碼裝備，【嚴禁選用領呔】，切勿同時選兩頂帽或兩副耳機。'
+  }
 - 物理層級：嚴格按細分類判斷，所有外套類及「連帽衛衣／衛衣」絕不可穿在「長袖裇衫／短袖裇衫」裡面。
-- 多樣化：請平均探索衣櫃內各種風格單品（運動／機能外套、皮褸夾克、開胸裇衫外搭、不同上衣／短褲／長褲與無外套單穿層次），切勿重複優先選擇西裝外套（除非用戶明確指定見工、面試、正式場合或已鎖定必穿）。
+- 多樣化：${
+    isSmartCasual
+      ? 'Smart Casual 模式可運用西裝外套配裇衫、領呔、西褲配皮鞋／靴款等斯文層次，呈現 29CM 韓系都會質感。'
+      : '日常模式請平均探索各種街頭與休閒單品；若選用西裝外套或西褲／休閒長褲，必須嚴格遵守上方「High-Low 街頭混搭法則」徹底去返工感！'
+  }
 
 衣櫃清單：
 ${inventoryText}
@@ -2140,30 +2401,77 @@ ${inventoryText}
       }
     }
   } else if (!coveredCats.has('外套') && !isFormalScenario) {
-    // Anti-repeat guard on AI outerwear choice
+    // Anti-repeat guard on AI outerwear choice (note: blazers ARE allowed in casual mode if paired High-Low!)
     const outerIdx = finalItems.findIndex((i) => i.category === '外套');
     if (outerIdx !== -1) {
       const pickedOuter = finalItems[outerIdx];
       const repeatedOuter = recentOuterIdSet.has(pickedOuter.id);
-      const offThemeBlazer =
-        activeTheme &&
-        activeTheme.id !== 'smart_casual' &&
-        SUIT_JACKET_PATTERN.test(`${pickedOuter.name} ${(pickedOuter.tags || []).join(' ')}`);
 
-      if (repeatedOuter || offThemeBlazer) {
+      if (repeatedOuter) {
         if (preferSoloThisRound && finalItems.some((i) => i.category === '上衣')) {
           finalItems.splice(outerIdx, 1);
         } else if (freshOuters.length > 0) {
-          const nonBlazerFresh = freshOuters.filter(
-            (o) => !SUIT_JACKET_PATTERN.test(`${o.name} ${(o.tags || []).join(' ')}`)
-          );
-          const swapPool =
-            activeTheme && activeTheme.id !== 'smart_casual' && nonBlazerFresh.length > 0
-              ? nonBlazerFresh
-              : freshOuters;
-          finalItems[outerIdx] = swapPool[Math.floor(Math.random() * swapPool.length)];
+          finalItems[outerIdx] = freshOuters[Math.floor(Math.random() * freshOuters.length)];
         } else if (allowSoloThisRound && !noOuterWasRecent) {
           finalItems.splice(outerIdx, 1);
+        }
+      }
+    }
+  }
+
+  // Daily Casual Mode (Smart Casual OFF) High-Low Post-Validation Guard:
+  // 1. Strictly remove any unpinned ties (`領呔`)
+  // 2. If Blazer selected: swap unpinned dress shirt -> casual Hoodie/Tee, tailored trousers -> Jeans/Cargo/Sweatpants, leather shoes -> Sneakers
+  // 3. If Tailored Trousers selected: swap unpinned leather shoes -> Sneakers
+  if (!isSmartCasual) {
+    for (let i = finalItems.length - 1; i >= 0; i--) {
+      if (isTieItem(finalItems[i]) && !pinnedItemIds.includes(finalItems[i].id)) {
+        finalItems.splice(i, 1);
+      }
+    }
+
+    const activeBlazer = finalItems.find((i) => isSuitJacketItem(i));
+    if (activeBlazer) {
+      const shirtIdx = finalItems.findIndex(
+        (i) => i.category === '上衣' && isButtonShirtItem(i) && !pinnedItemIds.includes(i.id)
+      );
+      if (shirtIdx !== -1) {
+        const casualTops = effectivePool.filter(
+          (i) => !usedIds.has(i.id) && isCasualTopForBlazer(i)
+        );
+        if (casualTops.length > 0) {
+          const picked = casualTops[Math.floor(Math.random() * casualTops.length)];
+          finalItems[shirtIdx] = picked;
+          usedIds.add(picked.id);
+        }
+      }
+
+      const tailoredBottomIdx = finalItems.findIndex(
+        (i) => i.category === '下身' && isTailoredTrouserItem(i) && !pinnedItemIds.includes(i.id)
+      );
+      if (tailoredBottomIdx !== -1) {
+        const casualBottoms = effectivePool.filter(
+          (i) => !usedIds.has(i.id) && isCasualBottomItem(i)
+        );
+        if (casualBottoms.length > 0) {
+          const picked = casualBottoms[Math.floor(Math.random() * casualBottoms.length)];
+          finalItems[tailoredBottomIdx] = picked;
+          usedIds.add(picked.id);
+        }
+      }
+    }
+
+    const activeTrouser = finalItems.find((i) => isTailoredTrouserItem(i));
+    if (activeBlazer || activeTrouser) {
+      const leatherShoeIdx = finalItems.findIndex(
+        (i) => i.category === '鞋履' && isLeatherShoeItem(i) && !pinnedItemIds.includes(i.id)
+      );
+      if (leatherShoeIdx !== -1) {
+        const sneakers = effectivePool.filter((i) => !usedIds.has(i.id) && isSneakerItem(i));
+        if (sneakers.length > 0) {
+          const picked = sneakers[Math.floor(Math.random() * sneakers.length)];
+          finalItems[leatherShoeIdx] = picked;
+          usedIds.add(picked.id);
         }
       }
     }
@@ -2177,7 +2485,7 @@ ${inventoryText}
       (i) =>
         i.category === '上衣' &&
         !pinnedItemIds.includes(i.id) &&
-        hasInvalidLayerCollision(finalOuter, i, temp)
+        hasInvalidLayerCollision(finalOuter, i, temp, { isSmartCasual })
     );
     if (collidingTopIdx !== -1) {
       const baseTeePool = effectivePool.filter(
@@ -2253,6 +2561,7 @@ ${inventoryText}
     isSoloLayer,
     isSummerMode: isSummerContext,
     isAcIndoorMode: isSummerContext && isAcIndoorMode,
+    isSmartCasual,
     source: 'gemini',
     modelName: activeModel,
   };

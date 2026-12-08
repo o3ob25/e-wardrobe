@@ -10,7 +10,11 @@ import {
   Zap,
   RefreshCw,
 } from 'lucide-react';
-import { CHANGELOG_ENTRIES } from '../data/changelog';
+import {
+  CHANGELOG_ENTRIES,
+  APP_VERSION,
+  formatBetaVersionLabel,
+} from '../data/changelog';
 
 export default function SettingsModal({
   itemCount = 0,
@@ -67,7 +71,12 @@ export default function SettingsModal({
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               衣櫃工具、備份及版本紀錄
             </p>
-            <h3 className="text-base font-bold text-[#18181B]">⚙️ 設定與更新日誌</h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base font-bold text-[#18181B]">⚙️ 設定與更新日誌</h3>
+              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAE2] text-[#7C4421] border border-[#9A5B32]/35">
+                {formatBetaVersionLabel(APP_VERSION)}
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -199,7 +208,7 @@ export default function SettingsModal({
                 </h4>
               </div>
               <span className="font-mono text-[10px] text-[#71717A]">
-                共 {CHANGELOG_ENTRIES.length} 個版本紀錄
+                目前 {formatBetaVersionLabel(APP_VERSION)} · 共 {CHANGELOG_ENTRIES.length} 個 Beta 版本
               </span>
             </div>
 
@@ -222,7 +231,7 @@ export default function SettingsModal({
                             : 'bg-[#18181B] text-[#F4EAE2]'
                         }`}
                       >
-                        {entry.version}
+                        {formatBetaVersionLabel(entry.version)}
                       </span>
                       <span className="text-xs font-bold text-[#18181B]">{entry.title}</span>
                     </div>
