@@ -216,12 +216,30 @@ export const PRESET_GEMINI_MODELS = [
   { id: 'gemini-3-flash-preview', label: 'gemini-3-flash-preview' },
 ];
 
-export const DEFAULT_IMAGE_GEN_MODELS = [
+export const IMAGE_GEN_AUTO_MODEL = 'auto';
+
+export const DEFAULT_GEMINI_IMAGE_MODELS = [
   'gemini-2.5-flash-image',
   'gemini-2.0-flash-exp-image-generation',
-  'gemini-2.5-flash-image-preview',
-  'gemini-3.1-flash-image-preview',
 ];
+
+export const DEFAULT_IMAGEN_MODELS = [
+  'imagen-3.0-generate-002',
+];
+
+export const DEFAULT_IMAGE_GEN_MODELS = [
+  ...DEFAULT_GEMINI_IMAGE_MODELS,
+  ...DEFAULT_IMAGEN_MODELS,
+];
+
+export const IMAGE_GEN_MODEL_OPTIONS = [
+  { id: IMAGE_GEN_AUTO_MODEL, label: '自動偵測可用生圖模型（推薦）' },
+  { id: 'gemini-2.5-flash-image', label: 'gemini-2.5-flash-image' },
+  { id: 'gemini-2.0-flash-exp-image-generation', label: 'gemini-2.0-flash-exp-image-generation' },
+  { id: 'imagen-3.0-generate-002', label: 'imagen-3.0-generate-002' },
+];
+
+const INVALID_IMAGE_MODEL_PATTERN = /nano-banana|banana|gemini-3\.1/i;
 
 function extractInlineImagePart(dataUrl) {
   if (!dataUrl || typeof dataUrl !== 'string') return null;
@@ -2125,47 +2143,168 @@ collarAnchor 為領口正中央相對圖片寬高的比例座標（0~1），shou
 }
 
 /**
- * Gemini Image Generation: Synthesizes a 29CM Korean Editorial flat-lay outfit image
- * with the outerwear jacket UNZIPPED halfway to naturally reveal the inner top & collar layering.
+ * Queries Google AI Studio ListModels API to discover real image-generation models
+ * supported by the user's API key:
+ * - Plan A (`mode: 'gemini'`): Gemini native multimodal image models supporting `generateContent`
+ * - Plan B (`mode: 'imagen'`): Imagen dedicated models supporting `predict`
+ */
+export async function fetchAvailableImageGenModels(apiKey) {
+  const cleanedKey = (apiKey || '').trim();
+  if (!cleanedKey) {
+    return { geminiImageModels: [], imagenModels: [], listSucceeded: false };
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+    cleanedKey
+  )}`;
+
+  try {
+    const res = await fetch(endpoint);
+    if (!res.ok) {
+      return { geminiImageModels: [], imagenModels: [], listSucceeded: false };
+    }
+
+    const json = await res.json();
+    const rawModels = Array.isArray(json?.models) ? json.models : [];
+
+    const geminiSet = new Set();
+    const imagenSet = new Set();
+
+    for (const m of rawModels) {
+      if (typeof m?.name !== 'string') continue;
+      const id = m.name.replace(/^models\//, '').trim();
+      if (!id || INVALID_IMAGE_MODEL_PATTERN.test(id)) continue;
+
+      const methods = Array.isArray(m?.supportedGenerationMethods)
+        ? m.supportedGenerationMethods
+        : [];
+
+      // Plan A: Official Gemini native multimodal image generation models
+      if (
+        methods.includes('generateContent') &&
+        /^gemini-.*image/i.test(id)
+      ) {
+        geminiSet.add(id);
+      }
+
+      // Plan B: Dedicated Imagen models (`:predict` endpoint)
+      if (
+        (methods.includes('predict') || methods.includes('generateImages')) &&
+        /^imagen-/i.test(id)
+      ) {
+        imagenSet.add(id);
+      }
+    }
+
+    // Prioritize official recommended models first, followed by any additional valid ones discovered
+    const sortByPriority = (discoveredSet, priorityOrder) => {
+      const ordered = [];
+      for (const id of priorityOrder) {
+        if (discoveredSet.has(id)) {
+          ordered.push(id);
+          discoveredSet.delete(id);
+        }
+      }
+      const rest = Array.from(discoveredSet).sort((a, b) => b.localeCompare(a));
+      return [...ordered, ...rest];
+    };
+
+    return {
+      geminiImageModels: sortByPriority(geminiSet, DEFAULT_GEMINI_IMAGE_MODELS),
+      imagenModels: sortByPriority(imagenSet, DEFAULT_IMAGEN_MODELS),
+      listSucceeded: true,
+    };
+  } catch {
+    return { geminiImageModels: [], imagenModels: [], listSucceeded: false };
+  }
+}
+
+/**
+ * Synthesizes a 29CM Korean Editorial flat-lay outfit image with the outerwear jacket
+ * UNZIPPED halfway to naturally reveal the inner top & collar layering.
+ * - Dynamically queries Google AI Studio `ListModels` to pick real models available to this API Key
+ * - Plan A: Gemini native multimodal (`:generateContent` + `responseModalities: ["IMAGE", "TEXT"]`) with multi-garment reference photos
+ * - Plan B: Imagen dedicated fallback (`:predict` + `instances: [{ prompt }]`)
  */
 export async function generateUnzippedFlatlayWithGemini({
   apiKey,
-  preferredModel = '',
+  preferredModel = IMAGE_GEN_AUTO_MODEL,
   fetchedModels = [],
   canvasGarments = [],
 }) {
-  if (!apiKey?.trim()) {
+  const cleanedKey = (apiKey || '').trim();
+  if (!cleanedKey) {
     throw new Error('請先於右側 AI 造型師「API 設定」輸入 Gemini API Key。');
   }
   if (!canvasGarments.length) {
     throw new Error('畫布上目前沒有任何單品，請先加入衣物再合成。');
   }
 
-  // Build ordered candidate list of image-capable models
-  const apiImageModels = (fetchedModels || [])
-    .map((m) => m.id)
-    .filter((id) => /image|banana|imagen/i.test(id));
+  // 1. Dynamically discover models actually supported by this API Key via ListModels
+  const discovered = await fetchAvailableImageGenModels(cleanedKey);
 
-  const candidateModels = Array.from(
-    new Set(
-      [
-        preferredModel?.trim(),
-        ...apiImageModels,
-        ...DEFAULT_IMAGE_GEN_MODELS,
-      ].filter(Boolean)
-    )
-  );
+  // Also include any valid gemini-*-image models from previously fetched model cache if ListModels failed
+  const cachedGeminiImgModels = !discovered.listSucceeded
+    ? (fetchedModels || [])
+        .map((m) => m?.id)
+        .filter(
+          (id) =>
+            typeof id === 'string' &&
+            /^gemini-.*image/i.test(id) &&
+            !INVALID_IMAGE_MODEL_PATTERN.test(id)
+        )
+    : [];
+
+  const planAModels = discovered.listSucceeded
+    ? discovered.geminiImageModels
+    : Array.from(new Set([...DEFAULT_GEMINI_IMAGE_MODELS, ...cachedGeminiImgModels]));
+
+  const planBModels = discovered.listSucceeded
+    ? discovered.imagenModels
+    : [...DEFAULT_IMAGEN_MODELS];
+
+  // Build ordered candidate execution plan: [{ id, mode: 'gemini' | 'imagen' }]
+  const rawPreferred = (preferredModel || '').trim();
+  const isAutoMode =
+    !rawPreferred ||
+    rawPreferred === IMAGE_GEN_AUTO_MODEL ||
+    INVALID_IMAGE_MODEL_PATTERN.test(rawPreferred);
+
+  const candidatePlan = [];
+  const seenIds = new Set();
+  const pushCandidate = (id, mode) => {
+    if (!id || seenIds.has(id) || INVALID_IMAGE_MODEL_PATTERN.test(id)) return;
+    seenIds.add(id);
+    candidatePlan.push({
+      id,
+      mode: mode || (/^imagen-/i.test(id) ? 'imagen' : 'gemini'),
+    });
+  };
+
+  if (!isAutoMode) {
+    pushCandidate(rawPreferred, /^imagen-/i.test(rawPreferred) ? 'imagen' : 'gemini');
+  }
+
+  // Plan A first (multimodal Gemini image models), then Plan B (Imagen :predict fallback)
+  for (const id of planAModels) pushCandidate(id, 'gemini');
+  for (const id of planBModels) pushCandidate(id, 'imagen');
+
+  // Safety fallback if ListModels returned zero image models for this key: try official defaults cleanly
+  if (candidatePlan.length === 0) {
+    for (const id of DEFAULT_GEMINI_IMAGE_MODELS) pushCandidate(id, 'gemini');
+    for (const id of DEFAULT_IMAGEN_MODELS) pushCandidate(id, 'imagen');
+  }
 
   const garmentDescriptions = canvasGarments
-    .map(
-      (g, idx) =>
-        `${idx + 1}. 【${g.category}】${g.name}（顏色：${g.color}、版型：${g.fit}、風格：${(g.tags || []).join(' / ')}）${
-          g.mainImage ? ' [附實物圖片]' : ' [無原圖，請依名稱與顏色忠實呈現]'
-        }`
-    )
+    .map((g, idx) => {
+      const brandLabel = g.brand?.trim() ? `[${g.brand.trim()}] ` : '';
+      return `${idx + 1}. 【${g.category}】${brandLabel}${g.name}（顏色：${g.color}、版型：${g.fit}、風格：${(g.tags || []).join(' / ')}）${
+        g.mainImage ? ' [附實物圖片]' : ' [無原圖，請依名稱與顏色忠實呈現]'
+      }`;
+    })
     .join('\n');
 
-  const prompt = `將以下這些單品組合成一張韓系雜誌 29CM / Ader Error 風格的高質感平鋪穿搭攝影圖（Editorial Flat-lay Outfit Photo）：
+  const geminiPrompt = `將以下這些單品組合成一張韓系雜誌 29CM / Ader Error 風格的高質感平鋪穿搭攝影圖（Editorial Flat-lay Outfit Photo）：
 
 包含單品清單：
 ${garmentDescriptions}
@@ -2175,75 +2314,138 @@ ${garmentDescriptions}
 2. 整體背景為乾淨柔和的暖米白／燕麥奶色（#F6F5F2），搭配自然漫射攝影棚柔光與細膩地面陰影。
 3. 嚴格忠於所提供各單品圖片的顏色、材質、剪裁與細節（如皮質紋理、格紋、褲子打褶、黃色車線等），整齊錯落擺放成雜誌 Lookbook 單頁視覺比例（直向或微方構圖），不要在畫面中加入任何多餘文字或浮水印。`;
 
-  const parts = [];
-  for (const g of canvasGarments) {
-    const imgPart = extractInlineImagePart(g.mainImage);
-    if (imgPart) {
-      parts.push({ text: `參考單品實拍圖：${g.name}（${g.category}，${g.color}）` });
-      parts.push(imgPart);
+  const imagenPrompt = `Korean 29CM / Ader Error editorial menswear flat-lay outfit photography on a clean warm oat-milk cream background (#F6F5F2) with soft diffused studio lighting and subtle realistic fabric shadows. Neatly arranged layered menswear pieces: ${canvasGarments
+    .map(
+      (g) =>
+        `${g.category}: ${g.brand?.trim() ? `${g.brand.trim()} ` : ''}${g.name} (${g.color || ''}, ${g.fit || ''})`
+    )
+    .join('; ')}. The outerwear jacket is unzipped halfway (or unbuttoned open) to naturally reveal the inner top neckline, collar, and hem layering with realistic fabric drape. High-fashion lookbook composition, crisp textile details, zero text, zero watermarks, no mannequin or human model.`;
+
+  // Resolve all reference garment images (supports BOTH local Base64 DataURL and Supabase HTTPS URLs!)
+  const hasGeminiCandidate = candidatePlan.some((c) => c.mode === 'gemini');
+  const geminiParts = [];
+  if (hasGeminiCandidate) {
+    for (const g of canvasGarments) {
+      if (!g.mainImage) continue;
+      const imgPart = await resolveInlineImagePart(g.mainImage);
+      if (imgPart) {
+        const brandLabel = g.brand?.trim() ? `${g.brand.trim()} ` : '';
+        geminiParts.push({ text: `參考單品實拍圖：${brandLabel}${g.name}（${g.category}，${g.color}）` });
+        geminiParts.push(imgPart);
+      }
     }
+    geminiParts.push({ text: geminiPrompt });
   }
-  parts.push({ text: prompt });
 
   let lastError = null;
+  const attempted = [];
 
-  for (const modelId of candidateModels) {
+  for (const candidate of candidatePlan) {
+    const { id: modelId, mode } = candidate;
+    attempted.push(modelId);
+
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        modelId
-      )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+      if (mode === 'imagen') {
+        // Plan B: Dedicated Imagen `:predict` endpoint
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          modelId
+        )}:predict?key=${encodeURIComponent(cleanedKey)}`;
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseModalities: ['TEXT', 'IMAGE'],
-          },
-        }),
-      });
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            instances: [{ prompt: imagenPrompt }],
+            parameters: {
+              sampleCount: 1,
+              aspectRatio: '3:4',
+            },
+          }),
+        });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        lastError = new Error(
-          `${modelId}: ${errData?.error?.message || `HTTP ${res.status}`}`
-        );
-        continue;
-      }
-
-      const json = await res.json();
-      const respParts = json?.candidates?.[0]?.content?.parts || [];
-      let imageDataUrl = '';
-      let captionText = '';
-
-      for (const p of respParts) {
-        const inline = p.inlineData || p.inline_data;
-        if (inline?.data) {
-          const mime = inline.mimeType || inline.mime_type || 'image/png';
-          imageDataUrl = `data:${mime};base64,${inline.data}`;
-        } else if (p.text) {
-          captionText += `${p.text}\n`;
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          lastError = new Error(
+            `${modelId}: ${errData?.error?.message || `HTTP ${res.status}`}`
+          );
+          continue;
         }
-      }
 
-      if (imageDataUrl) {
-        return {
-          imageDataUrl,
-          caption: captionText.trim(),
-          modelUsed: modelId,
-        };
-      }
+        const json = await res.json();
+        const pred = json?.predictions?.[0] || json?.generatedImages?.[0]?.image;
+        const b64 = pred?.bytesBase64Encoded || pred?.imageBytes || '';
+        const mime = pred?.mimeType || 'image/png';
 
-      lastError = new Error(`${modelId} 僅回傳文字未回傳圖像，正在嘗試下一個圖像生成模型。`);
+        if (b64) {
+          return {
+            imageDataUrl: `data:${mime};base64,${b64}`,
+            caption: '已透過 Imagen 專用生圖備援模型依單品材質、色彩與剪裁描述繪製 29CM 平鋪層次效果圖。',
+            modelUsed: modelId,
+            mode: 'imagen',
+          };
+        }
+
+        lastError = new Error(`${modelId} 未回傳圖像資料，正在嘗試下一個生圖模型。`);
+      } else {
+        // Plan A: Gemini native multimodal `:generateContent` with `responseModalities: ["IMAGE", "TEXT"]`
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          modelId
+        )}:generateContent?key=${encodeURIComponent(cleanedKey)}`;
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: geminiParts }],
+            generationConfig: {
+              responseModalities: ['IMAGE', 'TEXT'],
+            },
+          }),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          lastError = new Error(
+            `${modelId}: ${errData?.error?.message || `HTTP ${res.status}`}`
+          );
+          continue;
+        }
+
+        const json = await res.json();
+        const respParts = json?.candidates?.[0]?.content?.parts || [];
+        let imageDataUrl = '';
+        let captionText = '';
+
+        for (const p of respParts) {
+          const inline = p.inlineData || p.inline_data;
+          if (inline?.data) {
+            const mime = inline.mimeType || inline.mime_type || 'image/png';
+            imageDataUrl = `data:${mime};base64,${inline.data}`;
+          } else if (p.text) {
+            captionText += `${p.text}\n`;
+          }
+        }
+
+        if (imageDataUrl) {
+          return {
+            imageDataUrl,
+            caption: captionText.trim(),
+            modelUsed: modelId,
+            mode: 'gemini',
+          };
+        }
+
+        lastError = new Error(`${modelId} 僅回傳文字未回傳圖像，正在嘗試下一個生圖模型。`);
+      }
     } catch (err) {
       lastError = err;
     }
   }
 
   throw new Error(
-    `無法產生合成圖像（已嘗試：${candidateModels.join(', ')}）。${
-      lastError?.message || '請確認你的 API Key 已開啟 Gemini 圖像生成模型權限，或在下方輸入支援圖像生成的模型代號。'
+    `無法產生合成圖像（已嘗試：${attempted.join(' → ')}）。${
+      lastError?.message ||
+      '請確認你的 Google AI Studio API Key 已啟用生圖模型權限或帳單額度（建議選擇「自動偵測可用生圖模型」）。'
     }`
   );
 }

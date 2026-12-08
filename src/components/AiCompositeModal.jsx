@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Loader2,
@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
-  DEFAULT_IMAGE_GEN_MODELS,
+  IMAGE_GEN_AUTO_MODEL,
+  IMAGE_GEN_MODEL_OPTIONS,
   generateUnzippedFlatlayWithGemini,
 } from '../utils/stylistEngine';
 import { processInspoImage } from '../utils/imageProcessing';
@@ -26,18 +27,12 @@ export default function AiCompositeModal({
   onSaveAsOotdCover,
   onNotify,
 }) {
-  const defaultImgModel = useMemo(() => {
-    const fromApi = (fetchedGeminiModels || []).find((m) =>
-      /image|banana/i.test(m.id)
-    );
-    return fromApi?.id || DEFAULT_IMAGE_GEN_MODELS[0];
-  }, [fetchedGeminiModels]);
-
-  const [imageModelId, setImageModelId] = useState(defaultImgModel);
+  const [imageModelId, setImageModelId] = useState(IMAGE_GEN_AUTO_MODEL);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resultImage, setResultImage] = useState('');
   const [resultModelUsed, setResultModelUsed] = useState('');
+  const [resultMode, setResultMode] = useState('');
   const [resultCaption, setResultCaption] = useState('');
 
   // Save as OOTD cover options
@@ -68,10 +63,11 @@ export default function AiCompositeModal({
       });
       setResultImage(res.imageDataUrl);
       setResultModelUsed(res.modelUsed);
+      setResultMode(res.mode || 'gemini');
       setResultCaption(res.caption);
       onNotify(`🪄 已透過 ${res.modelUsed} 合成拉開拉鍊層次效果圖！`);
     } catch (err) {
-      setError(err?.message || '合成效果圖失敗，請稍後再試或更換圖像生成模型代號。');
+      setError(err?.message || '合成效果圖失敗，請稍後再試或切換「圖像生成模型」。');
     } finally {
       setLoading(false);
     }
@@ -117,13 +113,6 @@ export default function AiCompositeModal({
     }
   };
 
-  const modelSuggestions = useMemo(() => {
-    const apiImgModels = (fetchedGeminiModels || [])
-      .map((m) => m.id)
-      .filter((id) => /image|banana|flash|pro/i.test(id));
-    return Array.from(new Set([...DEFAULT_IMAGE_GEN_MODELS, ...apiImgModels])).slice(0, 8);
-  }, [fetchedGeminiModels]);
-
   return (
     <div
       onClick={onClose}
@@ -164,19 +153,24 @@ export default function AiCompositeModal({
                 已打包畫布單品（{canvasGarments.length} 件）
               </span>
               <div className="flex items-center gap-1.5">
-                <label className="text-[10.5px] text-[#71717A] font-mono">圖像生成模型：</label>
-                <input
-                  type="text"
-                  list="gemini-image-models-list"
+                <label
+                  htmlFor="ai-composite-model-select"
+                  className="text-[10.5px] text-[#71717A] font-mono"
+                >
+                  圖像生成模型：
+                </label>
+                <select
+                  id="ai-composite-model-select"
                   value={imageModelId}
                   onChange={(e) => setImageModelId(e.target.value)}
-                  className="px-2 py-0.5 text-[11px] font-mono bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none w-52"
-                />
-                <datalist id="gemini-image-models-list">
-                  {modelSuggestions.map((m) => (
-                    <option key={m} value={m} />
+                  className="px-2 py-0.5 text-[11px] font-mono bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none max-w-[260px]"
+                >
+                  {IMAGE_GEN_MODEL_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
                   ))}
-                </datalist>
+                </select>
               </div>
             </div>
 
@@ -249,7 +243,7 @@ export default function AiCompositeModal({
                   {error}
                 </p>
                 <p className="text-[10.5px] text-[#71717A]">
-                  提示：請確認已於右側「API 設定」儲存有效 Gemini API Key，並可於上方切換支援圖像輸出的模型（如 `gemini-2.5-flash-image` 或 `gemini-2.0-flash-exp-image-generation`）。
+                  提示：請確認已於右側「API 設定」儲存有效 Google AI Studio API Key，並建議於上方選擇「自動偵測可用生圖模型（推薦）」，系統將自動偵測可用之 gemini-2.5-flash-image、gemini-2.0-flash-exp-image-generation 或 imagen-3.0-generate-002。
                 </p>
               </div>
             ) : resultImage ? (
@@ -266,6 +260,7 @@ export default function AiCompositeModal({
                   <span className="inline-flex items-center gap-1 font-mono text-[#9A5B32]">
                     <Sparkles className="w-3 h-3" />
                     MODEL: {resultModelUsed}
+                    {resultMode === 'imagen' ? ' (Imagen 備援)' : ''}
                   </span>
                   <button
                     type="button"
