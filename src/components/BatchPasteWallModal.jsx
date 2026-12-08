@@ -50,6 +50,7 @@ export default function BatchPasteWallModal({
   const itemsRef = useRef(items);
   const fileInputRef = useRef(null);
   const uploadTargetIdRef = useRef(null);
+  const handledPasteRef = useRef(new WeakSet());
 
   const canDragReorder = sortBy === 'custom';
   const effectiveTargetId = hoveredId || pinnedId;
@@ -73,24 +74,39 @@ export default function BatchPasteWallModal({
 
       setCardStatus((prev) => ({
         ...prev,
-        [itemId]: { loading: true, stage: '去背＋裁邊中...', done: false },
+        [itemId]: {
+          loading: true,
+          stage: autoRemoveBgRef.current ? '✂️ 去背中...' : '處理圖片中...',
+          done: false,
+          error: false,
+        },
       }));
 
       try {
         const processed = await processMainGarmentImage(fileOrBlob, {
           removeBackground: autoRemoveBgRef.current,
           autoTrim: true,
+          onProgress: (msg) => {
+            setCardStatus((prev) => ({
+              ...prev,
+              [itemId]: { loading: true, stage: msg, done: false, error: false },
+            }));
+          },
         });
 
         // Instant local preview first
         let finalImageUrl = processed.dataUrl;
         onPatchItem(itemId, { mainImage: finalImageUrl });
 
+        if (processed.bgError) {
+          onNotify(`⚠️ 「${targetItem.name}」自動去背失敗：${processed.bgError}`, 'error');
+        }
+
         // Upload cutout to Supabase Storage `wardrobe-images/${profileId}/` if connected
         if (isSupabaseConfigured) {
           setCardStatus((prev) => ({
             ...prev,
-            [itemId]: { loading: true, stage: '上傳雲端圖片中...', done: false },
+            [itemId]: { loading: true, stage: '上傳雲端圖片中...', done: false, error: false },
           }));
           const uploaded = await uploadDataUrlToSupabaseStorage(
             processed.dataUrl,
@@ -106,7 +122,7 @@ export default function BatchPasteWallModal({
         if (geminiApiKey?.trim()) {
           setCardStatus((prev) => ({
             ...prev,
-            [itemId]: { loading: true, stage: 'Vision 認領口中...', done: false },
+            [itemId]: { loading: true, stage: 'Vision 認領口中...', done: false, error: false },
           }));
           try {
             const anchors = await analyzeGarmentAnchorsWithGemini({
@@ -125,12 +141,19 @@ export default function BatchPasteWallModal({
                 ...prev,
                 [itemId]: {
                   loading: false,
-                  stage: isSupabaseConfigured ? '☁️ 已存雲端＋認領口' : '已裁邊＋認領口',
-                  done: true,
+                  stage: processed.bgError
+                    ? '⚠️ 去背失敗(留原圖)'
+                    : isSupabaseConfigured
+                    ? '☁️ 已去背存雲端＋認領口'
+                    : '✅ 已去背 PNG＋認領口',
+                  done: !processed.bgError,
+                  error: Boolean(processed.bgError),
                   hasAnchor: true,
                 },
               }));
-              onNotify(`⚡ 已更新「${targetItem.name}」主圖並完成領口座標辨識！`);
+              if (!processed.bgError) {
+                onNotify(`⚡ 已去背更新「${targetItem.name}」並完成領口座標辨識！`);
+              }
               return;
             }
           } catch (visionErr) {
@@ -142,34 +165,43 @@ export default function BatchPasteWallModal({
           ...prev,
           [itemId]: {
             loading: false,
-            stage: isSupabaseConfigured
-              ? '☁️ 已去背存雲端'
-              : processed.trimmed
-              ? '已去背＋自動裁邊'
+            stage: processed.bgError
+              ? '⚠️ 去背失敗(留原圖)'
+              : isSupabaseConfigured
+              ? '☁️ 已去背 PNG 存雲端'
+              : processed.bgRemoved
+              ? '✅ 已去背透明 PNG'
               : '已換圖',
-            done: true,
+            done: !processed.bgError,
+            error: Boolean(processed.bgError),
             hasAnchor: Boolean(targetItem.collarAnchor),
           },
         }));
-        onNotify(
-          isSupabaseConfigured
-            ? `☁️ 已去背裁邊並上傳「${targetItem.name}」至 Supabase Storage！`
-            : `⚡ 已秒速替換「${targetItem.name}」主圖！`
-        );
+        if (!processed.bgError) {
+          onNotify(
+            isSupabaseConfigured
+              ? `☁️ 已完成透明去背並上傳「${targetItem.name}」至 Supabase Storage！`
+              : processed.bgRemoved
+              ? `✂️ 已完成 AI 透明去背「${targetItem.name}」（PNG）！`
+              : `⚡ 已秒速替換「${targetItem.name}」主圖！`
+          );
+        }
       } catch (err) {
+        const errMsg = err?.message || '請重試';
         setCardStatus((prev) => ({
           ...prev,
-          [itemId]: { loading: false, stage: '處理失敗', done: false },
+          [itemId]: { loading: false, stage: '⚠️ 處理失敗', done: false, error: true },
         }));
-        onNotify(`圖片處理失敗：${err?.message || '請重試'}`, 'error');
+        onNotify(`⚠️ 「${targetItem.name}」圖片去背失敗：${errMsg}`, 'error');
       }
     },
     [geminiApiKey, geminiModel, onPatchItem, onNotify, profileId]
   );
 
-  // Global Ctrl+V listener while Batch Paste Wall is open
-  useEffect(() => {
-    const handlePaste = (e) => {
+  const handlePasteEvent = useCallback(
+    (e) => {
+      const nativeEvt = e?.nativeEvent || e;
+      if (nativeEvt && handledPasteRef.current.has(nativeEvt)) return;
       const blob = extractImageBlobFromClipboard(e);
       if (!blob) return;
       const targetId = targetIdRef.current;
@@ -177,13 +209,18 @@ export default function BatchPasteWallModal({
         onNotify('請先將滑鼠移到或點選要換圖的單品格子再按 Ctrl + V', 'error');
         return;
       }
+      if (nativeEvt) handledPasteRef.current.add(nativeEvt);
       e.preventDefault();
       applyImageToItem(targetId, blob);
-    };
+    },
+    [applyImageToItem, onNotify]
+  );
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-  }, [applyImageToItem, onNotify]);
+  // Global Ctrl+V listener while Batch Paste Wall is open
+  useEffect(() => {
+    window.addEventListener('paste', handlePasteEvent);
+    return () => window.removeEventListener('paste', handlePasteEvent);
+  }, [handlePasteEvent]);
 
   // Uses exact same sort logic synced with WardrobePanel
   const sortedItems = useMemo(
@@ -265,6 +302,7 @@ export default function BatchPasteWallModal({
         aria-modal="true"
         aria-label="批量極速貼圖牆"
         onClick={(e) => e.stopPropagation()}
+        onPaste={handlePasteEvent}
         className="w-full max-w-6xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
         {/* Top Header */}
@@ -469,10 +507,15 @@ export default function BatchPasteWallModal({
                       </div>
                     )}
 
-                    {/* Success Badge */}
+                    {/* Success / Error Badge */}
                     {st?.done && !st?.loading && (
                       <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-700 text-white text-[9.5px] font-semibold">
                         <CheckCircle2 className="w-2.5 h-2.5" />
+                        {st.stage}
+                      </span>
+                    )}
+                    {st?.error && !st?.loading && (
+                      <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-red-600 text-white text-[9.5px] font-semibold">
                         {st.stage}
                       </span>
                     )}

@@ -9,11 +9,13 @@ import {
   CheckCircle2,
   ClipboardPaste,
   Crosshair,
+  AlertTriangle,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import { parseQuickImportText } from '../utils/textParser';
 import {
   processMainGarmentImage,
+  removeBackgroundWithImgly,
   extractImageBlobFromClipboard,
 } from '../utils/imageProcessing';
 import {
@@ -52,11 +54,16 @@ export default function AddItemModal({
   const [shoulderWidthRatio, setShoulderWidthRatio] = useState(null);
 
   const [imageProcessing, setImageProcessing] = useState(false);
+  const [bgProgressText, setBgProgressText] = useState('');
   const [visionLoading, setVisionLoading] = useState(false);
   const [imageNote, setImageNote] = useState('');
+  const [imageError, setImageError] = useState('');
 
   const fileInputRef = useRef(null);
   const autoRemoveBgRef = useRef(autoRemoveBg);
+  const rawImageSourceRef = useRef(null);
+  const handledPasteRef = useRef(new WeakSet());
+  const processingLockRef = useRef(false);
 
   useEffect(() => {
     autoRemoveBgRef.current = autoRemoveBg;
@@ -91,29 +98,76 @@ export default function AddItemModal({
     [geminiApiKey, geminiModel, onNotify]
   );
 
+  const uploadCutoutToCloudIfConfigured = useCallback(
+    (dataUrl) => {
+      if (!isSupabaseConfigured || !dataUrl) return;
+      uploadDataUrlToSupabaseStorage(dataUrl, 'new-item', profileId).then((res) => {
+        if (res.uploaded && res.url) {
+          setMainImage(res.url);
+        }
+      });
+    },
+    [profileId]
+  );
+
+  // Unified processing flow for BOTH Paste (onPaste / Ctrl+V) and File Upload
   const handleProcessBlobOrFile = useCallback(
-    async (fileOrBlob) => {
-      if (!fileOrBlob) return;
+    async (fileOrBlob, { forceRemoveBg } = {}) => {
+      if (!fileOrBlob || processingLockRef.current) return;
+      processingLockRef.current = true;
+      rawImageSourceRef.current = fileOrBlob;
+
+      const shouldRemoveBg =
+        typeof forceRemoveBg === 'boolean' ? forceRemoveBg : autoRemoveBgRef.current;
+
       setImageProcessing(true);
+      setImageError('');
       setImageNote('');
+      setBgProgressText(shouldRemoveBg ? '去背中... 準備圖片與 AI 去背引擎' : '處理圖片中...');
+
+      // Immediately show instant raw preview while background removal runs
+      if (fileOrBlob instanceof Blob) {
+        try {
+          const previewUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(fileOrBlob);
+          });
+          if (typeof previewUrl === 'string') {
+            setMainImage(previewUrl);
+          }
+        } catch {
+          // ignore preview error; main pipeline will report any real decode error
+        }
+      }
+
       try {
-        const { dataUrl, bgRemoved, trimmed } = await processMainGarmentImage(fileOrBlob, {
-          removeBackground: autoRemoveBgRef.current,
-          autoTrim: true,
-        });
+        const { dataUrl, bgRemoved, bgError, trimmed } = await processMainGarmentImage(
+          fileOrBlob,
+          {
+            removeBackground: shouldRemoveBg,
+            autoTrim: true,
+            onProgress: (msg) => setBgProgressText(msg),
+          }
+        );
+
         setMainImage(dataUrl);
-        if (autoRemoveBgRef.current) {
+
+        if (bgError) {
+          const errMsg = `自動去背失敗：${bgError}`;
+          setImageError(errMsg);
+          setImageNote('已暫時保留原圖預覽，可點擊下方「✂️ 重新去背」手動重試');
+          onNotify(`⚠️ ${errMsg}`, 'error');
+        } else if (shouldRemoveBg && bgRemoved) {
           setImageNote(
-            bgRemoved
-              ? trimmed
-                ? '已完成智能去背＋Auto-Trim 裁切白邊'
-                : '已完成智能純色去背並壓縮儲存'
-              : trimmed
-              ? '已完成 Auto-Trim 裁切多餘白邊並壓縮'
-              : '背景較複雜，已自動降級保留清晰原圖並壓縮'
+            trimmed
+              ? '✅ AI 已自動去背並轉成透明底 PNG（已裁切透明邊界）'
+              : '✅ AI 已自動去背並轉成透明底 PNG'
           );
+          onNotify('✂️ 已自動完成 AI 去背並轉成透明底 PNG！');
         } else {
-          setImageNote(trimmed ? '已保留原圖並完成 Auto-Trim 裁切白邊' : '已保留原圖並壓縮');
+          setImageNote(trimmed ? '已保留原圖並完成裁邊' : '已保留原圖');
         }
 
         // Automatically run Gemini Vision photo-to-form recognition if API Key is configured
@@ -121,34 +175,76 @@ export default function AddItemModal({
           runVisionAutoFill(dataUrl);
         }
 
-        // If Supabase is connected, upload cutout image in background to Storage bucket `wardrobe-images/${profileId}/`
-        if (isSupabaseConfigured) {
-          uploadDataUrlToSupabaseStorage(dataUrl, 'new-item', profileId).then((res) => {
-            if (res.uploaded && res.url) {
-              setMainImage(res.url);
-            }
-          });
-        }
-      } catch {
-        setImageNote('圖片處理失敗，請重試其他格式圖片');
+        // Upload resulting PNG to Supabase Storage inside this profile's folder if connected
+        uploadCutoutToCloudIfConfigured(dataUrl);
+      } catch (err) {
+        const errMsg = err?.message || '未知錯誤，請檢查圖片格式或網路連線';
+        setImageError(`圖片處理／去背失敗：${errMsg}`);
+        setImageNote('');
+        onNotify(`⚠️ 圖片去背失敗：${errMsg}`, 'error');
       } finally {
+        processingLockRef.current = false;
         setImageProcessing(false);
+        setBgProgressText('');
       }
     },
-    [geminiApiKey, profileId, runVisionAutoFill]
+    [geminiApiKey, onNotify, runVisionAutoFill, uploadCutoutToCloudIfConfigured]
   );
 
-  // Support Ctrl + V screenshot paste directly inside AddItemModal!
-  useEffect(() => {
-    const handlePaste = (e) => {
+  // Manual retry button: "✂️ 重新去背"
+  const handleManualRemoveBg = useCallback(async () => {
+    const source = rawImageSourceRef.current || mainImage;
+    if (!source || processingLockRef.current) return;
+    processingLockRef.current = true;
+    setImageProcessing(true);
+    setImageError('');
+    setBgProgressText('去背中... 重新執行 AI 透明去背');
+
+    try {
+      const { dataUrl, trimmed } = await removeBackgroundWithImgly(source, {
+        autoTrim: true,
+        onProgress: (msg) => setBgProgressText(msg),
+      });
+      setMainImage(dataUrl);
+      setImageNote(
+        trimmed
+          ? '✅ 手動重新去背成功，已輸出透明底 PNG 並裁切白邊'
+          : '✅ 手動重新去背成功，已輸出透明底 PNG'
+      );
+      onNotify('✂️ 重新去背成功，已轉換為透明底 PNG！');
+      uploadCutoutToCloudIfConfigured(dataUrl);
+    } catch (err) {
+      const errMsg = err?.message || '瀏覽器端去背執行失敗，請稍後再試';
+      setImageError(`重新去背失敗：${errMsg}`);
+      onNotify(`⚠️ 重新去背失敗：${errMsg}`, 'error');
+    } finally {
+      processingLockRef.current = false;
+      setImageProcessing(false);
+      setBgProgressText('');
+    }
+  }, [mainImage, onNotify, uploadCutoutToCloudIfConfigured]);
+
+  // Unified paste event handler (wired to BOTH dialog onPaste and window paste with deduplication)
+  const handlePasteEvent = useCallback(
+    (e) => {
+      const nativeEvt = e?.nativeEvent || e;
+      if (nativeEvt && handledPasteRef.current.has(nativeEvt)) return;
+
       const blob = extractImageBlobFromClipboard(e);
       if (!blob) return;
+
+      if (nativeEvt) handledPasteRef.current.add(nativeEvt);
       e.preventDefault();
       handleProcessBlobOrFile(blob);
-    };
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-  }, [handleProcessBlobOrFile]);
+    },
+    [handleProcessBlobOrFile]
+  );
+
+  // Support Ctrl + V / Cmd + V screenshot paste anywhere while AddItemModal is open
+  useEffect(() => {
+    window.addEventListener('paste', handlePasteEvent);
+    return () => window.removeEventListener('paste', handlePasteEvent);
+  }, [handlePasteEvent]);
 
   const handleParseText = () => {
     const res = parseQuickImportText(quickText);
@@ -228,6 +324,7 @@ export default function AddItemModal({
         aria-modal="true"
         aria-label="新增衣櫃單品"
         onClick={(e) => e.stopPropagation()}
+        onPaste={handlePasteEvent}
         className="w-full max-w-2xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
         {/* Header */}
@@ -299,35 +396,47 @@ export default function AddItemModal({
 
           {/* Image Upload + Form Fields Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-            {/* Left: Main Image Uploader + Ctrl+V + Gemini Vision Auto-Fill */}
+            {/* Left: Main Image Uploader + Ctrl+V + Browser AI BG Removal + Gemini Vision Auto-Fill */}
             <div className="sm:col-span-5 flex flex-col gap-2.5">
-              <div className="aspect-square bg-white border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden">
-                {imageProcessing ? (
-                  <div className="flex flex-col items-center gap-2 text-xs text-[#71717A]">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#9A5B32]" />
-                    <span>正在去背、Auto-Trim 裁邊...</span>
-                  </div>
-                ) : mainImage ? (
+              <div
+                className="aspect-square border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden"
+                style={
+                  mainImage
+                    ? {
+                        backgroundColor: '#FFFFFF',
+                        backgroundImage:
+                          'linear-gradient(45deg, #F0EDE6 25%, transparent 25%), linear-gradient(-45deg, #F0EDE6 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #F0EDE6 75%), linear-gradient(-45deg, transparent 75%, #F0EDE6 75%)',
+                        backgroundSize: '16px 16px',
+                        backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                      }
+                    : { backgroundColor: '#FFFFFF' }
+                }
+              >
+                {mainImage ? (
                   <>
                     <img
                       src={mainImage}
                       alt="主圖預覽"
-                      className="max-w-full max-h-full object-contain"
+                      className="max-w-full max-h-full object-contain drop-shadow-sm"
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMainImage('');
-                        setCollarAnchor(null);
-                        setShoulderWidthRatio(null);
-                        setImageNote('');
-                      }}
-                      title="移除圖片，改用極簡插畫"
-                      className="absolute top-2 right-2 p-1 bg-white/90 border border-[#E2DFD7] text-[#52525B] hover:text-red-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                    {collarAnchor && (
+                    {!imageProcessing && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          rawImageSourceRef.current = null;
+                          setMainImage('');
+                          setCollarAnchor(null);
+                          setShoulderWidthRatio(null);
+                          setImageNote('');
+                          setImageError('');
+                        }}
+                        title="移除圖片，改用極簡插畫"
+                        className="absolute top-2 right-2 p-1 bg-white/95 border border-[#E2DFD7] text-[#52525B] hover:text-red-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {collarAnchor && !imageProcessing && (
                       <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/90 border border-[#9A5B32]/40 text-[9.5px] font-mono text-[#9A5B32]">
                         <Crosshair className="w-3 h-3" />
                         已認領口座標
@@ -339,13 +448,30 @@ export default function AddItemModal({
                     <GarmentIllustration item={previewItem} className="w-3/4 h-3/4 opacity-90" />
                     <span className="font-mono text-[9.5px] text-[#9A5B32] mt-1 inline-flex items-center gap-1">
                       <ClipboardPaste className="w-3 h-3" />
-                      支援直接按 Ctrl + V 貼上截圖
+                      支援直接按 Ctrl + V 貼圖自動去背
                     </span>
                   </div>
                 )}
 
-                {visionLoading && (
-                  <div className="absolute inset-0 bg-[#18181B]/70 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 text-white p-3 text-center">
+                {/* Prominent "去背中..." Overlay */}
+                {imageProcessing && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="absolute inset-0 z-20 bg-[#18181B]/78 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 text-white p-4 text-center"
+                  >
+                    <Loader2 className="w-7 h-7 animate-spin text-[#D8B296]" />
+                    <span className="text-xs font-bold tracking-wider">
+                      ✂️ 去背中...
+                    </span>
+                    <span className="text-[10.5px] text-[#E4E4E7] leading-snug max-w-[90%]">
+                      {bgProgressText || '正在轉換透明底 PNG，首次載入模型需數秒...'}
+                    </span>
+                  </div>
+                )}
+
+                {visionLoading && !imageProcessing && (
+                  <div className="absolute inset-0 z-20 bg-[#18181B]/70 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 text-white p-3 text-center">
                     <Loader2 className="w-6 h-6 animate-spin text-[#D8B296]" />
                     <span className="text-[11px] font-semibold">
                       Gemini Vision 辨識衣物與領口座標中...
@@ -362,24 +488,37 @@ export default function AddItemModal({
                 onChange={handleImageUpload}
               />
 
-              <div className="flex items-center gap-1.5">
+              {/* Primary Upload + Manual Retry Background Removal Buttons */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={imageProcessing || visionLoading}
-                  className="flex-1 py-2 px-3 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 py-2 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
-                  <Upload className="w-3.5 h-3.5" />
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
                   <span>{mainImage ? '更換主圖' : '上傳 / Ctrl+V'}</span>
                 </button>
 
                 {mainImage && (
                   <button
                     type="button"
+                    onClick={handleManualRemoveBg}
+                    disabled={imageProcessing || visionLoading}
+                    title="強制使用瀏覽器 AI 引擎重新去背並轉成透明底 PNG"
+                    className="py-2 px-2.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <span>✂️ 重新去背</span>
+                  </button>
+                )}
+
+                {mainImage && (
+                  <button
+                    type="button"
                     onClick={() => runVisionAutoFill(mainImage)}
-                    disabled={visionLoading}
+                    disabled={imageProcessing || visionLoading}
                     title="由 Gemini Vision 再次看圖辨識並自動填入表單"
-                    className="py-2 px-2.5 bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors whitespace-nowrap"
+                    className="py-2 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors whitespace-nowrap"
                   >
                     ✨ AI 填表
                   </button>
@@ -389,9 +528,11 @@ export default function AddItemModal({
               {/* Auto Remove Background + Auto-Trim Switch */}
               <label className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white border border-[#E2DFD7] cursor-pointer">
                 <div>
-                  <p className="text-[11px] font-semibold text-[#18181B]">自動去背 ＋ Auto-Trim 裁邊</p>
+                  <p className="text-[11px] font-semibold text-[#18181B]">
+                    AI 自動去背（透明底 PNG）＋ 裁邊
+                  </p>
                   <p className="text-[10px] text-[#71717A]">
-                    自動切除透明／白邊；有 API Key 自動看圖填表
+                    免 API Key，貼上截圖或上傳檔案均會自動去背
                   </p>
                 </div>
                 <input
@@ -401,6 +542,16 @@ export default function AddItemModal({
                   className="accent-[#9A5B32] w-4 h-4 cursor-pointer"
                 />
               </label>
+
+              {imageError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-1.5 px-2.5 py-2 bg-red-50 border border-red-200 text-[10.5px] text-red-700 leading-snug"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{imageError}</span>
+                </div>
+              )}
 
               {imageNote && (
                 <p className="text-[10.5px] text-[#9A5B32] leading-snug">{imageNote}</p>
@@ -514,9 +665,10 @@ export default function AddItemModal({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold tracking-wide transition-colors"
+              disabled={imageProcessing}
+              className="px-5 py-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold tracking-wide transition-colors"
             >
-              確認加入衣櫃
+              {imageProcessing ? '去背中，請稍候...' : '確認加入衣櫃'}
             </button>
           </div>
         </form>

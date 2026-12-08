@@ -1,10 +1,26 @@
 /**
- * Client-side image processing:
- * - Smart solid/studio background removal via edge-connected BFS flood fill + feathering
+ * Client-side garment image processing:
+ * - Primary AI Background Removal via `@imgly/background-removal` (runs 100% in browser, no API key)
+ *   producing genuine transparent PNG (`image/png`) cutouts
  * - Strict Bounding-Box Auto-Trim (crops excess transparent borders OR uniform outer white margins)
- * - Supports File, Blob (clipboard Ctrl+V), and existing Base64 data URLs
- * - Always degrades gracefully to compressed original image on any error
+ * - Unified File, Blob (clipboard paste), DataURL, and remote image URL handling
+ * - Surfaces actual background-removal error messages cleanly (never fails silently)
  */
+
+let imglyModulePromise = null;
+
+async function getImglyRemoveBackground() {
+  if (!imglyModulePromise) {
+    imglyModulePromise = import('@imgly/background-removal').then((mod) => {
+      const fn = mod?.removeBackground || mod?.default;
+      if (typeof fn !== 'function') {
+        throw new Error('@imgly/background-removal 模組載入異常（找不到 removeBackground 函式）');
+      }
+      return fn;
+    });
+  }
+  return imglyModulePromise;
+}
 
 function loadBlobToImage(fileOrBlob) {
   return new Promise((resolve, reject) => {
@@ -12,10 +28,10 @@ function loadBlobToImage(fileOrBlob) {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = (e) => reject(e);
+      img.onerror = () => reject(new Error('無法解碼圖片內容，請確認圖片格式是否正常'));
       img.src = reader.result;
     };
-    reader.onerror = (e) => reject(e);
+    reader.onerror = () => reject(new Error('讀取圖片檔案失敗'));
     reader.readAsDataURL(fileOrBlob);
   });
 }
@@ -27,8 +43,21 @@ function loadDataUrlToImage(dataUrl) {
       img.crossOrigin = 'anonymous';
     }
     img.onload = () => resolve(img);
-    img.onerror = (e) => reject(e);
+    img.onerror = () => reject(new Error('無法載入圖片網址（可能受跨網域 CORS 限制或連結失效）'));
     img.src = dataUrl;
+  });
+}
+
+function canvasToBlob(canvas, mimeType = 'image/png', quality = 0.92) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Canvas 轉換圖片 Blob 失敗'));
+      },
+      mimeType,
+      quality
+    );
   });
 }
 
@@ -123,7 +152,6 @@ function removeSolidBackgroundFromCanvas(canvas, tolerance = 38) {
     if (y < height - 1) enqueueIfBg(x, y + 1);
   }
 
-  // Safety guard against accidentally erasing the subject
   if (tail / total > 0.94 || tail / total < 0.015) {
     return { removedCount: 0, skipped: true };
   }
@@ -134,7 +162,6 @@ function removeSolidBackgroundFromCanvas(canvas, tolerance = 38) {
     }
   }
 
-  // 1px soft edge feathering
   const featherTolerance = adaptiveTolerance + 22;
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
@@ -163,7 +190,7 @@ function removeSolidBackgroundFromCanvas(canvas, tolerance = 38) {
 /**
  * Auto-Trim Bounding Box Scanner:
  * 1) Scans non-transparent pixels (alpha > 16) for tightest top/bottom/left/right bounds.
- * 2) If image is fully opaque (e.g., white-border studio screenshot), trims outer uniform white/near-white margins.
+ * 2) If image is fully opaque (e.g., white-border studio screenshot), trims outer uniform light margins.
  */
 export function autoTrimCanvas(canvas, pad = 2) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -172,7 +199,6 @@ export function autoTrimCanvas(canvas, pad = 2) {
 
   const data = ctx.getImageData(0, 0, width, height).data;
 
-  // Detect whether image has meaningful transparency
   let hasTransparency = false;
   for (let i = 3; i < data.length; i += 16) {
     if (data[i] < 24) {
@@ -198,7 +224,6 @@ export function autoTrimCanvas(canvas, pad = 2) {
       }
     }
   } else {
-    // Opaque fallback: check if outer perimeter is uniform light/studio margin
     const c1 = [data[0], data[1], data[2]];
     const c2Idx = (width - 1) * 4;
     const c2 = [data[c2Idx], data[c2Idx + 1], data[c2Idx + 2]];
@@ -235,7 +260,6 @@ export function autoTrimCanvas(canvas, pad = 2) {
   const sw = Math.min(width - sx, maxX - minX + 1 + pad * 2);
   const sh = Math.min(height - sy, maxY - minY + 1 + pad * 2);
 
-  // Only crop if we actually shave off meaningful margin
   if (sw >= width - 2 && sh >= height - 2) {
     return { canvas, trimmed: false };
   }
@@ -247,28 +271,225 @@ export function autoTrimCanvas(canvas, pad = 2) {
   return { canvas: trimmedCanvas, trimmed: true };
 }
 
-function encodeCanvasBest(canvas, hasAlpha = true) {
-  if (hasAlpha) {
-    const webp = canvas.toDataURL('image/webp', 0.86);
-    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png');
-  }
-  return canvas.toDataURL('image/jpeg', 0.82);
-}
-
-function processLoadedImage(img, { removeBackground = true, autoTrim = true, maxSize = 620 } = {}) {
+function drawResizedCanvas(img, maxSize = 720) {
   const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
-
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  return canvas;
+}
 
-  let bgRemoved = false;
-  let hasAlpha = false;
+function hasCanvasTransparency(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { width, height } = canvas;
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let transparentCount = 0;
+  const step = Math.max(1, Math.floor((width * height) / 4000));
+  for (let p = 0; p < width * height; p += step) {
+    if (data[p * 4 + 3] < 220) {
+      transparentCount++;
+    }
+  }
+  return transparentCount >= 6;
+}
+
+async function resolveImageSourceToImage(source) {
+  if (typeof source === 'string') {
+    if (/^https?:\/\//i.test(source)) {
+      try {
+        const res = await fetch(source, { mode: 'cors' });
+        if (res.ok) {
+          const blob = await res.blob();
+          return await loadBlobToImage(blob);
+        }
+      } catch {
+        // Fallback to direct Image with crossOrigin='anonymous'
+      }
+    }
+    return await loadDataUrlToImage(source);
+  }
+  if (source instanceof Blob) {
+    return await loadBlobToImage(source);
+  }
+  throw new Error('不支援的圖片來源格式');
+}
+
+function formatImglyProgressMessage(key = '', current = 0, total = 0) {
+  const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : null;
+  const keyLower = String(key || '').toLowerCase();
+  if (keyLower.includes('fetch') || keyLower.includes('download')) {
+    return pct !== null
+      ? `去背中... 載入 AI 去背模型 (${pct}%)`
+      : '去背中... 載入 AI 去背模型';
+  }
+  if (keyLower.includes('compute') || keyLower.includes('inference')) {
+    return 'AI 智慧去背中...（轉換透明底 PNG）';
+  }
+  return pct !== null ? `去背中... (${pct}%)` : 'AI 智慧去背中...';
+}
+
+/**
+ * Runs browser-side AI background removal (`@imgly/background-removal`, zero API key)
+ * and outputs a tightly Auto-Trimmed transparent PNG (`data:image/png;base64,...`).
+ * Throws with the real error message if anything fails (never fails silently).
+ */
+export async function removeBackgroundWithImgly(
+  source,
+  { autoTrim = true, maxSize = 720, onProgress } = {}
+) {
+  onProgress?.('去背中... 準備圖片與 AI 引擎');
+  const img = await resolveImageSourceToImage(source);
+
+  // Pre-resize input to <= 1024px PNG Blob for fast, memory-safe inference on Desktop & iPhone Safari
+  const prepCanvas = drawResizedCanvas(img, 1024);
+  const inputBlob = await canvasToBlob(prepCanvas, 'image/png', 0.95);
+
+  const removeBackground = await getImglyRemoveBackground();
+  onProgress?.('AI 智慧去背中...');
+
+  const cutoutBlob = await removeBackground(inputBlob, {
+    model: 'isnet_quint8',
+    device: 'cpu',
+    proxyToWorker: false,
+    output: {
+      format: 'image/png',
+      quality: 0.92,
+    },
+    progress: (key, current, total) => {
+      onProgress?.(formatImglyProgressMessage(key, current, total));
+    },
+  });
+
+  if (!cutoutBlob || cutoutBlob.size === 0) {
+    throw new Error('AI 去背引擎未回傳有效圖片資料');
+  }
+
+  onProgress?.('去背完成，正在裁切透明邊界並輸出 PNG...');
+  const cutoutImg = await loadBlobToImage(cutoutBlob);
+  let outCanvas = drawResizedCanvas(cutoutImg, maxSize);
+  let trimmed = false;
+
+  if (autoTrim) {
+    const trimRes = autoTrimCanvas(outCanvas, 2);
+    outCanvas = trimRes.canvas;
+    trimmed = trimRes.trimmed;
+  }
+
+  const pngDataUrl = outCanvas.toDataURL('image/png');
+  return {
+    dataUrl: pngDataUrl,
+    bgRemoved: true,
+    trimmed,
+    width: outCanvas.width,
+    height: outCanvas.height,
+    engine: 'imgly',
+  };
+}
+
+/**
+ * Processes an uploaded or pasted garment main image (unified pipeline for onPaste & file upload):
+ * - When `removeBackground` is true: uses `@imgly/background-removal` to produce a transparent PNG,
+ *   then runs Auto-Trim.
+ * - If AI removal fails: preserves a clean fallback preview AND attaches `bgError` with the exact
+ *   error message so callers always alert the user (never silently ignored).
+ */
+export async function processMainGarmentImage(
+  fileOrBlobOrUrl,
+  { removeBackground = true, autoTrim = true, maxSize = 720, onProgress } = {}
+) {
+  // Always decode & build a fallback resized copy first so the user never loses their image
+  const rawImg = await resolveImageSourceToImage(fileOrBlobOrUrl);
+  const baseCanvas = drawResizedCanvas(rawImg, maxSize);
+  const baseHasAlpha = hasCanvasTransparency(baseCanvas);
 
   if (removeBackground) {
+    try {
+      return await removeBackgroundWithImgly(fileOrBlobOrUrl, {
+        autoTrim,
+        maxSize,
+        onProgress,
+      });
+    } catch (err) {
+      const actualError =
+        err?.message || (typeof err === 'string' ? err : '瀏覽器端 AI 去背引擎執行失敗');
+      console.error('[ImageProcessing] @imgly/background-removal failed:', err);
+
+      // Still return usable preview image + explicit error message so UI alerts loudly & offers manual retry
+      let fallbackCanvas = baseCanvas;
+      let trimmed = false;
+      if (autoTrim) {
+        try {
+          const trimRes = autoTrimCanvas(baseCanvas, 2);
+          fallbackCanvas = trimRes.canvas;
+          trimmed = trimRes.trimmed;
+        } catch {
+          // keep untrimmed fallback
+        }
+      }
+      const fallbackDataUrl = baseHasAlpha
+        ? fallbackCanvas.toDataURL('image/png')
+        : fallbackCanvas.toDataURL('image/jpeg', 0.86);
+
+      return {
+        dataUrl: fallbackDataUrl,
+        bgRemoved: false,
+        bgError: actualError,
+        trimmed,
+        width: fallbackCanvas.width,
+        height: fallbackCanvas.height,
+        engine: 'fallback',
+      };
+    }
+  }
+
+  // `removeBackground === false`: keep original image cleanly with optional Auto-Trim
+  let outputCanvas = baseCanvas;
+  let trimmed = false;
+  if (autoTrim) {
+    try {
+      const trimResult = autoTrimCanvas(baseCanvas, 2);
+      outputCanvas = trimResult.canvas;
+      trimmed = trimResult.trimmed;
+    } catch (err) {
+      console.warn('[ImageProcessing] Auto-Trim skipped:', err);
+    }
+  }
+
+  const dataUrl = baseHasAlpha
+    ? outputCanvas.toDataURL('image/png')
+    : outputCanvas.toDataURL('image/jpeg', 0.86);
+
+  return {
+    dataUrl,
+    bgRemoved: false,
+    bgError: null,
+    trimmed,
+    width: outputCanvas.width,
+    height: outputCanvas.height,
+    engine: 'original',
+  };
+}
+
+/**
+ * Batch Auto-Trim helper for already-saved garment images (fast canvas border/solid-margin trim).
+ */
+export async function autoTrimExistingDataUrl(
+  dataUrl,
+  { removeBackground = true, maxSize = 720 } = {}
+) {
+  if (!dataUrl || typeof dataUrl !== 'string') {
+    return { dataUrl, trimmed: false, bgRemoved: false };
+  }
+  const img = await resolveImageSourceToImage(dataUrl);
+  const canvas = drawResizedCanvas(img, maxSize);
+
+  let bgRemoved = false;
+  let hasAlpha = hasCanvasTransparency(canvas);
+
+  if (removeBackground && !hasAlpha) {
     try {
       const result = removeSolidBackgroundFromCanvas(canvas, 38);
       if (!result.skipped) {
@@ -276,37 +497,24 @@ function processLoadedImage(img, { removeBackground = true, autoTrim = true, max
         hasAlpha = true;
       }
     } catch (err) {
-      console.warn('[ImageProcessing] Background removal fallback:', err);
+      console.warn('[ImageProcessing] Solid background trim fallback:', err);
     }
   }
 
   let outputCanvas = canvas;
   let trimmed = false;
-
-  if (autoTrim) {
-    try {
-      const trimResult = autoTrimCanvas(canvas, 2);
-      outputCanvas = trimResult.canvas;
-      trimmed = trimResult.trimmed;
-    } catch (err) {
-      console.warn('[ImageProcessing] Auto-Trim fallback:', err);
-    }
-  }
-
-  // If background wasn't removed and original wasn't alpha, check if PNG transparency exists
-  if (!hasAlpha) {
-    const ctx = outputCanvas.getContext('2d', { willReadFrequently: true });
-    const sample = ctx.getImageData(0, 0, Math.min(4, outputCanvas.width), Math.min(4, outputCanvas.height)).data;
-    for (let i = 3; i < sample.length; i += 4) {
-      if (sample[i] < 240) {
-        hasAlpha = true;
-        break;
-      }
-    }
+  try {
+    const trimResult = autoTrimCanvas(canvas, 2);
+    outputCanvas = trimResult.canvas;
+    trimmed = trimResult.trimmed;
+  } catch (err) {
+    console.warn('[ImageProcessing] Auto-Trim fallback:', err);
   }
 
   return {
-    dataUrl: encodeCanvasBest(outputCanvas, hasAlpha),
+    dataUrl: hasAlpha
+      ? outputCanvas.toDataURL('image/png')
+      : outputCanvas.toDataURL('image/jpeg', 0.86),
     bgRemoved,
     trimmed,
     width: outputCanvas.width,
@@ -315,45 +523,31 @@ function processLoadedImage(img, { removeBackground = true, autoTrim = true, max
 }
 
 /**
- * Processes an uploaded or pasted garment main image:
- * - Resizes for localStorage efficiency
- * - Optionally removes solid/studio background via Canvas flood-fill
- * - Automatically scans Bounding Box and crops excess transparent/white margins (Auto-Trim)
- */
-export async function processMainGarmentImage(
-  fileOrBlob,
-  { removeBackground = true, autoTrim = true, maxSize = 620 } = {}
-) {
-  const img = await loadBlobToImage(fileOrBlob);
-  return processLoadedImage(img, { removeBackground, autoTrim, maxSize });
-}
-
-/**
- * Auto-Trims (and cleans studio border on) an already-saved Base64 garment image.
- */
-export async function autoTrimExistingDataUrl(
-  dataUrl,
-  { removeBackground = true, maxSize = 620 } = {}
-) {
-  if (!dataUrl || typeof dataUrl !== 'string') {
-    return { dataUrl, trimmed: false, bgRemoved: false };
-  }
-  const img = await loadDataUrlToImage(dataUrl);
-  return processLoadedImage(img, { removeBackground, autoTrim: true, maxSize });
-}
-
-/**
- * Extracts first image File/Blob from a ClipboardEvent (e.g. Win+Shift+S -> Ctrl+V).
+ * Extracts first image File/Blob from a ClipboardEvent (supports both `clipboardData.items` & `clipboardData.files`).
  */
 export function extractImageBlobFromClipboard(clipboardEvent) {
-  const items = clipboardEvent?.clipboardData?.items;
-  if (!items) return null;
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (item.type && item.type.startsWith('image/')) {
-      return item.getAsFile();
+  const cd = clipboardEvent?.clipboardData || clipboardEvent?.nativeEvent?.clipboardData;
+  if (!cd) return null;
+
+  if (cd.items && cd.items.length > 0) {
+    for (let i = 0; i < cd.items.length; i++) {
+      const item = cd.items[i];
+      if (item.type && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) return file;
+      }
     }
   }
+
+  if (cd.files && cd.files.length > 0) {
+    for (let i = 0; i < cd.files.length; i++) {
+      const file = cd.files[i];
+      if (file && (!file.type || file.type.startsWith('image/'))) {
+        return file;
+      }
+    }
+  }
+
   return null;
 }
 
@@ -361,17 +555,7 @@ export function extractImageBlobFromClipboard(clipboardEvent) {
  * Compresses buyer styling inspo photos (or AI generated OOTD covers) without background removal.
  */
 export async function processInspoImage(fileOrDataUrl, { maxSize = 720, quality = 0.78 } = {}) {
-  const img =
-    typeof fileOrDataUrl === 'string'
-      ? await loadDataUrlToImage(fileOrDataUrl)
-      : await loadBlobToImage(fileOrDataUrl);
-  const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-  const w = Math.max(1, Math.round(img.width * scale));
-  const h = Math.max(1, Math.round(img.height * scale));
-
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  const img = await resolveImageSourceToImage(fileOrDataUrl);
+  const canvas = drawResizedCanvas(img, maxSize);
   return canvas.toDataURL('image/jpeg', quality);
 }
