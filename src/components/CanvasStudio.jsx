@@ -786,13 +786,23 @@ export default function CanvasStudio({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#D8B296] shrink-0" />
                     <span className="font-mono text-[10px] tracking-[0.14em] text-[#D8B296] uppercase">
                       {autoOutfitNote.source === 'gemini'
                         ? `${(autoOutfitNote.modelName || 'GEMINI 2.5 FLASH').toUpperCase()} 造型推薦`
-                        : 'E-WARDROBE 智能溫濕搭配'}
+                        : 'E-WARDROBE 智能輪換搭配'}
                     </span>
+                    {autoOutfitNote.themeLabel && (
+                      <span className="px-1.5 py-0.5 bg-[#9A5B32]/30 border border-[#D8B296]/40 text-[#F4EAE2] text-[9.5px] font-semibold">
+                        {autoOutfitNote.themeLabel}
+                      </span>
+                    )}
+                    {autoOutfitNote.isSoloLayer && (
+                      <span className="px-1.5 py-0.5 bg-white/10 border border-white/20 text-[#E4E4E7] text-[9.5px] font-medium">
+                        無外套／單穿層次
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs font-medium leading-relaxed text-white">
                     {autoOutfitNote.reason}

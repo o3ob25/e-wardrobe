@@ -50,6 +50,7 @@ import {
   callGeminiAutoOutfit,
   layoutOutfitItemsOnCanvas,
   getProportionSlotForCategory,
+  recordRecommendationHistory,
 } from './utils/stylistEngine';
 
 export default function App() {
@@ -295,10 +296,11 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [manualTempOverride, setManualTempOverride] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
 
-  // Auto-outfit states
+  // Auto-outfit states & recent 3 recommendations anti-repeat memory
   const [autoOutfitLoading, setAutoOutfitLoading] = useState(false);
   const [autoOutfitNote, setAutoOutfitNote] = useState(null);
-  const [variationSeed, setVariationSeed] = useState(0);
+  const [recentRecommendations, setRecentRecommendations] = useState([]);
+  const recentRecommendationsRef = useRef([]);
 
   // Modals & batch actions
   const [showAddModal, setShowAddModal] = useState(false);
@@ -1050,6 +1052,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   };
 
   // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)
+  // Tracks the last 3 recommendations (outerwear + main items + no-outerwear solo layer) for anti-repeat rotation
   const handleAutoOutfit = async () => {
     if (items.length === 0) {
       notify('衣櫃目前是空的，請先新增單品', 'error');
@@ -1057,8 +1060,17 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     }
 
     setAutoOutfitLoading(true);
-    const nextSeed = variationSeed + 1;
-    setVariationSeed(nextSeed);
+    const currentHistory = recentRecommendationsRef.current;
+
+    const commitHistory = (result) => {
+      const nextHistory = recordRecommendationHistory(currentHistory, {
+        selectedItems: result.selectedItems,
+        pinnedItemIds,
+        themeId: result.themeId,
+      });
+      recentRecommendationsRef.current = nextHistory;
+      setRecentRecommendations(nextHistory);
+    };
 
     try {
       if (geminiApiKey?.trim()) {
@@ -1071,17 +1083,23 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             scenarioText,
             canvasMode,
             pinnedItemIds,
+            recentHistory: currentHistory,
           });
           setCanvasItems(geminiResult.canvasItems);
+          commitHistory(geminiResult);
           setAutoOutfitNote({
             reason: geminiResult.reason,
             tip: geminiResult.tip,
             source: 'gemini',
             modelName: geminiResult.modelName,
+            themeLabel: geminiResult.themeLabel,
+            isSoloLayer: geminiResult.isSoloLayer,
           });
           notify(
             pinnedItemIds.length > 0
               ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
+              : geminiResult.themeLabel
+              ? `✨ Gemini 已切換【${geminiResult.themeLabel}】風格完成搭配！`
               : `✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`
           );
           return;
@@ -1095,18 +1113,25 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         weather: effectiveWeather,
         scenarioText,
         canvasMode,
-        variationSeed: nextSeed,
         pinnedItemIds,
+        recentHistory: currentHistory,
       });
       setCanvasItems(localResult.canvasItems);
+      commitHistory(localResult);
       setAutoOutfitNote({
         reason: localResult.reason,
         tip: localResult.tip,
         source: 'local',
+        themeLabel: localResult.themeLabel,
+        isSoloLayer: localResult.isSoloLayer,
       });
       notify(
         pinnedItemIds.length > 0
-          ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能補齊其餘部位！`
+          ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
+          : localResult.themeLabel
+          ? `✨ 已切換【${localResult.themeLabel}】${
+              localResult.isSoloLayer ? '（單穿層次）' : ''
+            }並避開近期重複單品！`
           : `✨ 已根據 ${effectiveWeather.cityName} ${effectiveWeather.temp}°C 完成智能配搭！`
       );
     } finally {
@@ -1281,6 +1306,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               items={items}
               canvasItems={canvasItems}
               pinnedItemIds={pinnedItemIds}
+              recentHistory={recentRecommendations}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}
@@ -1364,6 +1390,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               items={items}
               canvasItems={canvasItems}
               pinnedItemIds={pinnedItemIds}
+              recentHistory={recentRecommendations}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}

@@ -37,6 +37,120 @@ export function getProportionSlotForCategory(category) {
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
 
+export const NO_OUTER_SLOT_ID = '__NO_OUTER__';
+export const MAX_RECENT_RECOMMENDATIONS = 3;
+
+const SUIT_JACKET_PATTERN = /西裝外套|西裝褸|suit jacket|blazer|office.*jacket/i;
+const FORMAL_SCENARIO_PATTERN = /見工|面試|smart casual|smartcasual|返工|正式|斯文|正裝|西裝/i;
+
+export const OUTFIT_STYLE_THEMES = [
+  {
+    id: 'cityboy',
+    label: 'City Boy 休閒',
+    promptGuide:
+      'City Boy 韓系鬆弛休閒風（優先考慮寬鬆 Oversize 裇衫、Overshirt 襯衫外套、格仔衫、針織層次、闊腳褲與 AirPods Max，切勿選用正式西裝外套）',
+    boostPattern:
+      /city boy|cityboy|oversize|寬鬆|闊腳|格仔|oxford|裇衫|shirt|overshirt|襯衫外套|針織|冷衫|airpods|雙褶|層次|假兩件/i,
+    penalizePattern: /西裝外套|西裝褸|suit jacket|blazer|office|見工|面試|領帶|tie|正裝/i,
+    noOuterBonus: 8,
+  },
+  {
+    id: 'sporty',
+    label: '運動混搭',
+    promptGuide:
+      '韓系運動混搭 Athleisure / Sporty Street（優先運用運動外套、連帽格仔衫、寬鬆闊腳褲或牛仔褲與耳機配件混搭出街頭感，切勿選用西裝外套）',
+    boostPattern:
+      /運動|adidas|track|連帽|hood|街頭|闊腳|牛仔|denim|airpods|寬鬆|休閒|層次|overshirt/i,
+    penalizePattern: /西裝|suit|office|領帶|tie|見工|面試|正裝|blazer/i,
+    noOuterBonus: 4,
+  },
+  {
+    id: 'vintage',
+    label: '復古街頭',
+    promptGuide:
+      '復古街頭 Vintage Street（優先考慮皮褸、丹寧牛仔、格仔褲／格仔裇衫、麻花或亨利領針織、厚底皮鞋與有線耳機，避免呆板正裝西裝）',
+    boostPattern:
+      /復古|vintage|皮褸|皮革|leather|牛仔|denim|格仔|check|麻花|亨利|dr\. martens|有線耳機|古著|短版|overshirt/i,
+    penalizePattern: /西裝外套|西裝褸|suit jacket|blazer|office|見工|面試|領帶|tie|正裝/i,
+    noOuterBonus: 5,
+  },
+  {
+    id: 'smart_casual',
+    label: 'Smart Casual',
+    promptGuide:
+      '韓系都會 Smart Casual（可選俐落外套、Overshirt、牛津裇衫、半高領針織、垂墜西褲或風琴褲，呈現 29CM 簡約都會線條）',
+    boostPattern:
+      /smart casual|smartcasual|西裝|suit|oxford|風琴|slacks|極簡|簡約|垂墜|領帶|半高領|dr\. martens|overshirt/i,
+    penalizePattern: /運動|連帽|hood/i,
+    noOuterBonus: 4,
+  },
+];
+
+function shuffleArray(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function weightedPickTopK(scoredList, k = 3) {
+  if (!scoredList.length) return null;
+  const top = scoredList.slice(0, Math.min(k, scoredList.length));
+  if (top.length === 1) return top[0];
+  const minScore = top[top.length - 1].score;
+  const weights = top.map((entry) => Math.max(1, Math.exp((entry.score - minScore) / 14)));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < top.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return top[i];
+  }
+  return top[0];
+}
+
+export function pickRotatingStyleTheme({ scenarioText = '', recentHistory = [] } = {}) {
+  if (scenarioText && scenarioText.trim().length > 0) {
+    return null;
+  }
+  const recentThemeIds = (recentHistory || [])
+    .slice(0, 2)
+    .map((h) => h?.themeId)
+    .filter(Boolean);
+  const freshThemes = OUTFIT_STYLE_THEMES.filter((t) => !recentThemeIds.includes(t.id));
+  const pool = freshThemes.length > 0 ? freshThemes : OUTFIT_STYLE_THEMES;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function recordRecommendationHistory(
+  prevHistory = [],
+  { selectedItems = [], pinnedItemIds = [], themeId = null } = {}
+) {
+  const pinnedSet = new Set(pinnedItemIds || []);
+  const outerItem = selectedItems.find((i) => i.category === '外套') || null;
+  const outerKey = outerItem ? outerItem.id : NO_OUTER_SLOT_ID;
+  const mainItemIds = selectedItems
+    .filter(
+      (i) =>
+        ['外套', '上衣', '下身', '配件'].includes(i.category) && !pinnedSet.has(i.id)
+    )
+    .map((i) => i.id);
+
+  const entry = {
+    outerKey,
+    outerId: outerItem?.id || null,
+    mainItemIds,
+    themeId: themeId || null,
+    at: Date.now(),
+  };
+
+  return [entry, ...(Array.isArray(prevHistory) ? prevHistory : [])].slice(
+    0,
+    MAX_RECENT_RECOMMENDATIONS
+  );
+}
+
 export const PRESET_GEMINI_MODELS = [
   { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（預設）' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
@@ -151,31 +265,63 @@ function scoreItemForContext(
   temp,
   humidity,
   scenarioLower,
-  variationSeed,
-  pinnedItems = []
+  pinnedItems = [],
+  { styleTheme = null, isSoloLayer = false } = {}
 ) {
   let score = 50;
   const { min, max, isAllYear } = parseTempRange(item.tempRange);
 
-  // Temperature fit
+  // Gentle temperature fit so slightly narrower-range jackets (e.g. leather/track) stay competitive
   if (!isAllYear) {
     if (temp >= min && temp <= max) {
       const center = (min + max) / 2;
-      score += 34 - Math.abs(temp - center) * 1.1;
+      score += 24 - Math.abs(temp - center) * 0.7;
     } else {
       const dist = temp < min ? min - temp : temp - max;
-      score -= dist * 5;
+      score -= Math.min(26, dist * 3.2);
     }
   } else {
-    score += 12;
+    score += 10;
   }
 
   const blob = `${item.name} ${item.color} ${item.fit} ${(item.tags || []).join(' ')}`.toLowerCase();
 
-  // Humidity consideration: high humidity prefers breathable shirts/draped pants over heavy leather/knit
-  if (humidity >= 75 && temp >= 18) {
-    if (/皮|針織|冷衫|knit/.test(blob)) score -= 18;
-    if (/oxford|裇衫|風琴|清爽/.test(blob)) score += 10;
+  // Mild humidity adjustment (kept gentle so leather/knits still rotate naturally)
+  if (humidity >= 80 && temp >= 20) {
+    if (/皮|針織|冷衫|knit/.test(blob)) score -= 8;
+    if (/oxford|裇衫|風琴|清爽/.test(blob)) score += 6;
+  }
+
+  // Active rotating style theme weights (when user did not lock a specific scenario)
+  if (styleTheme) {
+    if (styleTheme.boostPattern?.test(blob)) {
+      score += 24;
+    }
+    if (styleTheme.penalizePattern?.test(blob)) {
+      score -= 30;
+    }
+  } else if (!FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
+    // Even with a non-formal custom scenario, avoid defaulting to suit jacket unless asked
+    if (SUIT_JACKET_PATTERN.test(blob)) {
+      score -= 12;
+    }
+  }
+
+  // Solo layering (no outerwear) preferences: elevate expressive overshirts, check shirts, layered knits
+  if (isSoloLayer) {
+    if (item.category === '上衣') {
+      if (/overshirt|襯衫外套|格仔|check|連帽|hood|假兩件|layered|麻花|cable|亨利|henry|針織|冷衫|oxford|短版/i.test(blob)) {
+        score += 14;
+      }
+      if (/打底|內搭/i.test(blob) && !/格仔|假兩件|麻花|亨利|oxford/i.test(blob)) {
+        score -= 8;
+      }
+    }
+    if (item.category === '配件' && !FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
+      if (/領帶|tie/i.test(blob)) {
+        score -= 26;
+      }
+    }
   }
 
   // Style & color harmony bonus with pinned must-wear items
@@ -201,38 +347,37 @@ function scoreItemForContext(
         score += 18;
       }
     }
-    // Avoid monochromatic overload on bright colors; neutral black/charcoal/grey/white pair effortlessly
     if (/黑|炭灰|灰|白|淺藍/.test(item.color || '')) {
-      score += 6;
+      score += 5;
     }
   }
 
-  // Scenario intent matching
-  if (/見工|面試|smart casual|smartcasual|返工|正式|斯文|顯瘦|俐落|正裝|西裝/.test(scenarioLower)) {
+  // Explicit scenario intent matching
+  if (FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
     if (/smart casual|smartcasual|見工|面試|西裝|領帶|suit|tie|slacks|顯瘦|oxford|風琴|皮鞋|dr\. martens|黑色/.test(blob)) score += 32;
     if (/運動|格仔連帽|牛仔/.test(blob)) score -= 22;
   }
 
   if (/福岡|旅行|行街|日本|冬|冷|寒/.test(scenarioLower)) {
-    if (/皮褸|冷衫|打褶|闊腳|復古|有線耳機|厚底/.test(blob)) score += 20;
+    if (/皮褸|冷衫|打褶|闊腳|復古|有線耳機|厚底|運動外套|overshirt/.test(blob)) score += 20;
   }
 
   if (/約會|溫柔|咖啡|cafe|文青|清爽/.test(scenarioLower)) {
-    if (/粉紅|淺藍|溫柔|針織|復古|有線耳機/.test(blob)) score += 26;
+    if (/粉紅|淺藍|溫柔|針織|復古|有線耳機|格仔/.test(blob)) score += 24;
   }
 
   if (/街頭|city boy|潮流|型格|休閒|運動/.test(scenarioLower)) {
-    if (/city boy|街頭|闊腳|運動|格仔|airpods|oversize/.test(blob)) score += 25;
+    if (/city boy|cityboy|街頭|闊腳|運動|格仔|airpods|oversize|皮褸|overshirt/.test(blob)) score += 26;
+    if (SUIT_JACKET_PATTERN.test(blob)) score -= 22;
   }
 
   if (/復古|古著|vintage|皮革/.test(scenarioLower)) {
-    if (/復古|皮革|牛仔|dr\. martens|有線耳機/.test(blob)) score += 28;
+    if (/復古|皮革|皮褸|牛仔|dr\. martens|有線耳機|格仔/.test(blob)) score += 28;
+    if (SUIT_JACKET_PATTERN.test(blob)) score -= 20;
   }
 
-  // Deterministic subtle rotation so repeated clicks cycle nicely
-  const hash =
-    item.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) + variationSeed * 17;
-  score += (hash % 13) - 6;
+  // True randomized jitter so repeated clicks explore the wardrobe widely
+  score += Math.random() * 22 - 11;
 
   return score;
 }
@@ -446,12 +591,15 @@ export function generateLocalOutfitRecommendation({
   weather,
   scenarioText = '',
   canvasMode = 'flatlay',
-  variationSeed = 0,
   pinnedItemIds = [],
+  recentHistory = [],
+  forcedTheme = null,
 }) {
   const temp = weather?.temp ?? 18;
   const humidity = weather?.humidity ?? 70;
   const scenarioLower = scenarioText.toLowerCase();
+  const hasExplicitScenario = Boolean(scenarioText && scenarioText.trim());
+  const isFormalScenario = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
 
   const pinnedIdSet = new Set(pinnedItemIds || []);
   const pinnedItems = (pinnedItemIds || [])
@@ -459,47 +607,169 @@ export function generateLocalOutfitRecommendation({
     .filter(Boolean);
   const coveredCategories = new Set(pinnedItems.map((i) => i.category));
 
-  const pickBest = (category) => {
-    const candidates = items.filter(
-      (i) => i.category === category && !pinnedIdSet.has(i.id)
-    );
-    if (!candidates.length) return null;
-    const scored = candidates
-      .map((item) => ({
-        item,
-        score: scoreItemForContext(
-          item,
-          temp,
-          humidity,
-          scenarioLower,
-          variationSeed,
-          pinnedItems
-        ),
-      }))
-      .sort((a, b) => b.score - a.score);
-    return scored[0].item;
-  };
+  // Rotate style theme randomly when user has not typed a specific occasion
+  const activeTheme =
+    forcedTheme || pickRotatingStyleTheme({ scenarioText, recentHistory });
+
+  // Build anti-repeat lookup maps from the last 3 recommendations
+  const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
+  const recentOuterRecency = new Map(); // outerKey -> 0 (most recent), 1, 2
+  const recentMainRecency = new Map(); // itemId -> 0 (most recent), 1, 2
+
+  lastThree.forEach((entry, idx) => {
+    if (entry?.outerKey && !recentOuterRecency.has(entry.outerKey)) {
+      recentOuterRecency.set(entry.outerKey, idx);
+    }
+    (entry?.mainItemIds || []).forEach((id) => {
+      if (!recentMainRecency.has(id)) {
+        recentMainRecency.set(id, idx);
+      }
+    });
+  });
 
   // Always retain ALL pinned must-wear items and only fill missing categories
   const selected = [...pinnedItems];
   const filledCategories = [];
 
-  const pinnedSuggestsOuter = pinnedItems.some((p) =>
-    /領帶|tie|正裝|西裝褲|suit slacks/i.test(`${p.name} ${(p.tags || []).join(' ')}`)
-  );
-  const needOuter =
-    !coveredCategories.has('外套') &&
-    (temp <= 20 ||
-      pinnedSuggestsOuter ||
-      /外套|皮褸|西裝|冷|寒|福岡|日本|冬/.test(scenarioLower));
+  // 1. Outerwear vs. "無外套／單穿層次" anti-repeat fair rotation
+  let chosenOuter = null;
+  let choseNoOuterLayer = false;
 
-  if (needOuter) {
-    const outer = pickBest('外套');
-    if (outer) {
-      selected.push(outer);
-      filledCategories.push('外套');
+  if (!coveredCategories.has('外套')) {
+    const outerCandidates = items.filter(
+      (i) => i.category === '外套' && !pinnedIdSet.has(i.id)
+    );
+    const hasAnyTop = items.some((i) => i.category === '上衣');
+
+    const pinnedSuggestsOuter = pinnedItems.some((p) =>
+      /領帶|tie|正裝|西裝褲|suit slacks/i.test(`${p.name} ${(p.tags || []).join(' ')}`)
+    );
+    const scenarioRequestsOuter = /外套|皮褸|西裝|大衣|羽絨|overshirt|冷|寒|冬/.test(
+      scenarioLower
+    );
+    const tooHotForOuter =
+      temp >= 27 && !scenarioRequestsOuter && !pinnedSuggestsOuter;
+    const mustWearOuter =
+      temp <= 11 || scenarioRequestsOuter || pinnedSuggestsOuter;
+
+    if (!tooHotForOuter && outerCandidates.length > 0) {
+      const optionPool = outerCandidates.map((item) => ({
+        type: 'item',
+        key: item.id,
+        item,
+      }));
+      const allowNoOuter = !mustWearOuter && hasAnyTop;
+      if (allowNoOuter) {
+        optionPool.push({
+          type: 'no_outer',
+          key: NO_OUTER_SLOT_ID,
+          item: null,
+        });
+      }
+
+      // Strictly prefer options NOT used in the last 3 recommendations
+      const freshOptions = optionPool.filter((opt) => !recentOuterRecency.has(opt.key));
+      let eligiblePool = freshOptions;
+
+      if (eligiblePool.length === 0) {
+        // Every option appeared in the last 3 runs -> exclude the most recent run's choice if possible
+        const notLastRun = optionPool.filter(
+          (opt) => recentOuterRecency.get(opt.key) !== 0
+        );
+        eligiblePool = notLastRun.length > 0 ? notLastRun : optionPool;
+      }
+
+      const scoredOptions = eligiblePool
+        .map((opt) => {
+          let score;
+          if (opt.type === 'no_outer') {
+            score =
+              58 +
+              (temp >= 21 ? 14 : temp >= 16 ? 7 : -8) +
+              (activeTheme?.noOuterBonus || 4) +
+              (Math.random() * 20 - 10);
+          } else {
+            score = scoreItemForContext(
+              opt.item,
+              temp,
+              humidity,
+              scenarioLower,
+              pinnedItems,
+              { styleTheme: activeTheme, isSoloLayer: false }
+            );
+            // Extra guard: outside Smart Casual & non-formal scenarios, never let blazer beat casual outerwear
+            if (
+              SUIT_JACKET_PATTERN.test(
+                `${opt.item.name} ${(opt.item.tags || []).join(' ')}`
+              ) &&
+              !isFormalScenario &&
+              activeTheme?.id !== 'smart_casual'
+            ) {
+              score -= 14;
+            }
+          }
+
+          // When falling back to recently-used options, strongly prefer the stalest one
+          if (recentOuterRecency.has(opt.key)) {
+            const age = recentOuterRecency.get(opt.key); // 0=last, 1=2 ago, 2=3 ago
+            score -= age === 0 ? 45 : age === 1 ? 24 : 10;
+          }
+
+          return { opt, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      const picked = weightedPickTopK(scoredOptions, 2)?.opt;
+      if (picked?.type === 'item' && picked.item) {
+        chosenOuter = picked.item;
+        selected.push(chosenOuter);
+        filledCategories.push('外套');
+      } else {
+        choseNoOuterLayer = true;
+      }
+    } else if (tooHotForOuter) {
+      choseNoOuterLayer = true;
     }
   }
+
+  const isSoloLayer = !selected.some((i) => i.category === '外套');
+
+  // 2. Pick remaining main categories with anti-repeat exclusion + weighted top-K randomness
+  const pickBest = (category) => {
+    const candidates = items.filter(
+      (i) => i.category === category && !pinnedIdSet.has(i.id)
+    );
+    if (!candidates.length) return null;
+    if (candidates.length === 1) return candidates[0];
+
+    const freshCandidates = candidates.filter((i) => !recentMainRecency.has(i.id));
+    let pool = freshCandidates;
+    if (pool.length === 0) {
+      const notLast = candidates.filter((i) => recentMainRecency.get(i.id) !== 0);
+      pool = notLast.length > 0 ? notLast : candidates;
+    }
+
+    const scored = pool
+      .map((item) => {
+        let score = scoreItemForContext(
+          item,
+          temp,
+          humidity,
+          scenarioLower,
+          pinnedItems,
+          { styleTheme: activeTheme, isSoloLayer }
+        );
+        if (recentMainRecency.has(item.id)) {
+          const age = recentMainRecency.get(item.id);
+          score -= age === 0 ? 40 : age === 1 ? 22 : 10;
+        }
+        return { item, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    return weightedPickTopK(scored, 3)?.item || scored[0].item;
+  };
+
   if (!coveredCategories.has('上衣')) {
     const top = pickBest('上衣');
     if (top) {
@@ -531,10 +801,11 @@ export function generateLocalOutfitRecommendation({
 
   const outerItem = selected.find((i) => i.category === '外套');
   const topItem = selected.find((i) => i.category === '上衣');
+  const bottomItem = selected.find((i) => i.category === '下身');
 
   // Build curated editorial reason & styling tip in Traditional Chinese
-  const isFormal = /見工|面試|smart casual|返工|正式/.test(scenarioLower);
   const isFukuoka = /福岡|日本|旅行/.test(scenarioLower) || weather?.cityId === 'fukuoka';
+  const themeTag = activeTheme ? `【${activeTheme.label}】` : '';
 
   let reason = '';
   let tip = '';
@@ -548,23 +819,29 @@ export function generateLocalOutfitRecommendation({
     const filledLabel = filledCategories.length
       ? `並智能補齊${filledCategories.join('、')}`
       : '已完整覆蓋全套部位';
-    reason = `📌 已鎖定必穿${pinnedSummary}${moreLabel}，依 ${temp}°C（濕度 ${humidity}%）與色系版型協調度${filledLabel}。`;
+    reason = `📌 ${themeTag}已鎖定必穿${pinnedSummary}${moreLabel}，依 ${temp}°C（濕度 ${humidity}%）避開近期重複單品${filledLabel}。`;
     tip =
       outerItem && topItem
         ? '穿法貼士：以鎖定單品為視覺重心，外套敞開微露內搭領口與下擺，配厚底皮鞋拉長 175cm 比例。'
         : '穿法貼士：圍繞必穿單品保持其餘單品色系簡潔，微攝前擺或捲起兩摺袖口更顯俐落。';
-  } else if (isFormal) {
+  } else if (hasExplicitScenario && isFormalScenario) {
     reason = `針對 ${temp}°C（濕度 ${humidity}%）與 Smart Casual 需求，以俐落線條配合垂墜感褲型打造 175cm 顯瘦 3:7 比例。`;
     tip = '穿法貼士：裇衫解開第一粒鈕扣並微攝前擺露出褲頭打褶，捲起兩摺袖口露出手腕更顯清爽俐落。';
-  } else if (temp <= 15) {
-    reason = `${weather?.cityName || ''}氣溫偏涼（${temp}°C），以「${outerItem?.name || '外套'}」疊穿「${topItem?.name || '上衣'}」兼顧保暖與韓系輪廓層次。`;
-    tip = '穿法貼士：外套敞開穿並讓內搭衣領及下擺微露 2–3cm 形成視覺分層，下配闊腳褲與厚底皮鞋拉高重心。';
-  } else if (temp <= 21) {
-    reason = `${temp}°C 微涼天氣最適合韓系寬鬆層次，${isFukuoka ? '輕鬆應對福岡室內外溫差，' : ''}兼顧街頭鬆弛感與修長比例。`;
-    tip = '穿法貼士：上寬下闊時可將內搭半攝或拉高腰線，搭配耳機配件點亮 29CM Editorial 造型感。';
+  } else if (choseNoOuterLayer || !outerItem) {
+    reason = `${themeTag}${temp}°C 採用「無外套／單穿層次」方案，以「${topItem?.name || '上衣'}」配「${bottomItem?.name || '闊腳褲'}」，輕鬆切換俐落 29CM 單穿比例。`;
+    tip = '穿法貼士：單穿上衣時可捲起兩摺袖口或微攝前擺露出褲腰打褶，再配耳機等配件即有完整造型感。';
+  } else if (activeTheme?.id === 'sporty') {
+    reason = `${themeTag}以「${outerItem.name}」混搭「${topItem?.name || '上衣'}」與「${bottomItem?.name || '寬鬆下身'}」，在 ${temp}°C 展現輕鬆韓系街頭動感。`;
+    tip = '穿法貼士：運動外套拉鍊拉至胸口以下或敞開穿，微露內搭衣領與寬褲垂墜感，營造 Athleisure 鬆弛比例。';
+  } else if (activeTheme?.id === 'vintage') {
+    reason = `${themeTag}以「${outerItem.name}」疊穿「${topItem?.name || '上衣'}」配「${bottomItem?.name || '下身'}」，呼應 ${temp}°C 復古街頭質感。`;
+    tip = '穿法貼士：外套敞開讓內搭衣領與下擺露出 2–3cm 形成視覺分層，搭配厚底皮鞋拉高 175cm 重心。';
+  } else if (activeTheme?.id === 'cityboy') {
+    reason = `${themeTag}以「${outerItem.name}」配「${topItem?.name || '寬鬆上衣'}」與「${bottomItem?.name || '闊腳褲'}」，${isFukuoka ? '應對福岡溫差同時' : ''}保留鬆弛寬鬆剪裁。`;
+    tip = '穿法貼士：上寬下闊時可將內搭半攝或拉高腰線，捲起袖口露出手腕讓整體寬鬆不顯累贅。';
   } else {
-    reason = `${temp}°C 偏暖潮濕（濕度 ${humidity}%），精簡為透氣單層上衣配寬鬆下身，保持清爽 City Boy 輪廓。`;
-    tip = '穿法貼士：Oversize 裇衫可捲起袖口至前臂中段，搭配厚底皮鞋平衡寬褲垂墜感而不顯矮。';
+    reason = `${themeTag}${temp}°C（濕度 ${humidity}%）以「${outerItem.name}」配合「${topItem?.name || '上衣'}」與垂墜下身，打造俐落都會輪廓。`;
+    tip = '穿法貼士：保持色彩層次簡潔，微調袖口與褲腳垂墜線條，突顯 175cm 修長 3:7 比例。';
   }
 
   return {
@@ -572,6 +849,9 @@ export function generateLocalOutfitRecommendation({
     canvasItems: layoutOutfitItemsOnCanvas(selected, canvasMode),
     reason,
     tip,
+    themeId: activeTheme?.id || null,
+    themeLabel: activeTheme?.label || null,
+    isSoloLayer,
     source: 'local',
   };
 }
@@ -582,6 +862,7 @@ export function buildStylingPrompt({
   scenarioText,
   canvasItems,
   pinnedItemIds = [],
+  recentHistory = [],
   userQuestion = '',
 }) {
   const pinnedItems = (pinnedItemIds || [])
@@ -626,12 +907,32 @@ export function buildStylingPrompt({
         ].join('\n')
       : '';
 
+  const recentAvoidIds = Array.from(
+    new Set(
+      (recentHistory || [])
+        .slice(0, MAX_RECENT_RECOMMENDATIONS)
+        .flatMap((h) => h?.mainItemIds || [])
+    )
+  ).filter((id) => !pinnedItemIds.includes(id));
+
+  const recentAvoidNames = recentAvoidIds
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean)
+    .map((i) => `${i.name}（${i.category}）`);
+
+  const recentAvoidBlock =
+    recentAvoidNames.length > 0
+      ? `🔁 防重複輪換（最近 3 次已推薦過，請優先避開改搭其他單品）：${recentAvoidNames.join('、')}`
+      : '';
+
   return [
     '你是一位熟悉韓國 29CM、Musinsa 與 Ader Error 美學的專業男裝造型師（目標身形參考：175cm）。請根據以下我的個人電子衣櫃與即時情境，以繁體中文提供具體、實用且有雜誌質感的穿搭建議：',
     '',
     `📍 當前地點與天氣：${cityLabel}｜氣溫 ${tempLabel}｜濕度 ${humidityLabel}｜${condLabel}`,
-    `🎯 穿搭情境需求：${scenarioText?.trim() || '日常韓系都會穿搭，追求俐落比例與層次感'}`,
+    `🎯 穿搭情境需求：${scenarioText?.trim() || '未指定場合（請自由探索 City Boy 休閒、運動混搭、復古街頭或 Smart Casual 等多元風格）'}`,
     pinnedBlock,
+    recentAvoidBlock,
+    '⚖️ 多元選衫原則：請平均探索衣櫃內各種風格單品（包括運動外套、皮褸、overshirt 襯衫外套、不同上衣／褲款及無外套單穿層次），切勿重複優先選擇西裝外套（除非情境明確指定正式／見工場合或用戶已鎖定必穿）。',
     `🖼️ 目前畫布已選單品：${currentCanvasNames.length ? currentCanvasNames.join(' ＋ ') : '（畫布目前空白）'}`,
     userQuestion?.trim() ? `💬 我的提問：${userQuestion.trim()}` : '',
     '',
@@ -657,6 +958,7 @@ export async function callGeminiStylistChat({
   scenarioText,
   canvasItems,
   pinnedItemIds = [],
+  recentHistory = [],
   userMessage,
   chatHistory = [],
 }) {
@@ -672,10 +974,11 @@ export async function callGeminiStylistChat({
     scenarioText,
     canvasItems,
     pinnedItemIds,
+    recentHistory,
     userQuestion: userMessage,
   });
 
-  const recentHistory = chatHistory.slice(-6).map((msg) => ({
+  const recentHistoryMsgs = chatHistory.slice(-6).map((msg) => ({
     role: msg.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: msg.content }],
   }));
@@ -689,14 +992,14 @@ export async function callGeminiStylistChat({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [
-        ...recentHistory,
+        ...recentHistoryMsgs,
         {
           role: 'user',
           parts: [{ text: contextPrompt }],
         },
       ],
       generationConfig: {
-        temperature: 0.75,
+        temperature: 0.9,
         maxOutputTokens: 1024,
       },
     }),
@@ -729,12 +1032,17 @@ export async function callGeminiAutoOutfit({
   scenarioText,
   canvasMode = 'flatlay',
   pinnedItemIds = [],
+  recentHistory = [],
 }) {
   if (!apiKey?.trim()) {
     throw new Error('No API key');
   }
 
   const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
+  const temp = weather?.temp ?? 18;
+  const scenarioLower = (scenarioText || '').toLowerCase();
+  const isFormalScenario = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+
   const pinnedItems = (pinnedItemIds || [])
     .map((id) => items.find((i) => i.id === id))
     .filter(Boolean);
@@ -743,11 +1051,41 @@ export async function callGeminiAutoOutfit({
     (c) => !coveredCats.includes(c)
   );
 
-  const inventoryText = items
-    .map(
-      (i) =>
-        `ID:${i.id}${pinnedItemIds.includes(i.id) ? ' [📌用戶指定必穿]' : ''} | 名稱:${i.name} | 分類:${i.category} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`
-    )
+  // Pick rotating random theme when user didn't specify a scenario
+  const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory });
+
+  // Collect anti-repeat history from the last 3 runs
+  const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
+  const recentOuterKeys = lastThree.map((h) => h?.outerKey).filter(Boolean);
+  const recentOuterIdSet = new Set(lastThree.map((h) => h?.outerId).filter(Boolean));
+  const recentMainIdSet = new Set(
+    lastThree.flatMap((h) => h?.mainItemIds || []).filter((id) => !pinnedItemIds.includes(id))
+  );
+
+  // Decide outerwear guidance for this round so no-outerwear solo layering also gets fair turns
+  const allOuters = items.filter((i) => i.category === '外套' && !pinnedItemIds.includes(i.id));
+  const freshOuters = allOuters.filter((i) => !recentOuterIdSet.has(i.id));
+  const noOuterWasRecent = recentOuterKeys.includes(NO_OUTER_SLOT_ID);
+  const allowSoloThisRound =
+    !coveredCats.has('外套') &&
+    !isFormalScenario &&
+    temp >= 13 &&
+    !/外套|皮褸|西裝|大衣|羽絨|冷|寒|冬/.test(scenarioLower);
+  const preferSoloThisRound =
+    allowSoloThisRound &&
+    !noOuterWasRecent &&
+    (freshOuters.length === 0 || Math.random() < 1 / (freshOuters.length + 1));
+
+  // Shuffle inventory order to remove LLM positional bias toward first/last items
+  const shuffledItems = shuffleArray(items);
+  const inventoryText = shuffledItems
+    .map((i) => {
+      const flags = [];
+      if (pinnedItemIds.includes(i.id)) flags.push('📌用戶指定必穿');
+      else if (recentMainIdSet.has(i.id)) flags.push('近期已推薦-請避開');
+      const flagStr = flags.length ? ` [${flags.join(' / ')}]` : '';
+      return `ID:${i.id}${flagStr} | 名稱:${i.name} | 分類:${i.category} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`;
+    })
     .join('\n');
 
   const pinnedInstruction =
@@ -760,8 +1098,36 @@ export async function callGeminiAutoOutfit({
           .join('\n')}\n規則：回傳的 itemIds「必須完整包含」上述所有必穿單品 ID，並依據它們的顏色、版型風格與當日氣溫，只補齊其餘尚未涵蓋的部位（${missingCats.join('、') || '可微調層次'}），絕不可替換已鎖定部位。\n`
       : '';
 
-  const prompt = `你是 29CM 韓系雜誌造型師。請根據當前天氣（${weather?.cityName || '香港'} ${weather?.temp ?? 18}°C，濕度 ${weather?.humidity ?? 70}%）及情境（「${scenarioText || '日常韓系高比例穿搭'}」），從下方衣櫃挑出一套最適合的完整穿搭（1件上衣、氣溫合適可加1件外套、1件下身、1雙鞋履、可選1件配件）。
-${pinnedInstruction}
+  const recentAvoidNames = Array.from(recentMainIdSet)
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean)
+    .map((i) => `${i.id}(${i.name})`);
+
+  const antiRepeatInstruction =
+    recentAvoidNames.length > 0 || noOuterWasRecent
+      ? `\n🔁 防重複輪換規則（最近 3 次已推薦過，本次請優先排除改選衣櫃內其他單品）：\n${
+          recentAvoidNames.length > 0
+            ? `- 近期已用單品（請盡量避開）：${recentAvoidNames.join('、')}\n`
+            : ''
+        }${
+          preferSoloThisRound
+            ? '- 本次請優先嘗試「無外套／單穿層次」造型（不選外套，改以有層次感的裇衫、Overshirt、格仔衫或針織單穿作為主角）。\n'
+            : freshOuters.length > 0 && !coveredCats.has('外套')
+            ? `- 若需搭配外套，優先從近期未穿過的外套挑選：${freshOuters.map((o) => `${o.id}(${o.name})`).join('、')}。\n`
+            : ''
+        }`
+      : preferSoloThisRound
+      ? '\n🔁 本次可採用「無外套／單穿層次」造型（不加外套，改以有設計感的上衣／襯衫／針織單穿搭配下身與配件）。\n'
+      : '';
+
+  const themeInstruction = activeTheme
+    ? `\n🎨 本次指定風格主題：【${activeTheme.label}】— ${activeTheme.promptGuide}\n`
+    : '';
+
+  const prompt = `你是 29CM 韓系雜誌造型師。請根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格主題自由發揮'}」），從下方衣櫃挑出一套完整穿搭（1件上衣、視風格與輪換可選0或1件外套、1件下身、1雙鞋履、可選1件配件）。
+${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
+⚖️ 重要多樣化要求：請平均探索衣櫃內各種風格單品（運動外套、皮褸、overshirt 襯衫外套、不同上衣／褲款與「無外套／單穿層次」），切勿重複優先選擇西裝外套（Suit Jacket / Blazer），除非用戶明確指定見工、面試、正式場合或已鎖定必穿。
+
 衣櫃清單：
 ${inventoryText}
 
@@ -782,7 +1148,7 @@ ${inventoryText}
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.65,
+        temperature: 0.9,
         responseMimeType: 'application/json',
       },
     }),
@@ -817,15 +1183,57 @@ ${inventoryText}
     usedIds.add(g.id);
   }
 
+  // Anti-repeat guard on AI outerwear choice: if AI still repeated a recent jacket (or forced a blazer
+  // outside formal/smart_casual) when fresh alternatives exist, swap cleanly to a fresh jacket or solo layer.
+  if (!coveredCats.has('外套') && !isFormalScenario) {
+    const outerIdx = finalItems.findIndex((i) => i.category === '外套');
+    if (outerIdx !== -1) {
+      const pickedOuter = finalItems[outerIdx];
+      const repeatedOuter = recentOuterIdSet.has(pickedOuter.id);
+      const offThemeBlazer =
+        activeTheme &&
+        activeTheme.id !== 'smart_casual' &&
+        SUIT_JACKET_PATTERN.test(`${pickedOuter.name} ${(pickedOuter.tags || []).join(' ')}`);
+
+      if (repeatedOuter || offThemeBlazer) {
+        if (preferSoloThisRound && finalItems.some((i) => i.category === '上衣')) {
+          finalItems.splice(outerIdx, 1);
+        } else if (freshOuters.length > 0) {
+          const nonBlazerFresh = freshOuters.filter(
+            (o) => !SUIT_JACKET_PATTERN.test(`${o.name} ${(o.tags || []).join(' ')}`)
+          );
+          const swapPool =
+            activeTheme && activeTheme.id !== 'smart_casual' && nonBlazerFresh.length > 0
+              ? nonBlazerFresh
+              : freshOuters;
+          finalItems[outerIdx] = swapPool[Math.floor(Math.random() * swapPool.length)];
+        } else if (allowSoloThisRound && !noOuterWasRecent) {
+          finalItems.splice(outerIdx, 1);
+        }
+      }
+    }
+  }
+
   if (finalItems.length < 2) {
     throw new Error('Gemini returned insufficient valid item IDs');
   }
 
+  const isSoloLayer = !finalItems.some((i) => i.category === '外套');
+  const reasonPrefix = activeTheme ? `【${activeTheme.label}】` : '';
+  const rawReason = parsed.reason || '已由 Gemini AI 圍繞當前溫濕度與風格主題完成精選搭配。';
+  const formattedReason =
+    reasonPrefix && !rawReason.includes(activeTheme.label)
+      ? `${reasonPrefix}${rawReason}`
+      : rawReason;
+
   return {
     selectedItems: finalItems,
     canvasItems: layoutOutfitItemsOnCanvas(finalItems, canvasMode),
-    reason: parsed.reason || '已由 Gemini AI 圍繞必穿單品與當前溫濕度完成精選搭配。',
+    reason: formattedReason,
     tip: parsed.tip || '穿法貼士：透過微調衣領與下擺層次，凸顯 175cm 俐落比例。',
+    themeId: activeTheme?.id || null,
+    themeLabel: activeTheme?.label || null,
+    isSoloLayer,
     source: 'gemini',
     modelName: activeModel,
   };

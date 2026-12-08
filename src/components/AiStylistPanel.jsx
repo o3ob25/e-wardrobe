@@ -37,6 +37,7 @@ export default function AiStylistPanel({
   items,
   canvasItems,
   pinnedItemIds = [],
+  recentHistory = [],
   onTogglePinItem,
   onClearPinnedItems,
   weather,
@@ -187,6 +188,7 @@ export default function AiStylistPanel({
       scenarioText,
       canvasItems,
       pinnedItemIds,
+      recentHistory,
       userQuestion: chatInput.trim(),
     });
 
@@ -243,6 +245,7 @@ export default function AiStylistPanel({
         scenarioText,
         canvasItems,
         pinnedItemIds,
+        recentHistory,
         userMessage: question,
         chatHistory: messages.filter((m) => m.id !== 'welcome'),
       });
