@@ -838,8 +838,8 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
   const now = Date.now();
 
   if (canvasMode === 'editorialOffset') {
-    // 29CM Editorial Offset: inner top upper-left revealing collar & cuff,
-    // outerwear offset ~35% down-right overlapping cleanly even if jacket is zipped!
+    // 29CM 韓系雜誌編輯拼貼風（Editorial Collage）：
+    // 單品按分類呈錯落層次、自然微傾角度（-6° 至 +6°）及局部視覺疊加，營造雜誌大片感
     const hasOuter = byCategory['外套'].length > 0;
     const hasTop = byCategory['上衣'].length > 0;
 
@@ -847,9 +847,10 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-top-${idx}`,
         itemId: item.id,
-        x: hasOuter ? 30 + idx * 4 : 34 + idx * 5,
-        y: hasOuter ? 24 + idx * 4 : 28 + idx * 4,
-        scale: 1.0,
+        x: hasOuter ? 30 + idx * 5 : 35 + idx * 5,
+        y: hasOuter ? 24 + idx * 5 : 29 + idx * 5,
+        scale: 0.98,
+        rotation: hasOuter ? -4.5 + idx * 2 : -3 + idx * 2,
         zIndex: 2 + idx,
         translucent: false,
       });
@@ -858,9 +859,10 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-out-${idx}`,
         itemId: item.id,
-        x: hasTop ? 45 + idx * 4 : 34,
-        y: hasTop ? 36 + idx * 4 : 30,
-        scale: 1.05,
+        x: hasTop ? 45 + idx * 4 : 33,
+        y: hasTop ? 39 + idx * 4 : 32,
+        scale: 1.08,
+        rotation: 4.5 - idx * 2,
         zIndex: 4 + idx,
         translucent: false,
       });
@@ -869,9 +871,10 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-bot-${idx}`,
         itemId: item.id,
-        x: 68 + idx * 3,
-        y: 62,
-        scale: 1.04,
+        x: 69 + idx * 3,
+        y: 60 + idx * 2,
+        scale: 1.05,
+        rotation: -3.5 + idx * 2,
         zIndex: 3,
         translucent: false,
       });
@@ -880,9 +883,10 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-shoe-${idx}`,
         itemId: item.id,
-        x: 27 + idx * 8,
+        x: 28 + idx * 9,
         y: 77,
-        scale: 1.0,
+        scale: 0.98,
+        rotation: 5.5 - idx * 3,
         zIndex: 5,
         translucent: false,
       });
@@ -891,9 +895,10 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-bag-${idx}`,
         itemId: item.id,
-        x: 16 + idx * 4,
-        y: 56 + idx * 10,
-        scale: 1.0,
+        x: 17 + idx * 4,
+        y: 56 + idx * 9,
+        scale: 0.96,
+        rotation: -5.5 + idx * 2,
         zIndex: 6 + idx,
         translucent: false,
       });
@@ -902,15 +907,16 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       placed.push({
         uid: `auto-${now}-acc-${idx}`,
         itemId: item.id,
-        x: 78,
-        y: 20 + idx * 17,
-        scale: 1.0,
+        x: 78 - idx * 4,
+        y: 19 + idx * 17,
+        scale: 0.95,
+        rotation: idx % 2 === 0 ? 6 : -5,
         zIndex: 7 + idx,
         translucent: false,
       });
     });
   } else if (canvasMode === 'proportion') {
-    // Unified 3:4 175cm Proportion Stage (width-driven, height: auto, identical on Desktop & Mobile)
+    // 175cm 比例參考線：統一 3:4 人台比例座標，所有單品垂直歸正（0deg）
     const slots = PROPORTION_CATEGORY_SLOTS;
 
     byCategory['下身'].forEach((item, idx) => {
@@ -921,6 +927,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x + idx * 3,
         y: slot.y,
         scale: 1.0,
+        rotation: 0,
         zIndex: slot.zIndex,
         translucent: false,
       });
@@ -933,6 +940,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x + idx * 6,
         y: slot.y,
         scale: 1.0,
+        rotation: 0,
         zIndex: slot.zIndex,
         translucent: false,
       });
@@ -945,6 +953,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x + idx * 3,
         y: slot.y,
         scale: 1.0,
+        rotation: 0,
         zIndex: slot.zIndex + idx,
         translucent: false,
       });
@@ -958,6 +967,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x + idx * 3,
         y: slot.y,
         scale: 1.0,
+        rotation: 0,
         zIndex: minOuterZ + idx,
         translucent: false,
       });
@@ -971,6 +981,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x,
         y: Math.min(72, slot.y + idx * 16),
         scale: 1.0,
+        rotation: 0,
         zIndex: minBagZ + idx,
         translucent: false,
       });
@@ -984,79 +995,80 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x,
         y: Math.min(72, (item.sub_category === '帽款' ? 14 : 34) + idx * 18),
         scale: 1.0,
+        rotation: 0,
         zIndex: minAccZ + idx,
         translucent: false,
       });
     });
   } else {
-    // Editorial IG flat-lay balanced asymmetrical collage
-    const hasOuter = byCategory['外套'].length > 0;
-    byCategory['上衣'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-top-${idx}`,
-        itemId: item.id,
-        x: hasOuter ? 42 : 34,
-        y: 27 + idx * 6,
-        scale: 1.0,
-        zIndex: 2 + idx,
-        translucent: false,
+    // IG 平鋪模式（Clean Grid Flatlay）：
+    // 極簡整齊對稱網格陳列，全部單品垂直擺正（rotation: 0deg）、間距均等、互不重疊
+    const orderedItems = [
+      ...byCategory['外套'],
+      ...byCategory['上衣'],
+      ...byCategory['下身'],
+      ...byCategory['鞋履'],
+      ...byCategory['袋款'],
+      ...byCategory['配飾'],
+    ];
+
+    const count = orderedItems.length;
+    const presetGrids = {
+      1: { coords: [[50, 50]], scale: 0.96 },
+      2: { coords: [[30, 50], [70, 50]], scale: 0.88 },
+      3: { coords: [[21, 50], [50, 50], [79, 50]], scale: 0.8 },
+      4: { coords: [[30, 29], [70, 29], [30, 73], [70, 73]], scale: 0.82 },
+      5: { coords: [[30, 28], [70, 28], [21, 73], [50, 73], [79, 73]], scale: 0.78 },
+      6: { coords: [[21, 28], [50, 28], [79, 28], [21, 73], [50, 73], [79, 73]], scale: 0.74 },
+    };
+
+    if (presetGrids[count]) {
+      const { coords, scale } = presetGrids[count];
+      orderedItems.forEach((item, idx) => {
+        const [gx, gy] = coords[idx];
+        placed.push({
+          uid: `auto-${now}-grid-${idx}`,
+          itemId: item.id,
+          x: gx,
+          y: gy,
+          scale,
+          rotation: 0,
+          zIndex: 2 + idx,
+          translucent: false,
+        });
       });
-    });
-    byCategory['外套'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-out-${idx}`,
-        itemId: item.id,
-        x: 24,
-        y: 30,
-        scale: 1.04,
-        zIndex: 4 + idx,
-        translucent: false,
+    } else if (count > 0) {
+      const cols = Math.min(4, Math.ceil(Math.sqrt(count * 1.2)));
+      const rows = Math.ceil(count / cols);
+      const gridScale = Math.max(0.6, Number((0.78 - (count - 6) * 0.035).toFixed(2)));
+      const padX = cols === 4 ? 15 : 20;
+      const padY = rows >= 3 ? 20 : 28;
+
+      orderedItems.forEach((item, idx) => {
+        const row = Math.floor(idx / cols);
+        const itemsInRow = row === rows - 1 ? count - row * cols : cols;
+        const col = idx - row * cols;
+        const x =
+          itemsInRow === 1
+            ? 50
+            : padX + ((100 - padX * 2) * col) / (itemsInRow - 1);
+        const y =
+          rows === 1
+            ? 50
+            : padY + ((100 - padY * 2) * row) / (rows - 1);
+
+        placed.push({
+          uid: `auto-${now}-grid-${idx}`,
+          itemId: item.id,
+          x: Number(x.toFixed(1)),
+          y: Number(y.toFixed(1)),
+          scale: gridScale,
+          rotation: 0,
+          zIndex: 2 + idx,
+          translucent: false,
+        });
       });
-    });
-    byCategory['下身'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-bot-${idx}`,
-        itemId: item.id,
-        x: 67,
-        y: 56,
-        scale: 1.04,
-        zIndex: 3,
-        translucent: false,
-      });
-    });
-    byCategory['鞋履'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-shoe-${idx}`,
-        itemId: item.id,
-        x: 30,
-        y: 78,
-        scale: 1.0,
-        zIndex: 5,
-        translucent: false,
-      });
-    });
-    byCategory['袋款'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-bag-${idx}`,
-        itemId: item.id,
-        x: 16 + idx * 4,
-        y: 56 + idx * 10,
-        scale: 1.0,
-        zIndex: 6 + idx,
-        translucent: false,
-      });
-    });
-    byCategory['配飾'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-acc-${idx}`,
-        itemId: item.id,
-        x: 78,
-        y: 20 + idx * 17,
-        scale: 1.0,
-        zIndex: 7 + idx,
-        translucent: false,
-      });
-    });
+    }
   }
 
   return placed;

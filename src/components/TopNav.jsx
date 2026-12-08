@@ -1,9 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   Plus,
   Luggage,
-  Download,
-  Upload,
   CloudSun,
   Droplets,
   PanelRightClose,
@@ -25,27 +23,17 @@ export default function TopNav({
   onToggleCity,
   onOpenAddItem,
   onOpenLookbook,
+  onOpenSettings,
   onOpenCloudSettings,
-  onExportJson,
-  onImportJsonFile,
   isAiPanelOpen,
   onToggleAiPanel,
   itemCount,
   syncStatus = 'local',
   lastSyncedAt,
 }) {
-  const fileInputRef = useRef(null);
   const hasLock = getActivePasswordSource().required;
   const profileMonogram = getProfileMonogram(activeProfile?.name);
   const profileColor = activeProfile?.avatarColor || '#18181B';
-
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      onImportJsonFile(file);
-    }
-    e.target.value = '';
-  };
 
   const renderSyncBadgeContent = (compact = false) => {
     if (!isSupabaseConfigured) {
@@ -75,14 +63,6 @@ export default function TopNav({
 
   return (
     <header className="w-full bg-[#F6F5F2] border-b border-[#E2DFD7] shrink-0 z-30">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        onChange={handleFileChange}
-      />
-
       {/* Main Header Row — flex-wrap & generous gaps prevent E-WARDROBE overlapping + 新增單品 on narrow desktops */}
       <div className="w-full px-3 sm:px-5 py-2 min-h-[56px] sm:min-h-[60px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {/* Left: Editorial Brand + Weather Badge */}
@@ -200,29 +180,14 @@ export default function TopNav({
             <span>旅行執篋／造型庫</span>
           </button>
 
-          {/* Prominent JSON Backup & Restore Buttons */}
-          <div className="flex items-center border border-[#D8D4CB] bg-white divide-x divide-[#E2DFD7] shrink-0">
-            <button
-              type="button"
-              onClick={onExportJson}
-              title="下載完整衣櫃 JSON 備份檔（含所有圖片與行程）"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F6F5F2] hover:text-[#9A5B32] transition-colors whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xl:inline">匯出 JSON 備份</span>
-              <span className="xl:hidden">匯出 JSON</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="從 JSON 備份檔還原衣櫃資料"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F6F5F2] hover:text-[#9A5B32] transition-colors whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xl:inline">匯入 JSON 還原</span>
-              <span className="xl:hidden">匯入還原</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="開啟設定（圖片維護、JSON 資料備份與還原、更新日誌）"
+            className="inline-flex items-center gap-1 px-3 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>⚙️ 設定</span>
+          </button>
 
           {/* Prominent Collapsible AI Stylist Toggle Button */}
           <button
@@ -304,19 +269,10 @@ export default function TopNav({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={onExportJson}
-            className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] text-[#18181B] font-medium"
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] font-medium"
           >
-            <Download className="w-3 h-3 text-[#9A5B32]" />
-            <span>匯出</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] text-[#18181B] font-medium"
-          >
-            <Upload className="w-3 h-3 text-[#9A5B32]" />
-            <span>還原</span>
+            <span>⚙️ 設定</span>
           </button>
         </div>
       </div>

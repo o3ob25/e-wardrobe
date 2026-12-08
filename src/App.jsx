@@ -13,6 +13,7 @@ import AiCompositeModal from './components/AiCompositeModal';
 import PasswordLockScreen from './components/PasswordLockScreen';
 import ProfileSelectorScreen from './components/ProfileSelectorScreen';
 import CloudSettingsModal from './components/CloudSettingsModal';
+import SettingsModal from './components/SettingsModal';
 import {
   loadAppData,
   saveAppData,
@@ -324,6 +325,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [showSaveOotdModal, setShowSaveOotdModal] = useState(false);
   const [showBatchPasteModal, setShowBatchPasteModal] = useState(false);
   const [showAiCompositeModal, setShowAiCompositeModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [autoTrimmingAll, setAutoTrimmingAll] = useState(false);
 
   // Editorial Toast
@@ -910,9 +912,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     }
   };
 
-  // Switch canvas mode; auto-arranges when entering 29CM Offset, 175cm Proportion, or returning from Proportion to Flat-lay
+  // Switch canvas mode; ALWAYS re-computes layout coordinates, rotation & scale so switching
+  // between IG 平鋪 (0° clean grid) <-> 29CM 雜誌拼貼 (staggered angled collage) <-> 175cm 比例參考線 works every time!
   const handleChangeCanvasMode = (nextMode) => {
-    const prevMode = canvasMode;
     setCanvasMode(nextMode);
     if (canvasItems.length === 0) return;
 
@@ -921,14 +923,14 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       .filter(Boolean);
     if (selectedGarments.length === 0) return;
 
+    setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, nextMode));
+
     if (nextMode === 'editorialOffset') {
-      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'editorialOffset'));
-      notify('已切換至「29CM 錯位平鋪」，內搭與外套自動斜向錯開 35% 展現層次！');
+      notify('已切換至「29CM 雜誌拼貼」，單品已呈韓系雜誌微傾錯落層次！');
     } else if (nextMode === 'proportion') {
-      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
       notify('已切換至「175cm 比例參考線」，採用統一 3:4 人台座標系統！');
-    } else if (prevMode === 'proportion' && nextMode === 'flatlay') {
-      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'flatlay'));
+    } else {
+      notify('已切換至「IG 平鋪」，所有單品已重設為 0° 整齊對稱網格！');
     }
   };
 
@@ -992,25 +994,46 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       }
     }
 
+    let rotation = 0;
+    if (canvasMode === 'editorialOffset') {
+      if (garment.category === '上衣') rotation = -4;
+      else if (garment.category === '外套') rotation = 4.5;
+      else if (garment.category === '下身') rotation = -3.5;
+      else if (garment.category === '鞋履') rotation = 5;
+      else if (garment.category === '袋款') rotation = -5.5;
+      else rotation = 5.5;
+    }
+
     const entry = {
       uid: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       itemId: garment.id,
       x,
       y,
       scale: 1.0,
+      rotation,
       zIndex,
       translucent: false,
     };
 
-    setCanvasItems((prev) => [...prev, entry]);
+    if (canvasMode === 'flatlay') {
+      const nextGarments = [
+        ...canvasItems.map((ci) => items.find((i) => i.id === ci.itemId)).filter(Boolean),
+        garment,
+      ];
+      setCanvasItems(layoutOutfitItemsOnCanvas(nextGarments, 'flatlay'));
+    } else {
+      setCanvasItems((prev) => [...prev, entry]);
+    }
     notify(
       canvasMode === 'proportion'
         ? `已將「${garment.name}」對齊加入 175cm 人台刻度`
-        : `已將「${garment.name}」加入畫布（標準分類尺寸）`
+        : canvasMode === 'flatlay'
+        ? `已將「${garment.name}」加入 IG 整齊平鋪網格`
+        : `已將「${garment.name}」加入 29CM 雜誌拼貼畫布`
     );
   };
 
-  // Reset single item to its standard category width (1.0x) and center (or unified 3:4 175cm slot in proportion mode)
+  // Reset single item to its standard category width (1.0x), 0deg upright, and center (or unified 3:4 175cm slot in proportion mode)
   const handleResetCanvasItem = (uid) => {
     setCanvasItems((prev) =>
       prev.map((ci) => {
@@ -1021,104 +1044,20 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           return {
             ...ci,
             scale: 1.0,
+            rotation: 0,
             x: slot.x,
             y: slot.y,
             zIndex: slot.zIndex,
             translucent: false,
           };
         }
-        return { ...ci, scale: 1.0, x: 50, y: 50, translucent: false };
+        return { ...ci, scale: 1.0, rotation: 0, x: 50, y: 50, translucent: false };
       })
     );
     notify(
       canvasMode === 'proportion'
         ? '已重設回 175cm 對應刻度與預設圖層順序'
-        : '已重設為該分類標準寬度（100%）與畫布中央位置'
-    );
-  };
-
-  // Toggle 75% translucent x-ray preview on outerwear items
-  const handleToggleTranslucentOuterwear = () => {
-    const anyOn = canvasItems.some((ci) => {
-      const g = items.find((i) => i.id === ci.itemId);
-      return g?.category === '外套' && Boolean(ci.translucent);
-    });
-    setCanvasItems((prev) =>
-      prev.map((ci) => {
-        const g = items.find((i) => i.id === ci.itemId);
-        if (g?.category === '外套') {
-          return { ...ci, translucent: !anyOn };
-        }
-        return ci;
-      })
-    );
-    notify(!anyOn ? '已開啟外套 75% 微透明透視預覽' : '已關閉外套透視預覽');
-  };
-
-  // Align inner top collar directly above outerwear collar using Gemini Vision `collarAnchor` & `shoulderWidthRatio`
-  const handleAlignCollar = () => {
-    const outerEntry = canvasItems.find(
-      (ci) => items.find((i) => i.id === ci.itemId)?.category === '外套'
-    );
-    const topEntry = canvasItems.find(
-      (ci) => items.find((i) => i.id === ci.itemId)?.category === '上衣'
-    );
-
-    if (!outerEntry || !topEntry) {
-      notify('畫布上需同時包含「外套」與「上衣」才能自動對齊領口', 'error');
-      return;
-    }
-
-    const outerItem = items.find((i) => i.id === outerEntry.itemId);
-    const topItem = items.find((i) => i.id === topEntry.itemId);
-
-    const outerAnchor = outerItem?.collarAnchor || { x: 0.5, y: 0.15 };
-    const topAnchor = topItem?.collarAnchor || { x: 0.5, y: 0.14 };
-    const outerShoulder = outerItem?.shoulderWidthRatio || 0.78;
-    const topShoulder = topItem?.shoulderWidthRatio || 0.72;
-
-    // Harmonize inner top width slightly narrower than outerwear shoulder span
-    const outerScale = outerEntry.scale || 1.0;
-    const matchedTopScale = Math.max(
-      0.65,
-      Math.min(1.6, Number(((outerScale * (outerShoulder / Math.max(0.35, topShoulder))) * 0.92).toFixed(2)))
-    );
-
-    // Align top's collar center horizontally with outer's collar and sit slightly above outer collar to peek out
-    const dxPct = (outerAnchor.x - topAnchor.x) * 28;
-    const dyPct = (outerAnchor.y - topAnchor.y) * 24 - 3.6;
-
-    const targetTopX = Math.max(12, Math.min(88, outerEntry.x + dxPct));
-    const targetTopY = Math.max(10, Math.min(85, outerEntry.y + dyPct));
-
-    const maxZ = canvasItems.reduce((m, c) => Math.max(m, c.zIndex || 1), 2);
-    const usedVision = Boolean(outerItem?.collarAnchor || topItem?.collarAnchor);
-
-    setCanvasItems((prev) =>
-      prev.map((ci) => {
-        if (ci.uid === topEntry.uid) {
-          return {
-            ...ci,
-            x: targetTopX,
-            y: targetTopY,
-            scale: matchedTopScale,
-            zIndex: maxZ,
-          };
-        }
-        if (ci.uid === outerEntry.uid) {
-          return {
-            ...ci,
-            zIndex: maxZ + 1,
-          };
-        }
-        return ci;
-      })
-    );
-
-    notify(
-      usedVision
-        ? '🎯 已依 Gemini Vision 領口與肩寬座標精準對齊內搭與外套！'
-        : '🎯 已自動對齊內搭領口至外套領口上方（上傳實拍＋API Key 可啟用 Vision 精準錨點）'
+        : '已重設為該分類標準寬度（100%）、0° 垂直與畫布中央位置'
     );
   };
 
@@ -1343,9 +1282,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         }
         onOpenAddItem={() => setShowAddModal(true)}
         onOpenLookbook={() => setShowLookbookModal(true)}
+        onOpenSettings={() => setShowSettingsModal(true)}
         onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
-        onExportJson={handleExportJson}
-        onImportJsonFile={handleImportJsonFile}
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((v) => !v)}
         itemCount={items.length}
@@ -1374,9 +1312,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
             onAddToCanvas={handleAddToCanvas}
             onOpenAddItem={() => setShowAddModal(true)}
-            onOpenBatchPaste={() => setShowBatchPasteModal(true)}
-            onAutoTrimOldImages={handleAutoTrimOldImages}
-            autoTrimmingAll={autoTrimmingAll}
           />
         </div>
 
@@ -1402,8 +1337,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onBringToFront={handleBringToFront}
             onAdjustZIndex={handleAdjustZIndex}
             onResetCanvasItem={handleResetCanvasItem}
-            onToggleTranslucentOuterwear={handleToggleTranslucentOuterwear}
-            onAlignCollar={handleAlignCollar}
             onClearCanvas={() => {
               setCanvasItems([]);
               setAutoOutfitNote(null);
@@ -1475,9 +1408,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
               onAddToCanvas={handleAddToCanvas}
               onOpenAddItem={() => setShowAddModal(true)}
-              onOpenBatchPaste={() => setShowBatchPasteModal(true)}
-              onAutoTrimOldImages={handleAutoTrimOldImages}
-              autoTrimmingAll={autoTrimmingAll}
             />
           </div>
         )}
@@ -1499,8 +1429,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onBringToFront={handleBringToFront}
               onAdjustZIndex={handleAdjustZIndex}
               onResetCanvasItem={handleResetCanvasItem}
-              onToggleTranslucentOuterwear={handleToggleTranslucentOuterwear}
-              onAlignCollar={handleAlignCollar}
               onClearCanvas={() => {
                 setCanvasItems([]);
                 setAutoOutfitNote(null);
@@ -1580,6 +1508,20 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           onDeleteItem={handleDeleteItem}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}
+        />
+      )}
+
+      {showSettingsModal && (
+        <SettingsModal
+          itemCount={items.length}
+          photoCount={items.filter((i) => Boolean(i.mainImage)).length}
+          profileName={profile.name}
+          autoTrimmingAll={autoTrimmingAll}
+          onAutoTrimOldImages={handleAutoTrimOldImages}
+          onOpenBatchPaste={() => setShowBatchPasteModal(true)}
+          onExportJson={handleExportJson}
+          onImportJsonFile={handleImportJsonFile}
+          onClose={() => setShowSettingsModal(false)}
         />
       )}
 

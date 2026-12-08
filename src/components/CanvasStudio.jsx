@@ -15,7 +15,6 @@ import {
   Loader2,
   RotateCcw,
   Layers,
-  Eye,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -29,10 +28,10 @@ function ProportionGuideOverlay() {
       {/* Unified 3:4 175cm measurement hairlines (identical on Desktop & Mobile) */}
       {[
         { top: '1.5%', cm: '175cm', label: '頭頂' },
-        { top: '18%', cm: '145cm', label: '肩線 SHOULDER' },
-        { top: '45%', cm: '105cm', label: '腰線 WAIST', accent: true },
+        { top: '18%', cm: '145cm', label: '肩線' },
+        { top: '45%', cm: '105cm', label: '腰線', accent: true },
         { top: '55%', cm: '82cm', label: '胯部下擺' },
-        { top: '72%', cm: '50cm', label: '膝線 KNEE' },
+        { top: '72%', cm: '50cm', label: '膝線' },
         { top: '92%', cm: '10cm', label: '腳踝線' },
         { top: '98.5%', cm: '0cm', label: '落地線' },
       ].map((line) => (
@@ -158,8 +157,6 @@ export default function CanvasStudio({
   onBringToFront,
   onAdjustZIndex,
   onResetCanvasItem,
-  onToggleTranslucentOuterwear,
-  onAlignCollar,
   onClearCanvas,
   onAutoOutfit,
   autoOutfitLoading,
@@ -179,6 +176,7 @@ export default function CanvasStudio({
 
   const [selectedUid, setSelectedUid] = useState(null);
   const [hoveredUid, setHoveredUid] = useState(null);
+  const [draggingUid, setDraggingUid] = useState(null);
 
   useEffect(() => {
     canvasItemsRef.current = canvasItems;
@@ -230,22 +228,10 @@ export default function CanvasStudio({
     [pinnedItemIds, itemMap]
   );
 
-  const hasLayerPair = React.useMemo(() => {
-    const cats = canvasItems.map((ci) => itemMap[ci.itemId]?.category);
-    return cats.includes('外套') && cats.includes('上衣');
-  }, [canvasItems, itemMap]);
-
-  const anyOuterTranslucent = React.useMemo(
-    () =>
-      canvasItems.some(
-        (ci) => itemMap[ci.itemId]?.category === '外套' && Boolean(ci.translucent)
-      ),
-    [canvasItems, itemMap]
-  );
-
   const handlePointerDown = (e, ci) => {
     e.stopPropagation();
     setSelectedUid(ci.uid);
+    setDraggingUid(ci.uid);
 
     const activeContainer =
       canvasMode === 'proportion' && proportionStageRef.current
@@ -279,11 +265,12 @@ export default function CanvasStudio({
 
   const handlePointerUp = () => {
     dragStateRef.current = null;
+    setDraggingUid(null);
   };
 
   const modeLabelMap = {
-    flatlay: '自由平鋪',
-    editorialOffset: '29CM 錯位平鋪',
+    flatlay: 'IG 整齊平鋪',
+    editorialOffset: '29CM 雜誌拼貼',
     proportion: '175cm 比例參考線',
   };
 
@@ -318,7 +305,7 @@ export default function CanvasStudio({
               }`}
             >
               <LayoutGrid className="w-3 h-3 shrink-0" />
-              <span>IG 平鋪拼貼</span>
+              <span>IG 平鋪</span>
             </button>
             <button
               type="button"
@@ -330,7 +317,7 @@ export default function CanvasStudio({
               }`}
             >
               <Layers className="w-3 h-3 shrink-0 text-[#D8B296]" />
-              <span>29CM 錯位平鋪</span>
+              <span>29CM 雜誌拼貼</span>
             </button>
             <button
               type="button"
@@ -347,45 +334,18 @@ export default function CanvasStudio({
           </div>
         </div>
 
-        {/* Smart Layering & Alignment Strip */}
+        {/* Canvas Hint & Proportion Align Strip */}
         {canvasItems.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
             <span className="font-mono text-[9.5px] text-[#71717A] hidden sm:inline">
               提示：懸停衣物捲動滾輪可縮放 40%–300%
             </span>
             <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-              {hasLayerPair && (
-                <>
-                  <button
-                    type="button"
-                    onClick={onAlignCollar}
-                    title="依據領口座標（collarAnchor）自動將內搭精準對齊外套領口上方"
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#18181B]/25 text-[11px] font-medium transition-colors whitespace-nowrap"
-                  >
-                    <span>🎯 自動對齊領口</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onToggleTranslucentOuterwear}
-                    title="將外套設為 75% 微透明透視預覽，直接看清內搭領口與配色"
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 border text-[11px] font-medium transition-colors whitespace-nowrap ${
-                      anyOuterTranslucent
-                        ? 'bg-[#F4EAE2] border-[#9A5B32] text-[#7C4421]'
-                        : 'bg-white border-[#E2DFD7] text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]'
-                    }`}
-                  >
-                    <Eye className="w-3 h-3" />
-                    <span>外套 75% 透視</span>
-                  </button>
-                </>
-              )}
-
               {canvasMode === 'proportion' && (
                 <button
                   type="button"
                   onClick={onSnapToProportion}
-                  title="自動將畫布單品對齊至 175cm 肩線 / 腰線 / 褲長位置"
+                  title="自動將畫布單品對齊至 175cm 肩線／腰線／褲長位置"
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-[#9A5B32]/40 text-[#9A5B32] hover:bg-[#F4EAE2] text-[11px] font-medium transition-colors whitespace-nowrap"
                 >
                   <AlignCenterVertical className="w-3 h-3" />
@@ -498,9 +458,7 @@ export default function CanvasStudio({
                       zIndex: ci.zIndex || slot.zIndex,
                       transform: 'translateX(-50%)',
                     }}
-                    className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
-                      ci.translucent ? 'opacity-75' : 'opacity-100'
-                    } ${
+                    className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow] ${
                       isSelected
                         ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
                         : isPinned
@@ -606,10 +564,12 @@ export default function CanvasStudio({
                     top: `${ci.y}%`,
                     width: `${Math.round(stdWidth * scale)}px`,
                     zIndex: ci.zIndex || 1,
-                    transform: 'translate(-50%, -50%)',
+                    transform: `translate(-50%, -50%) rotate(${ci.rotation || 0}deg)`,
                   }}
-                  className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
-                    ci.translucent ? 'opacity-75' : 'opacity-100'
+                  className={`absolute touch-none cursor-grab active:cursor-grabbing group ${
+                    draggingUid === ci.uid
+                      ? 'transition-none'
+                      : 'transition-[left,top,width,transform,box-shadow] duration-300 ease-out'
                   } ${
                     isSelected
                       ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
@@ -735,25 +695,6 @@ export default function CanvasStudio({
                 }`}
               >
                 <span>{selectedIsPinned ? '📌 已鎖定必穿' : '📌 鎖定必穿'}</span>
-              </button>
-
-              {/* 75% Translucent Preview Toggle */}
-              <button
-                type="button"
-                title="切換 75% 微透明透視預覽"
-                onClick={() =>
-                  onUpdateCanvasItem(selectedEntry.uid, {
-                    translucent: !selectedEntry.translucent,
-                  })
-                }
-                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] transition-colors shrink-0 whitespace-nowrap ${
-                  selectedEntry.translucent
-                    ? 'bg-[#9A5B32] text-white'
-                    : 'text-[#E5E2DC] hover:bg-white/15'
-                }`}
-              >
-                <Eye className="w-3 h-3" />
-                <span>75% 透視</span>
               </button>
 
               <div className="h-3.5 w-px bg-white/15 mx-0.5 shrink-0" />

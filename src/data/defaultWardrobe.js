@@ -455,9 +455,9 @@ export const DEFAULT_TRIPS = [
 ];
 
 export const INITIAL_CANVAS_ITEMS = [
-  { uid: 'init-1', itemId: 'item-03', x: 34, y: 24, scale: 1.0, zIndex: 2, translucent: false },
-  { uid: 'init-2', itemId: 'item-01', x: 46, y: 35, scale: 1.0, zIndex: 4, translucent: false },
-  { uid: 'init-3', itemId: 'item-08', x: 68, y: 61, scale: 1.0, zIndex: 3, translucent: false },
-  { uid: 'init-4', itemId: 'item-11', x: 28, y: 78, scale: 1.0, zIndex: 5, translucent: false },
-  { uid: 'init-5', itemId: 'item-12', x: 78, y: 20, scale: 1.0, zIndex: 6, translucent: false },
+  { uid: 'init-1', itemId: 'item-01', x: 30, y: 28, scale: 0.78, rotation: 0, zIndex: 2, translucent: false },
+  { uid: 'init-2', itemId: 'item-03', x: 70, y: 28, scale: 0.78, rotation: 0, zIndex: 3, translucent: false },
+  { uid: 'init-3', itemId: 'item-08', x: 21, y: 73, scale: 0.78, rotation: 0, zIndex: 4, translucent: false },
+  { uid: 'init-4', itemId: 'item-11', x: 50, y: 73, scale: 0.78, rotation: 0, zIndex: 5, translucent: false },
+  { uid: 'init-5', itemId: 'item-12', x: 79, y: 73, scale: 0.78, rotation: 0, zIndex: 6, translucent: false },
 ];

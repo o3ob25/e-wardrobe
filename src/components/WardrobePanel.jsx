@@ -5,7 +5,6 @@ import {
   Check,
   Images,
   X,
-  Loader2,
   Crosshair,
   GripVertical,
   ArrowUpDown,
@@ -33,9 +32,6 @@ export default function WardrobePanel({
   onSelectItemDetail,
   onAddToCanvas,
   onOpenAddItem,
-  onOpenBatchPaste,
-  onAutoTrimOldImages,
-  autoTrimmingAll,
 }) {
   const [activeCategory, setActiveCategory] = useState('全部');
   const [activeSubCategory, setActiveSubCategory] = useState('全部');
@@ -183,33 +179,6 @@ export default function WardrobePanel({
           >
             <Plus className="w-3.5 h-3.5" />
             <span>快速入庫</span>
-          </button>
-        </div>
-
-        {/* Power Tools Strip: Batch Ctrl+V Paste Wall & Auto-Trim Old Images */}
-        <div className="grid grid-cols-2 gap-1.5 mb-2.5">
-          <button
-            type="button"
-            onClick={onOpenBatchPaste}
-            title="開啟大網格貼圖牆，懸停單品按 Ctrl+V 秒速去背裁邊換圖"
-            className="px-2 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-          >
-            <span>⚡ 批量貼圖換圖</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onAutoTrimOldImages}
-            disabled={autoTrimmingAll}
-            title="一鍵為所有已上傳的舊衣櫃圖片自動裁切多餘白邊"
-            className="px-2 py-1.5 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#D8D4CB] hover:border-[#9A5B32] text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-          >
-            {autoTrimmingAll ? (
-              <Loader2 className="w-3 h-3 animate-spin text-[#9A5B32] shrink-0" />
-            ) : (
-              <span aria-hidden="true">🔄</span>
-            )}
-            <span>{autoTrimmingAll ? '整理裁邊中...' : '自動整理舊圖尺寸'}</span>
           </button>
         </div>
 
