@@ -552,6 +552,79 @@ export function extractImageBlobFromClipboard(clipboardEvent) {
 }
 
 /**
+ * Loads a File, Blob, Base64 DataURL, or remote HTTPS image URL into a CORS-safe
+ * HTMLImageElement + preview data URL suitable for Canvas cropping without taint errors.
+ */
+export async function loadSafeImageForCrop(source) {
+  const img = await resolveImageSourceToImage(source);
+  return {
+    img,
+    previewUrl: img.src,
+    naturalWidth: img.naturalWidth || img.width,
+    naturalHeight: img.naturalHeight || img.height,
+  };
+}
+
+/**
+ * Crops a pixel rectangle `{ sx, sy, sw, sh }` from a loaded HTMLImageElement,
+ * optionally runs Auto-Trim to shave excess transparent/white borders, and returns
+ * a crisp transparent PNG (or JPEG if fully opaque) along with a PNG Blob for AI re-removal.
+ */
+export async function cropImageToDataUrl(
+  img,
+  { sx, sy, sw, sh },
+  { autoTrim = true, maxSize = 840 } = {}
+) {
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
+
+  const safeSx = Math.max(0, Math.min(natW - 1, Math.round(sx)));
+  const safeSy = Math.max(0, Math.min(natH - 1, Math.round(sy)));
+  const safeSw = Math.max(1, Math.min(natW - safeSx, Math.round(sw)));
+  const safeSh = Math.max(1, Math.min(natH - safeSy, Math.round(sh)));
+
+  const scale = Math.min(1, maxSize / Math.max(safeSw, safeSh));
+  const outW = Math.max(1, Math.round(safeSw * scale));
+  const outH = Math.max(1, Math.round(safeSh * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, safeSx, safeSy, safeSw, safeSh, 0, 0, outW, outH);
+
+  let outputCanvas = canvas;
+  let trimmed = false;
+
+  if (autoTrim) {
+    try {
+      const trimRes = autoTrimCanvas(canvas, 2);
+      outputCanvas = trimRes.canvas;
+      trimmed = trimRes.trimmed;
+    } catch (err) {
+      console.warn('[ImageProcessing] Crop Auto-Trim skipped:', err);
+    }
+  }
+
+  const hasAlpha = hasCanvasTransparency(outputCanvas);
+  const dataUrl = hasAlpha
+    ? outputCanvas.toDataURL('image/png')
+    : outputCanvas.toDataURL('image/jpeg', 0.9);
+  const pngBlob = await canvasToBlob(outputCanvas, 'image/png', 0.95);
+
+  return {
+    dataUrl,
+    blob: pngBlob,
+    trimmed,
+    hasAlpha,
+    width: outputCanvas.width,
+    height: outputCanvas.height,
+  };
+}
+
+/**
  * Compresses buyer styling inspo photos (or AI generated OOTD covers) without background removal.
  */
 export async function processInspoImage(fileOrDataUrl, { maxSize = 720, quality = 0.78 } = {}) {

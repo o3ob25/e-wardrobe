@@ -27,6 +27,7 @@ import {
 import { MAIN_PROFILE_ID } from '../utils/profiles';
 import { analyzeGarmentAnchorsWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
+import ImageCropModal from './ImageCropModal';
 
 export default function ItemDetailModal({
   profileId = MAIN_PROFILE_ID,
@@ -35,6 +36,7 @@ export default function ItemDetailModal({
   geminiModel,
   onClose,
   onSaveItem,
+  onPatchItem,
   onDeleteItem,
   onAddToCanvas,
   onNotify,
@@ -57,6 +59,7 @@ export default function ItemDetailModal({
   const [mainImageError, setMainImageError] = useState('');
   const [processingInspo, setProcessingInspo] = useState(false);
   const [lightboxImg, setLightboxImg] = useState(null);
+  const [showCropModal, setShowCropModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const mainInputRef = useRef(null);
@@ -185,8 +188,11 @@ export default function ItemDetailModal({
         uploadDataUrlToSupabaseStorage(dataUrl, `main-${item.id}`, profileId).then((res) => {
           if (res.uploaded && res.url) {
             setMainImage(res.url);
+            onPatchItem?.(item.id, { mainImage: res.url });
           }
         });
+      } else {
+        onPatchItem?.(item.id, { mainImage: dataUrl });
       }
     } catch (err) {
       const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗';
@@ -197,7 +203,113 @@ export default function ItemDetailModal({
       setProcessingMain(false);
       setBgProgressText('');
     }
-  }, [item.id, mainImage, onNotify, profileId]);
+  }, [item.id, mainImage, onNotify, onPatchItem, profileId]);
+
+  // Apply crop (and optionally chain into browser AI background removal) + sync to Supabase
+  const handleApplyCrop = useCallback(
+    async ({ mode, dataUrl: croppedDataUrl, blob: croppedBlob, trimmed }) => {
+      setShowCropModal(false);
+      rawMainSourceRef.current = croppedBlob;
+      setMainImage(croppedDataUrl);
+      setMainImageError('');
+
+      if (mode === 'cropOnly') {
+        onPatchItem?.(item.id, { mainImage: croppedDataUrl });
+
+        if (isSupabaseConfigured) {
+          setProcessingMain(true);
+          setBgProgressText('正在上傳剪裁後主圖至雲端...');
+          try {
+            const up = await uploadDataUrlToSupabaseStorage(
+              croppedDataUrl,
+              `cropped-${item.id}`,
+              profileId
+            );
+            const finalUrl = up.uploaded && up.url ? up.url : croppedDataUrl;
+            setMainImage(finalUrl);
+            onPatchItem?.(item.id, { mainImage: finalUrl });
+            onNotify(
+              up.uploaded
+                ? '📐 已套用剪裁（自動裁邊）並同步更新至 Supabase 雲端！'
+                : '📐 已套用剪裁並自動裁走多餘白邊！'
+            );
+          } finally {
+            setProcessingMain(false);
+            setBgProgressText('');
+          }
+        } else {
+          onNotify(
+            trimmed
+              ? '📐 已套用剪裁並自動裁走多餘透明／白邊！'
+              : '📐 已套用剪裁並更新為主圖！'
+          );
+        }
+        return;
+      }
+
+      // mode === 'cropAndRemoveBg' -> immediately chain into @imgly/background-removal + Supabase sync
+      if (processingLockRef.current) return;
+      processingLockRef.current = true;
+      setProcessingMain(true);
+      setBgProgressText('去背中... 對剪裁後的單品執行 AI 透明去背');
+
+      try {
+        const bgRes = await removeBackgroundWithImgly(croppedBlob, {
+          autoTrim: true,
+          onProgress: (msg) => setBgProgressText(msg),
+        });
+        let finalUrl = bgRes.dataUrl;
+        setMainImage(finalUrl);
+        onPatchItem?.(item.id, { mainImage: finalUrl });
+
+        if (isSupabaseConfigured) {
+          setBgProgressText('正在上傳透明底 PNG 至 Supabase 雲端...');
+          const up = await uploadDataUrlToSupabaseStorage(
+            finalUrl,
+            `cropped-bg-${item.id}`,
+            profileId
+          );
+          if (up.uploaded && up.url) {
+            finalUrl = up.url;
+            setMainImage(finalUrl);
+            onPatchItem?.(item.id, { mainImage: finalUrl });
+          }
+        }
+
+        if (geminiApiKey?.trim()) {
+          analyzeGarmentAnchorsWithGemini({
+            apiKey: geminiApiKey,
+            model: geminiModel,
+            imageDataUrl: bgRes.dataUrl,
+            category: categoryRef.current,
+          })
+            .then((anchors) => {
+              if (anchors) {
+                setCollarAnchor(anchors.collarAnchor);
+                setShoulderWidthRatio(anchors.shoulderWidthRatio);
+              }
+            })
+            .catch(() => {});
+        }
+
+        onNotify(
+          isSupabaseConfigured
+            ? '✂️ 已完成剪裁、AI 透明去背並同步更新至 Supabase！'
+            : '✂️ 已完成剪裁與 AI 透明去背（透明底 PNG）！'
+        );
+      } catch (err) {
+        const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗';
+        setMainImageError(`已套用剪裁，但重新去背失敗：${errMsg}`);
+        onPatchItem?.(item.id, { mainImage: croppedDataUrl });
+        onNotify(`⚠️ 剪裁已套用，但重新去背失敗：${errMsg}`, 'error');
+      } finally {
+        processingLockRef.current = false;
+        setProcessingMain(false);
+        setBgProgressText('');
+      }
+    },
+    [geminiApiKey, geminiModel, item.id, onNotify, onPatchItem, profileId]
+  );
 
   const handlePasteEvent = useCallback(
     (e) => {
@@ -411,39 +523,53 @@ export default function ItemDetailModal({
                 onChange={handleMainImageChange}
               />
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => mainInputRef.current?.click()}
-                  disabled={processingMain}
-                  className="flex-1 py-1.5 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-                >
-                  <Upload className="w-3.5 h-3.5 shrink-0" />
-                  <span>{mainImage ? '更換主圖' : '上傳 / Ctrl+V'}</span>
-                </button>
-                {mainImage && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={handleManualRemoveBg}
+                    onClick={() => mainInputRef.current?.click()}
                     disabled={processingMain}
-                    title="使用瀏覽器 AI 引擎重新去背為透明底 PNG"
-                    className="py-1.5 px-2.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                    className="flex-1 py-1.5 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <span>✂️ 重新去背</span>
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                    <span>{mainImage ? '更換主圖' : '上傳 / Ctrl+V'}</span>
                   </button>
+                  <label
+                    title="上傳或貼上主圖時自動使用瀏覽器 AI 去背轉透明 PNG"
+                    className="inline-flex items-center gap-1.5 px-2 py-1.5 bg-white border border-[#E2DFD7] text-[11px] cursor-pointer shrink-0"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={autoRemoveBg}
+                      onChange={(e) => setAutoRemoveBg(e.target.checked)}
+                      className="accent-[#9A5B32]"
+                    />
+                    <span>自動去背</span>
+                  </label>
+                </div>
+
+                {mainImage && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowCropModal(true)}
+                      disabled={processingMain}
+                      title="自由框選單件衣物、縮放微調位置並裁切多餘邊界"
+                      className="py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/45 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                    >
+                      <span>📐 剪裁 / 放大</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleManualRemoveBg}
+                      disabled={processingMain}
+                      title="使用瀏覽器 AI 引擎重新去背為透明底 PNG"
+                      className="py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                    >
+                      <span>✂️ 重新去背</span>
+                    </button>
+                  </div>
                 )}
-                <label
-                  title="上傳或貼上主圖時自動使用瀏覽器 AI 去背轉透明 PNG"
-                  className="inline-flex items-center gap-1.5 px-2 py-1.5 bg-white border border-[#E2DFD7] text-[11px] cursor-pointer shrink-0"
-                >
-                  <input
-                    type="checkbox"
-                    checked={autoRemoveBg}
-                    onChange={(e) => setAutoRemoveBg(e.target.checked)}
-                    className="accent-[#9A5B32]"
-                  />
-                  <span>自動去背</span>
-                </label>
               </div>
 
               {mainImageError && (
@@ -722,6 +848,16 @@ export default function ItemDetailModal({
           </div>
         </form>
       </div>
+
+      {/* Interactive Crop & Zoom Modal */}
+      {showCropModal && mainImage && (
+        <ImageCropModal
+          imageSource={mainImage}
+          itemName={name || item.name}
+          onCancel={() => setShowCropModal(false)}
+          onApplyCrop={handleApplyCrop}
+        />
+      )}
 
       {/* Lightbox Preview for Inspo Photo */}
       {lightboxImg && (

@@ -1441,6 +1441,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           geminiModel={geminiModel}
           onClose={() => setActiveDetailItemId(null)}
           onSaveItem={handleSaveItem}
+          onPatchItem={handlePatchItem}
           onDeleteItem={handleDeleteItem}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}
