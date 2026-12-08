@@ -15,6 +15,7 @@ import {
   Loader2,
   KeyRound,
   Cpu,
+  X,
 } from 'lucide-react';
 import {
   DEFAULT_GEMINI_MODEL,
@@ -35,6 +36,9 @@ const QUICK_SCENARIOS = [
 export default function AiStylistPanel({
   items,
   canvasItems,
+  pinnedItemIds = [],
+  onTogglePinItem,
+  onClearPinnedItems,
   weather,
   weatherLoading,
   selectedCity,
@@ -168,12 +172,21 @@ export default function AiStylistPanel({
     );
   };
 
+  const pinnedItems = useMemo(
+    () =>
+      (pinnedItemIds || [])
+        .map((id) => items.find((i) => i.id === id))
+        .filter(Boolean),
+    [pinnedItemIds, items]
+  );
+
   const handleCopyPrompt = async () => {
     const promptText = buildStylingPrompt({
       items,
       weather,
       scenarioText,
       canvasItems,
+      pinnedItemIds,
       userQuestion: chatInput.trim(),
     });
 
@@ -229,6 +242,7 @@ export default function AiStylistPanel({
         weather,
         scenarioText,
         canvasItems,
+        pinnedItemIds,
         userMessage: question,
         chatHistory: messages.filter((m) => m.id !== 'welcome'),
       });
@@ -553,6 +567,48 @@ export default function AiStylistPanel({
             </div>
           </div>
         </div>
+
+        {/* 1.5 Pinned Must-Wear Items Card (Always shown when locked items exist) */}
+        {pinnedItems.length > 0 && (
+          <div className="bg-[#FFFDF9] border border-[#9A5B32]/50 p-3 space-y-2 animate-editorial-in">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#7C4421]">
+                📌 已鎖定必穿單品 ({pinnedItems.length})
+              </span>
+              <button
+                type="button"
+                onClick={onClearPinnedItems}
+                className="text-[10.5px] font-semibold text-[#9A5B32] hover:text-red-600 underline underline-offset-2"
+              >
+                清除鎖定
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {pinnedItems.map((p) => (
+                <span
+                  key={p.id}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#F4EAE2]/70 border border-[#9A5B32]/35 text-[10.5px] font-medium text-[#18181B] max-w-full"
+                >
+                  <span className="font-mono text-[9px] text-[#9A5B32] shrink-0">
+                    {p.category}
+                  </span>
+                  <span className="truncate">{p.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => onTogglePinItem?.(p.id)}
+                    title={`解除鎖定 ${p.name}`}
+                    className="text-[#71717A] hover:text-red-600 shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <p className="text-[10px] text-[#71717A]">
+              一鍵搭配、內置 AI 對話及複製 Prompt 皆會強制保留上述單品並補齊其餘部位。
+            </p>
+          </div>
+        )}
 
         {/* 2. Scenario Box */}
         <div className="bg-white border border-[#E2DFD7] p-3 space-y-2">

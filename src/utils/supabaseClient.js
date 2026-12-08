@@ -231,6 +231,9 @@ export async function pushCloudWardrobe(payload, { onProgress } = {}) {
     trips: migratedPayload.trips,
     canvasItems: migratedPayload.canvasItems,
     wardrobeSortBy: migratedPayload.wardrobeSortBy || 'custom',
+    pinnedItemIds: Array.isArray(migratedPayload.pinnedItemIds)
+      ? migratedPayload.pinnedItemIds
+      : [],
     selectedCity: migratedPayload.selectedCity || 'hongkong',
     scenarioText: migratedPayload.scenarioText || '',
     geminiModel: migratedPayload.geminiModel || 'gemini-2.5-flash',

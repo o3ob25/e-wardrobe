@@ -17,6 +17,8 @@ import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
 export default function WardrobePanel({
   items,
   canvasItems,
+  pinnedItemIds = [],
+  onTogglePinItem,
   sortBy = 'custom',
   onChangeSortBy,
   onReorderItems,
@@ -262,6 +264,7 @@ export default function WardrobePanel({
           <div className="grid grid-cols-2 gap-3">
             {filteredItems.map((item, index) => {
               const onCanvasCount = canvasCountMap[item.id] || 0;
+              const isPinned = pinnedItemIds.includes(item.id);
               const swatchHex = getColorSwatchHex(item.color);
               const isDragging = draggingId === item.id;
               const isDragTarget = dragOverId === item.id && draggingId !== item.id;
@@ -284,6 +287,8 @@ export default function WardrobePanel({
                       ? 'opacity-45 scale-[0.98] border-[#9A5B32]'
                       : isDragTarget
                       ? 'border-2 border-[#9A5B32] ring-2 ring-[#9A5B32]/25 -translate-y-0.5'
+                      : isPinned
+                      ? 'border-[#9A5B32] ring-1 ring-[#9A5B32]/50 bg-[#FFFDF9]'
                       : 'border-[#E2DFD7] hover:border-[#18181B]'
                   }`}
                 >
@@ -321,11 +326,20 @@ export default function WardrobePanel({
                       />
                     )}
 
-                    {/* Pending Delivery Badge */}
-                    {isPendingDelivery && (
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[8.5px] font-semibold tracking-wide whitespace-nowrap">
-                        待收貨
-                      </span>
+                    {/* Top-Left Status Badges: 📌 必穿 + 待收貨 */}
+                    {(isPinned || isPendingDelivery) && (
+                      <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
+                        {isPinned && (
+                          <span className="px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2] text-[8.5px] font-semibold tracking-wide whitespace-nowrap shadow-sm">
+                            📌 必穿
+                          </span>
+                        )}
+                        {isPendingDelivery && (
+                          <span className="px-1.5 py-0.5 bg-[#9A5B32] text-white text-[8.5px] font-semibold tracking-wide whitespace-nowrap">
+                            待收貨
+                          </span>
+                        )}
+                      </div>
                     )}
 
                     {/* Inspo count / Collar Anchor micro badges */}
@@ -381,31 +395,53 @@ export default function WardrobePanel({
                     </div>
                   </div>
 
-                  {/* Direct Add-to-Canvas Action Footer */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAddToCanvas(item);
-                    }}
-                    className={`w-full py-1.5 px-2 border-t text-[11px] font-medium flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
-                      onCanvasCount > 0
-                        ? 'bg-[#F4EAE2]/60 border-[#E2DFD7] text-[#7C4421] hover:bg-[#18181B] hover:text-white'
-                        : 'bg-[#FAF9F6] border-[#E2DFD7] text-[#18181B] hover:bg-[#18181B] hover:text-white'
-                    }`}
-                  >
-                    {onCanvasCount > 0 ? (
-                      <>
-                        <Check className="w-3 h-3 shrink-0" />
-                        <span>已在畫布 ({onCanvasCount}) · 再加入</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3 h-3 shrink-0" />
-                        <span>加入畫布</span>
-                      </>
-                    )}
-                  </button>
+                  {/* Direct Pin-Lock & Add-to-Canvas Dual Action Footer */}
+                  <div className="grid grid-cols-2 border-t border-[#E2DFD7] divide-x divide-[#E2DFD7]">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePinItem?.(item.id);
+                      }}
+                      title={
+                        isPinned
+                          ? '點擊取消必穿鎖定'
+                          : '鎖定為必穿單品：一鍵搭配與 AI 顧問將強制保留此單品並補齊其餘部位'
+                      }
+                      className={`py-1.5 px-1.5 text-[10.5px] font-semibold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap ${
+                        isPinned
+                          ? 'bg-[#9A5B32] text-white hover:bg-[#7C4421]'
+                          : 'bg-white text-[#52525B] hover:bg-[#F4EAE2] hover:text-[#7C4421]'
+                      }`}
+                    >
+                      <span>{isPinned ? '📌 已鎖定' : '📌 鎖定必穿'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAddToCanvas(item);
+                      }}
+                      className={`py-1.5 px-1.5 text-[10.5px] font-medium flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap ${
+                        onCanvasCount > 0
+                          ? 'bg-[#F4EAE2]/60 text-[#7C4421] hover:bg-[#18181B] hover:text-white'
+                          : 'bg-[#FAF9F6] text-[#18181B] hover:bg-[#18181B] hover:text-white'
+                      }`}
+                    >
+                      {onCanvasCount > 0 ? (
+                        <>
+                          <Check className="w-3 h-3 shrink-0" />
+                          <span>在畫布({onCanvasCount})</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3 h-3 shrink-0" />
+                          <span>加入畫布</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </article>
               );
             })}

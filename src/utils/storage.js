@@ -57,6 +57,7 @@ export function getDefaultAppData() {
     selectedCity: 'hongkong',
     scenarioText: '',
     wardrobeSortBy: 'custom',
+    pinnedItemIds: [],
     dismissedSeedNames: [],
     updatedAt: new Date().toISOString(),
   };
@@ -109,6 +110,9 @@ export function loadAppData() {
       wardrobeSortBy: VALID_SORT_MODES.includes(parsed.wardrobeSortBy)
         ? parsed.wardrobeSortBy
         : 'custom',
+      pinnedItemIds: Array.isArray(parsed.pinnedItemIds)
+        ? parsed.pinnedItemIds.map(String)
+        : [],
       dismissedSeedNames,
     };
 
@@ -164,6 +168,7 @@ export function exportBackupJson(data) {
       selectedCity: data.selectedCity,
       scenarioText: data.scenarioText,
       wardrobeSortBy: data.wardrobeSortBy || 'custom',
+      pinnedItemIds: Array.isArray(data.pinnedItemIds) ? data.pinnedItemIds : [],
       dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
         ? data.dismissedSeedNames
         : [],
@@ -232,6 +237,9 @@ export function parseBackupJson(rawText) {
     wardrobeSortBy: VALID_SORT_MODES.includes(source.wardrobeSortBy)
       ? source.wardrobeSortBy
       : 'custom',
+    pinnedItemIds: Array.isArray(source.pinnedItemIds)
+      ? source.pinnedItemIds.map(String)
+      : [],
     dismissedSeedNames: Array.isArray(source.dismissedSeedNames)
       ? source.dismissedSeedNames
       : [],

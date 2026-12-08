@@ -159,7 +159,14 @@ export function parseTempRange(tempRange) {
   return { min: Math.min(a, b), max: Math.max(a, b), isAllYear: false };
 }
 
-function scoreItemForContext(item, temp, humidity, scenarioLower, variationSeed) {
+function scoreItemForContext(
+  item,
+  temp,
+  humidity,
+  scenarioLower,
+  variationSeed,
+  pinnedItems = []
+) {
   let score = 50;
   const { min, max, isAllYear } = parseTempRange(item.tempRange);
 
@@ -182,6 +189,35 @@ function scoreItemForContext(item, temp, humidity, scenarioLower, variationSeed)
   if (humidity >= 75 && temp >= 18) {
     if (/皮|針織|冷衫|knit/.test(blob)) score -= 18;
     if (/oxford|裇衫|風琴|清爽/.test(blob)) score += 10;
+  }
+
+  // Style & color harmony bonus with pinned must-wear items
+  if (pinnedItems.length > 0) {
+    const pinnedBlob = pinnedItems
+      .map((p) => `${p.name} ${p.color} ${p.fit} ${(p.tags || []).join(' ')}`)
+      .join(' ')
+      .toLowerCase();
+
+    if (/smart casual|smartcasual|西裝|領帶|suit|tie|見工|正裝/.test(pinnedBlob)) {
+      if (/smart casual|smartcasual|西裝|領帶|oxford|slacks|風琴|dr\. martens|皮鞋|顯瘦/.test(blob)) {
+        score += 26;
+      }
+      if (/運動|格仔連帽/.test(blob)) score -= 18;
+    }
+    if (/復古|皮革|vintage|牛仔|丹寧|格仔/.test(pinnedBlob)) {
+      if (/復古|闊腳|打褶|oxford|有線耳機|dr\. martens|city boy|cityboy|冷衫/.test(blob)) {
+        score += 20;
+      }
+    }
+    if (/city boy|cityboy|街頭|闊腳|oversize/.test(pinnedBlob)) {
+      if (/city boy|cityboy|oversize|寬鬆|闊腳|airpods|層次|格仔|針織/.test(blob)) {
+        score += 18;
+      }
+    }
+    // Avoid monochromatic overload on bright colors; neutral black/charcoal/grey/white pair effortlessly
+    if (/黑|炭灰|灰|白|淺藍/.test(item.color || '')) {
+      score += 6;
+    }
   }
 
   // Scenario intent matching
@@ -428,38 +464,90 @@ export function generateLocalOutfitRecommendation({
   scenarioText = '',
   canvasMode = 'flatlay',
   variationSeed = 0,
+  pinnedItemIds = [],
 }) {
   const temp = weather?.temp ?? 18;
   const humidity = weather?.humidity ?? 70;
   const scenarioLower = scenarioText.toLowerCase();
 
+  const pinnedIdSet = new Set(pinnedItemIds || []);
+  const pinnedItems = (pinnedItemIds || [])
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean);
+  const coveredCategories = new Set(pinnedItems.map((i) => i.category));
+
   const pickBest = (category) => {
-    const candidates = items.filter((i) => i.category === category);
+    const candidates = items.filter(
+      (i) => i.category === category && !pinnedIdSet.has(i.id)
+    );
     if (!candidates.length) return null;
     const scored = candidates
       .map((item) => ({
         item,
-        score: scoreItemForContext(item, temp, humidity, scenarioLower, variationSeed),
+        score: scoreItemForContext(
+          item,
+          temp,
+          humidity,
+          scenarioLower,
+          variationSeed,
+          pinnedItems
+        ),
       }))
       .sort((a, b) => b.score - a.score);
     return scored[0].item;
   };
 
-  const selected = [];
+  // Always retain ALL pinned must-wear items and only fill missing categories
+  const selected = [...pinnedItems];
+  const filledCategories = [];
+
+  const pinnedSuggestsOuter = pinnedItems.some((p) =>
+    /領帶|tie|正裝|西裝褲|suit slacks/i.test(`${p.name} ${(p.tags || []).join(' ')}`)
+  );
   const needOuter =
-    temp <= 20 || /外套|皮褸|冷|寒|福岡|日本|冬/.test(scenarioLower);
+    !coveredCategories.has('外套') &&
+    (temp <= 20 ||
+      pinnedSuggestsOuter ||
+      /外套|皮褸|西裝|冷|寒|福岡|日本|冬/.test(scenarioLower));
 
-  const outer = needOuter ? pickBest('外套') : null;
-  const top = pickBest('上衣');
-  const bottom = pickBest('下身');
-  const shoes = pickBest('鞋履');
-  const acc = pickBest('配件');
+  if (needOuter) {
+    const outer = pickBest('外套');
+    if (outer) {
+      selected.push(outer);
+      filledCategories.push('外套');
+    }
+  }
+  if (!coveredCategories.has('上衣')) {
+    const top = pickBest('上衣');
+    if (top) {
+      selected.push(top);
+      filledCategories.push('上衣');
+    }
+  }
+  if (!coveredCategories.has('下身')) {
+    const bottom = pickBest('下身');
+    if (bottom) {
+      selected.push(bottom);
+      filledCategories.push('下身');
+    }
+  }
+  if (!coveredCategories.has('鞋履')) {
+    const shoes = pickBest('鞋履');
+    if (shoes) {
+      selected.push(shoes);
+      filledCategories.push('鞋履');
+    }
+  }
+  if (!coveredCategories.has('配件')) {
+    const acc = pickBest('配件');
+    if (acc) {
+      selected.push(acc);
+      filledCategories.push('配件');
+    }
+  }
 
-  if (outer) selected.push(outer);
-  if (top) selected.push(top);
-  if (bottom) selected.push(bottom);
-  if (shoes) selected.push(shoes);
-  if (acc) selected.push(acc);
+  const outerItem = selected.find((i) => i.category === '外套');
+  const topItem = selected.find((i) => i.category === '上衣');
 
   // Build curated editorial reason & styling tip in Traditional Chinese
   const isFormal = /見工|面試|smart casual|返工|正式/.test(scenarioLower);
@@ -468,11 +556,25 @@ export function generateLocalOutfitRecommendation({
   let reason = '';
   let tip = '';
 
-  if (isFormal) {
+  if (pinnedItems.length > 0) {
+    const pinnedSummary = pinnedItems
+      .slice(0, 2)
+      .map((p) => `「${p.name}」`)
+      .join('、');
+    const moreLabel = pinnedItems.length > 2 ? ` 等 ${pinnedItems.length} 件必穿單品` : '';
+    const filledLabel = filledCategories.length
+      ? `並智能補齊${filledCategories.join('、')}`
+      : '已完整覆蓋全套部位';
+    reason = `📌 已鎖定必穿${pinnedSummary}${moreLabel}，依 ${temp}°C（濕度 ${humidity}%）與色系版型協調度${filledLabel}。`;
+    tip =
+      outerItem && topItem
+        ? '穿法貼士：以鎖定單品為視覺重心，外套敞開微露內搭領口與下擺，配厚底皮鞋拉長 175cm 比例。'
+        : '穿法貼士：圍繞必穿單品保持其餘單品色系簡潔，微攝前擺或捲起兩摺袖口更顯俐落。';
+  } else if (isFormal) {
     reason = `針對 ${temp}°C（濕度 ${humidity}%）與 Smart Casual 需求，以俐落線條配合垂墜感褲型打造 175cm 顯瘦 3:7 比例。`;
     tip = '穿法貼士：裇衫解開第一粒鈕扣並微攝前擺露出褲頭打褶，捲起兩摺袖口露出手腕更顯清爽俐落。';
   } else if (temp <= 15) {
-    reason = `${weather?.cityName || ''}氣溫偏涼（${temp}°C），以「${outer?.name || '外套'}」疊穿「${top?.name || '上衣'}」兼顧保暖與韓系輪廓層次。`;
+    reason = `${weather?.cityName || ''}氣溫偏涼（${temp}°C），以「${outerItem?.name || '外套'}」疊穿「${topItem?.name || '上衣'}」兼顧保暖與韓系輪廓層次。`;
     tip = '穿法貼士：外套敞開穿並讓內搭衣領及下擺微露 2–3cm 形成視覺分層，下配闊腳褲與厚底皮鞋拉高重心。';
   } else if (temp <= 21) {
     reason = `${temp}°C 微涼天氣最適合韓系寬鬆層次，${isFukuoka ? '輕鬆應對福岡室內外溫差，' : ''}兼顧街頭鬆弛感與修長比例。`;
@@ -501,15 +603,24 @@ export function buildStylingPrompt({
   weather,
   scenarioText,
   canvasItems,
+  pinnedItemIds = [],
   userQuestion = '',
 }) {
+  const pinnedItems = (pinnedItemIds || [])
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean);
+  const coveredCats = Array.from(new Set(pinnedItems.map((i) => i.category)));
+  const missingCats = ['外套', '上衣', '下身', '鞋履', '配件'].filter(
+    (c) => !coveredCats.includes(c)
+  );
+
   const byCat = ['外套', '上衣', '下身', '鞋履', '配件'].map((cat) => {
     const list = items.filter((i) => i.category === cat);
     if (!list.length) return `【${cat}】無`;
     const rows = list
       .map(
         (i) =>
-          `  - [${i.id}] ${i.name}（顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`
+          `  - [${i.id}]${pinnedItemIds.includes(i.id) ? ' [📌必穿鎖定]' : ''} ${i.name}（顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`
       )
       .join('\n');
     return `【${cat}】\n${rows}`;
@@ -525,11 +636,24 @@ export function buildStylingPrompt({
   const humidityLabel = `${weather?.humidity ?? 70}%`;
   const condLabel = weather?.condition || '多雲';
 
+  const pinnedBlock =
+    pinnedItems.length > 0
+      ? [
+          '📌 用戶指定必穿單品（固定不可更換、不可移除）：',
+          ...pinnedItems.map(
+            (p) =>
+              `  - [${p.id}] ${p.name}（分類：${p.category}｜顏色：${p.color}｜版型：${p.fit}｜標籤：${(p.tags || []).join('、')}）`
+          ),
+          `  → 請務必以以上必穿單品為核心，依據其顏色、版型風格與當日氣溫，從衣櫃中只補齊其餘空缺部位（${missingCats.join('、') || '層次細節'}）完成整套配搭！`,
+        ].join('\n')
+      : '';
+
   return [
     '你是一位熟悉韓國 29CM、Musinsa 與 Ader Error 美學的專業男裝造型師（目標身形參考：175cm）。請根據以下我的個人電子衣櫃與即時情境，以繁體中文提供具體、實用且有雜誌質感的穿搭建議：',
     '',
     `📍 當前地點與天氣：${cityLabel}｜氣溫 ${tempLabel}｜濕度 ${humidityLabel}｜${condLabel}`,
     `🎯 穿搭情境需求：${scenarioText?.trim() || '日常韓系都會穿搭，追求俐落比例與層次感'}`,
+    pinnedBlock,
     `🖼️ 目前畫布已選單品：${currentCanvasNames.length ? currentCanvasNames.join(' ＋ ') : '（畫布目前空白）'}`,
     userQuestion?.trim() ? `💬 我的提問：${userQuestion.trim()}` : '',
     '',
@@ -537,11 +661,13 @@ export function buildStylingPrompt({
     ...byCat,
     '',
     '請從以上衣櫃單品中挑選配搭，並回覆：',
-    '1. 推薦完整穿搭組合（請明確列出單品名稱）與色彩／風格搭配理由',
+    pinnedItems.length > 0
+      ? '1. 保留所有「用戶指定必穿單品」並補齊其餘空缺部位的完整穿搭組合（明確列出單品名稱）與配色／風格理由'
+      : '1. 推薦完整穿搭組合（請明確列出單品名稱）與色彩／風格搭配理由',
     '2. 進階層次穿法細節（例如：內搭露邊、捲袖、攝衫比例、拉鏈/鈕扣開合方式）',
     '3. 175cm 顯瘦增高比例要點與因應當前溫濕度的實穿貼士',
   ]
-    .filter((line) => line !== null && line !== undefined)
+    .filter((line) => line !== '' && line !== null && line !== undefined)
     .join('\n');
 }
 
@@ -552,6 +678,7 @@ export async function callGeminiStylistChat({
   weather,
   scenarioText,
   canvasItems,
+  pinnedItemIds = [],
   userMessage,
   chatHistory = [],
 }) {
@@ -566,6 +693,7 @@ export async function callGeminiStylistChat({
     weather,
     scenarioText,
     canvasItems,
+    pinnedItemIds,
     userQuestion: userMessage,
   });
 
@@ -622,30 +750,48 @@ export async function callGeminiAutoOutfit({
   weather,
   scenarioText,
   canvasMode = 'flatlay',
+  pinnedItemIds = [],
 }) {
   if (!apiKey?.trim()) {
     throw new Error('No API key');
   }
 
   const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
+  const pinnedItems = (pinnedItemIds || [])
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean);
+  const coveredCats = new Set(pinnedItems.map((i) => i.category));
+  const missingCats = ['外套', '上衣', '下身', '鞋履', '配件'].filter(
+    (c) => !coveredCats.includes(c)
+  );
 
   const inventoryText = items
     .map(
       (i) =>
-        `ID:${i.id} | 名稱:${i.name} | 分類:${i.category} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`
+        `ID:${i.id}${pinnedItemIds.includes(i.id) ? ' [📌用戶指定必穿]' : ''} | 名稱:${i.name} | 分類:${i.category} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`
     )
     .join('\n');
 
-  const prompt = `你是 29CM 韓系雜誌造型師。請根據當前天氣（${weather?.cityName || '香港'} ${weather?.temp ?? 18}°C，濕度 ${weather?.humidity ?? 70}%）及情境（「${scenarioText || '日常韓系高比例穿搭'}」），從下方衣櫃挑出一套最適合的完整穿搭（1件上衣、氣溫合適可加1件外套、1件下身、1雙鞋履、可選1件配件）。
+  const pinnedInstruction =
+    pinnedItems.length > 0
+      ? `\n📌 用戶指定必穿單品（固定不可更換、不可移除）：\n${pinnedItems
+          .map(
+            (p) =>
+              `- ID:${p.id} | ${p.name}（分類:${p.category} / 顏色:${p.color} / 版型:${p.fit}）`
+          )
+          .join('\n')}\n規則：回傳的 itemIds「必須完整包含」上述所有必穿單品 ID，並依據它們的顏色、版型風格與當日氣溫，只補齊其餘尚未涵蓋的部位（${missingCats.join('、') || '可微調層次'}），絕不可替換已鎖定部位。\n`
+      : '';
 
+  const prompt = `你是 29CM 韓系雜誌造型師。請根據當前天氣（${weather?.cityName || '香港'} ${weather?.temp ?? 18}°C，濕度 ${weather?.humidity ?? 70}%）及情境（「${scenarioText || '日常韓系高比例穿搭'}」），從下方衣櫃挑出一套最適合的完整穿搭（1件上衣、氣溫合適可加1件外套、1件下身、1雙鞋履、可選1件配件）。
+${pinnedInstruction}
 衣櫃清單：
 ${inventoryText}
 
 請嚴格只回傳 JSON（不要包含 markdown code fence），格式如下：
 {
   "itemIds": ["item-xx", "..."],
-  "reason": "一句繁體中文搭配理由（45字內）",
-  "tip": "一句具體穿法貼士如捲袖/攝衫/露邊（45字內）"
+  "reason": "一句繁體中文搭配理由（50字內）",
+  "tip": "一句具體穿法貼士如捲袖/攝衫/露邊（50字內）"
 }`;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -673,11 +819,27 @@ ${inventoryText}
   const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
   const parsed = JSON.parse(cleaned);
 
-  const validItems = (parsed.itemIds || [])
+  const aiChosenItems = (parsed.itemIds || [])
     .map((id) => items.find((i) => i.id === id))
     .filter(Boolean);
 
-  if (validItems.length < 2) {
+  // Strictly guarantee ALL pinned items stay intact and only missing categories are filled from AI suggestions
+  const finalItems = [];
+  const usedIds = new Set();
+  for (const p of pinnedItems) {
+    if (!usedIds.has(p.id)) {
+      finalItems.push(p);
+      usedIds.add(p.id);
+    }
+  }
+  for (const g of aiChosenItems) {
+    if (usedIds.has(g.id)) continue;
+    if (pinnedItems.length > 0 && coveredCats.has(g.category)) continue;
+    finalItems.push(g);
+    usedIds.add(g.id);
+  }
+
+  if (finalItems.length < 2) {
     throw new Error('Gemini returned insufficient valid item IDs');
   }
 
@@ -685,11 +847,11 @@ ${inventoryText}
     typeof window !== 'undefined' && window.innerWidth < 768;
 
   return {
-    selectedItems: validItems,
-    canvasItems: layoutOutfitItemsOnCanvas(validItems, canvasMode, {
+    selectedItems: finalItems,
+    canvasItems: layoutOutfitItemsOnCanvas(finalItems, canvasMode, {
       isMobile: isMobileViewport,
     }),
-    reason: parsed.reason || '已由 Gemini AI 根據當前溫濕度與風格情境為您精選搭配。',
+    reason: parsed.reason || '已由 Gemini AI 圍繞必穿單品與當前溫濕度完成精選搭配。',
     tip: parsed.tip || '穿法貼士：透過微調衣領與下擺層次，凸顯 175cm 俐落比例。',
     source: 'gemini',
     modelName: activeModel,

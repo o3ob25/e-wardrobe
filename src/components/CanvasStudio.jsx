@@ -143,6 +143,9 @@ function ProportionGuideOverlay() {
 export default function CanvasStudio({
   items,
   canvasItems,
+  pinnedItemIds = [],
+  onTogglePinItem,
+  onClearPinnedItems,
   canvasMode,
   onChangeCanvasMode,
   onUpdateCanvasItem,
@@ -224,6 +227,14 @@ export default function CanvasStudio({
 
   const selectedEntry = canvasItems.find((ci) => ci.uid === selectedUid) || null;
   const selectedGarment = selectedEntry ? itemMap[selectedEntry.itemId] : null;
+  const selectedIsPinned = selectedGarment
+    ? pinnedItemIds.includes(selectedGarment.id)
+    : false;
+
+  const pinnedItems = React.useMemo(
+    () => pinnedItemIds.map((id) => itemMap[id]).filter(Boolean),
+    [pinnedItemIds, itemMap]
+  );
 
   const hasLayerPair = React.useMemo(() => {
     const cats = canvasItems.map((ci) => itemMap[ci.itemId]?.category);
@@ -441,6 +452,7 @@ export default function CanvasStudio({
             if (!garment) return null;
             const isSelected = selectedUid === ci.uid;
             const isHovered = hoveredUid === ci.uid;
+            const isPinned = pinnedItemIds.includes(garment.id);
             const isProportion = canvasMode === 'proportion';
 
             const scale = ci.scale || 1;
@@ -501,12 +513,20 @@ export default function CanvasStudio({
                   isProportion ? 'flex items-start justify-center' : ''
                 } ${ci.translucent ? 'opacity-75' : 'opacity-100'} ${
                   isSelected
-                    ? 'ring-1 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
+                    ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
+                    : isPinned
+                    ? 'ring-2 ring-[#9A5B32]/85 ring-offset-1 ring-offset-transparent'
                     : isHovered
                     ? 'ring-1 ring-[#9A5B32]/55'
                     : ''
                 }`}
               >
+                {/* Pinned Must-Wear Corner Tag */}
+                {isPinned && (
+                  <span className="pointer-events-none absolute -top-2.5 left-0 z-10 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[9px] font-semibold whitespace-nowrap shadow-sm">
+                    📌 必穿
+                  </span>
+                )}
                 {isProportion ? (
                   garment.mainImage ? (
                     <img
@@ -622,6 +642,24 @@ export default function CanvasStudio({
 
               <div className="h-3.5 w-px bg-white/15 mx-0.5 shrink-0" />
 
+              {/* Pin/Lock Must-Wear Toggle */}
+              <button
+                type="button"
+                title={
+                  selectedIsPinned
+                    ? '取消必穿鎖定'
+                    : '鎖定為必穿單品（一鍵搭配與 AI 推薦強制保留）'
+                }
+                onClick={() => onTogglePinItem?.(selectedGarment.id)}
+                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold transition-colors shrink-0 whitespace-nowrap ${
+                  selectedIsPinned
+                    ? 'bg-[#9A5B32] text-white'
+                    : 'text-[#F4EAE2] hover:bg-white/15'
+                }`}
+              >
+                <span>{selectedIsPinned ? '📌 已鎖定必穿' : '📌 鎖定必穿'}</span>
+              </button>
+
               {/* 75% Translucent Preview Toggle */}
               <button
                 type="button"
@@ -723,6 +761,44 @@ export default function CanvasStudio({
           )}
         </div>
       </div>
+
+      {/* Pinned Must-Wear Strip above ✨ 一鍵為我搭配 */}
+      {pinnedItems.length > 0 && (
+        <div className="px-3 sm:px-4 py-1.5 bg-[#F4EAE2]/85 border-t border-[#9A5B32]/30 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="text-[10.5px] font-bold text-[#7C4421] whitespace-nowrap">
+              📌 已鎖定必穿 ({pinnedItems.length})：
+            </span>
+            {pinnedItems.map((p) => (
+              <span
+                key={p.id}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#9A5B32]/40 text-[10.5px] font-medium text-[#18181B] max-w-[175px]"
+              >
+                <span className="font-mono text-[9px] text-[#9A5B32] shrink-0">
+                  {p.category}
+                </span>
+                <span className="truncate">{p.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onTogglePinItem?.(p.id)}
+                  title={`解除鎖定 ${p.name}`}
+                  className="text-[#71717A] hover:text-red-600 shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClearPinnedItems}
+            className="text-[10.5px] font-semibold text-[#7C4421] hover:text-red-700 underline underline-offset-2 whitespace-nowrap shrink-0"
+          >
+            清除鎖定
+          </button>
+        </div>
+      )}
 
       {/* Bottom Studio Action Bar */}
       <div className="px-3 sm:px-4 py-2.5 pb-[calc(4.4rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">

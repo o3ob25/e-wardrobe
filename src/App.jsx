@@ -61,6 +61,9 @@ export default function App() {
   const [wardrobeSortBy, setWardrobeSortBy] = useState(
     initialData.current.wardrobeSortBy || 'custom'
   );
+  const [pinnedItemIds, setPinnedItemIds] = useState(
+    initialData.current.pinnedItemIds || []
+  );
   const [dismissedSeedNames, setDismissedSeedNames] = useState(
     initialData.current.dismissedSeedNames || []
   );
@@ -137,6 +140,7 @@ export default function App() {
       selectedCity,
       scenarioText,
       wardrobeSortBy,
+      pinnedItemIds,
       dismissedSeedNames,
     });
     if (!res.ok && res.error) {
@@ -153,6 +157,7 @@ export default function App() {
     selectedCity,
     scenarioText,
     wardrobeSortBy,
+    pinnedItemIds,
     dismissedSeedNames,
     notify,
   ]);
@@ -169,6 +174,7 @@ export default function App() {
     selectedCity,
     scenarioText,
     wardrobeSortBy,
+    pinnedItemIds,
     dismissedSeedNames,
   };
 
@@ -221,6 +227,9 @@ export default function App() {
       }
       if (Array.isArray(cloudPayload.canvasItems)) setCanvasItems(cloudPayload.canvasItems);
       if (cloudPayload.wardrobeSortBy) setWardrobeSortBy(cloudPayload.wardrobeSortBy);
+      if (Array.isArray(cloudPayload.pinnedItemIds)) {
+        setPinnedItemIds(cloudPayload.pinnedItemIds.map(String));
+      }
       if (cloudPayload.selectedCity === 'fukuoka' || cloudPayload.selectedCity === 'hongkong') {
         setSelectedCity(cloudPayload.selectedCity);
       }
@@ -347,6 +356,7 @@ export default function App() {
     trips,
     canvasItems,
     wardrobeSortBy,
+    pinnedItemIds,
     selectedCity,
     scenarioText,
     geminiModel,
@@ -427,6 +437,7 @@ export default function App() {
       selectedCity,
       scenarioText,
       wardrobeSortBy,
+      pinnedItemIds,
       dismissedSeedNames,
     });
     notify(`已下載完整 JSON 備份檔（包含 ${items.length} 件單品與所有設定）`);
@@ -446,6 +457,7 @@ export default function App() {
       setSelectedCity(restored.selectedCity);
       setScenarioText(restored.scenarioText);
       setWardrobeSortBy(restored.wardrobeSortBy || 'custom');
+      setPinnedItemIds(restored.pinnedItemIds || []);
       setDismissedSeedNames(restored.dismissedSeedNames || []);
       notify(`已成功還原衣櫃備份（${restored.items.length} 件單品）！`);
     } catch (err) {
@@ -474,6 +486,7 @@ export default function App() {
     const target = items.find((i) => i.id === itemId);
     setItems((prev) => prev.filter((i) => i.id !== itemId));
     setCanvasItems((prev) => prev.filter((ci) => ci.itemId !== itemId));
+    setPinnedItemIds((prev) => prev.filter((id) => id !== itemId));
     if (target) {
       setDismissedSeedNames((prev) =>
         prev.includes(target.name) ? prev : [...prev, target.name]
@@ -481,6 +494,27 @@ export default function App() {
       notify(`已從衣櫃刪除「${target.name}」`);
     }
   };
+
+  const handleTogglePinItem = useCallback(
+    (itemId) => {
+      const target = items.find((i) => i.id === itemId);
+      setPinnedItemIds((prev) => {
+        const exists = prev.includes(itemId);
+        if (exists) {
+          if (target) notify(`已取消鎖定必穿「${target.name}」`);
+          return prev.filter((id) => id !== itemId);
+        }
+        if (target) notify(`📌 已鎖定必穿「${target.name}」（一鍵搭配將強制保留）`);
+        return [...prev, itemId];
+      });
+    },
+    [items, notify]
+  );
+
+  const handleClearPinnedItems = useCallback(() => {
+    setPinnedItemIds([]);
+    notify('已清除所有必穿鎖定單品');
+  }, [notify]);
 
   const handleReorderItems = useCallback(
     (sourceId, targetId) => {
@@ -810,6 +844,7 @@ export default function App() {
             weather: effectiveWeather,
             scenarioText,
             canvasMode,
+            pinnedItemIds,
           });
           setCanvasItems(geminiResult.canvasItems);
           setAutoOutfitNote({
@@ -818,7 +853,11 @@ export default function App() {
             source: 'gemini',
             modelName: geminiResult.modelName,
           });
-          notify(`✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`);
+          notify(
+            pinnedItemIds.length > 0
+              ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
+              : `✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`
+          );
           return;
         } catch (err) {
           console.warn('[AutoOutfit] Gemini fallback to local engine:', err?.message);
@@ -831,6 +870,7 @@ export default function App() {
         scenarioText,
         canvasMode,
         variationSeed: nextSeed,
+        pinnedItemIds,
       });
       setCanvasItems(localResult.canvasItems);
       setAutoOutfitNote({
@@ -838,7 +878,11 @@ export default function App() {
         tip: localResult.tip,
         source: 'local',
       });
-      notify(`✨ 已根據 ${effectiveWeather.cityName} ${effectiveWeather.temp}°C 完成智能配搭！`);
+      notify(
+        pinnedItemIds.length > 0
+          ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能補齊其餘部位！`
+          : `✨ 已根據 ${effectiveWeather.cityName} ${effectiveWeather.temp}°C 完成智能配搭！`
+      );
     } finally {
       setAutoOutfitLoading(false);
     }
@@ -955,6 +999,8 @@ export default function App() {
           <WardrobePanel
             items={items}
             canvasItems={canvasItems}
+            pinnedItemIds={pinnedItemIds}
+            onTogglePinItem={handleTogglePinItem}
             sortBy={wardrobeSortBy}
             onChangeSortBy={setWardrobeSortBy}
             onReorderItems={handleReorderItems}
@@ -976,6 +1022,9 @@ export default function App() {
           <CanvasStudio
             items={items}
             canvasItems={canvasItems}
+            pinnedItemIds={pinnedItemIds}
+            onTogglePinItem={handleTogglePinItem}
+            onClearPinnedItems={handleClearPinnedItems}
             canvasMode={canvasMode}
             onChangeCanvasMode={handleChangeCanvasMode}
             onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1010,6 +1059,9 @@ export default function App() {
             <AiStylistPanel
               items={items}
               canvasItems={canvasItems}
+              pinnedItemIds={pinnedItemIds}
+              onTogglePinItem={handleTogglePinItem}
+              onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}
               weatherLoading={weatherLoading}
               selectedCity={selectedCity}
@@ -1039,6 +1091,8 @@ export default function App() {
             <WardrobePanel
               items={items}
               canvasItems={canvasItems}
+              pinnedItemIds={pinnedItemIds}
+              onTogglePinItem={handleTogglePinItem}
               sortBy={wardrobeSortBy}
               onChangeSortBy={setWardrobeSortBy}
               onReorderItems={handleReorderItems}
@@ -1056,6 +1110,9 @@ export default function App() {
             <CanvasStudio
               items={items}
               canvasItems={canvasItems}
+              pinnedItemIds={pinnedItemIds}
+              onTogglePinItem={handleTogglePinItem}
+              onClearPinnedItems={handleClearPinnedItems}
               canvasMode={canvasMode}
               onChangeCanvasMode={handleChangeCanvasMode}
               onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1085,6 +1142,9 @@ export default function App() {
             <AiStylistPanel
               items={items}
               canvasItems={canvasItems}
+              pinnedItemIds={pinnedItemIds}
+              onTogglePinItem={handleTogglePinItem}
+              onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}
               weatherLoading={weatherLoading}
               selectedCity={selectedCity}
