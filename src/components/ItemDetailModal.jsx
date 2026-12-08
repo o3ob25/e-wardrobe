@@ -49,6 +49,7 @@ export default function ItemDetailModal({
   onAddToCanvas,
   onNotify,
 }) {
+  const [brand, setBrand] = useState(item.brand || '');
   const [name, setName] = useState(item.name || '');
   const [category, setCategory] = useState(item.category || '上衣');
   const [color, setColor] = useState(item.color || '');
@@ -103,7 +104,9 @@ export default function ItemDetailModal({
           apiKey: geminiApiKey,
           model: geminiModel,
           imageDataUrl: imageSource,
+          productUrl,
         });
+        if (meta.brand) setBrand(meta.brand);
         if (meta.name) setName(meta.name);
         if (meta.category) setCategory(meta.category);
         if (meta.color) setColor(meta.color);
@@ -124,7 +127,7 @@ export default function ItemDetailModal({
         setVisionLoading(false);
       }
     },
-    [geminiApiKey, geminiModel, onNotify]
+    [geminiApiKey, geminiModel, onNotify, productUrl]
   );
 
   // Unified upload/paste handler: preserves intact `originalImage` first (manual on-demand "✂️ 去背")
@@ -434,6 +437,7 @@ export default function ItemDetailModal({
 
     onSaveItem({
       ...item,
+      brand: brand.trim(),
       name: name.trim(),
       category,
       color: color.trim() || '未指定',
@@ -452,7 +456,7 @@ export default function ItemDetailModal({
   };
 
   const musinsaSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(
-    `${name || item.name} Musinsa`
+    `${brand.trim() ? `${brand.trim()} ` : ''}${name || item.name} Musinsa`
   )}`;
   const hasValidUrl = Boolean(productUrl.trim());
   const normalizedUrl = /^https?:\/\//i.test(productUrl.trim())
@@ -461,6 +465,7 @@ export default function ItemDetailModal({
 
   const draftPreview = {
     ...item,
+    brand,
     name,
     category,
     color,
@@ -483,10 +488,17 @@ export default function ItemDetailModal({
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-              ITEM ARCHIVE // {item.id}
-            </p>
-            <h3 className="text-base font-bold text-[#18181B] truncate">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
+                ITEM ARCHIVE // {item.id}
+              </p>
+              {brand.trim() && (
+                <span className="font-mono text-[10px] font-semibold tracking-[0.08em] px-1.5 py-0.2 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] uppercase truncate max-w-[180px]">
+                  {brand.trim()}
+                </span>
+              )}
+            </div>
+            <h3 className="text-base font-bold text-[#18181B] truncate mt-0.5">
               {name || item.name}
             </h3>
           </div>
@@ -719,6 +731,19 @@ export default function ItemDetailModal({
 
             {/* Right Metadata Form Column */}
             <div className="md:col-span-7 space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                  品牌 / 公司（選填）
+                </label>
+                <input
+                  type="text"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  placeholder="Adidas, Musinsa Standard, DRAW FIT..."
+                  className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                   單品名稱

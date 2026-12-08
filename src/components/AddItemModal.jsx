@@ -33,7 +33,7 @@ import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
 
 const SAMPLE_PASTE =
-  '名稱：Musinsa Standard 深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
+  '品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
 
 export default function AddItemModal({
   profileId = MAIN_PROFILE_ID,
@@ -46,6 +46,7 @@ export default function AddItemModal({
   const [quickText, setQuickText] = useState('');
   const [parseMsg, setParseMsg] = useState(null);
 
+  const [brand, setBrand] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('上衣');
   const [color, setColor] = useState('');
@@ -78,6 +79,7 @@ export default function AddItemModal({
     if (seasonsManuallyEditedRef.current) return;
     setSeasons(
       inferDefaultSeasons({
+        brand,
         name,
         category,
         fit,
@@ -88,7 +90,7 @@ export default function AddItemModal({
           .filter(Boolean),
       })
     );
-  }, [name, category, fit, tempRange, tagsText]);
+  }, [brand, name, category, fit, tempRange, tagsText]);
 
   const runVisionAutoFill = useCallback(
     async (imageSource, { manualTrigger = false } = {}) => {
@@ -106,7 +108,9 @@ export default function AddItemModal({
           apiKey: geminiApiKey,
           model: geminiModel,
           imageDataUrl: imageSource,
+          productUrl,
         });
+        if (meta.brand) setBrand(meta.brand);
         if (meta.name) setName(meta.name);
         if (meta.category) setCategory(meta.category);
         if (meta.color) setColor(meta.color);
@@ -129,7 +133,7 @@ export default function AddItemModal({
         setVisionLoading(false);
       }
     },
-    [geminiApiKey, geminiModel, onNotify]
+    [geminiApiKey, geminiModel, onNotify, productUrl]
   );
 
   // Unified upload/paste flow: always keeps full intact `originalImage` first (no forced auto-cutout)
@@ -340,6 +344,7 @@ export default function AddItemModal({
       return;
     }
     const d = res.data;
+    if (d.brand) setBrand(d.brand);
     if (d.name) setName(d.name);
     if (d.category) setCategory(d.category);
     if (d.color) setColor(d.color);
@@ -375,6 +380,7 @@ export default function AddItemModal({
 
     const newItem = {
       id: `item-${Date.now()}`,
+      brand: brand.trim(),
       name: name.trim(),
       category,
       color: color.trim() || '未指定',
@@ -397,6 +403,7 @@ export default function AddItemModal({
 
   const previewItem = {
     id: 'preview',
+    brand,
     name: name || '新單品',
     category,
     color: color || '米白',
@@ -456,7 +463,7 @@ export default function AddItemModal({
               rows={2}
               value={quickText}
               onChange={(e) => setQuickText(e.target.value)}
-              placeholder="名稱：xxx | 分類：外套 | 顏色：復古啡 | 適溫：10-18°C | 版型：Oversize | 標籤：韓系復古, 皮革 | 連結：https://..."
+              placeholder="品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/"
               className="w-full p-2 text-xs bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono leading-relaxed"
             />
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -674,6 +681,19 @@ export default function AddItemModal({
             <div className="sm:col-span-7 space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                  品牌 / 公司（選填）
+                </label>
+                <input
+                  type="text"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  placeholder="Adidas, Musinsa Standard, DRAW FIT..."
+                  className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                   單品名稱 *
                 </label>
                 <input
@@ -681,7 +701,7 @@ export default function AddItemModal({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="例：Musinsa Standard 黑色 Oversize 西裝褸"
+                  placeholder="例：黑色 Oversize 西裝褸"
                   className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                 />
               </div>

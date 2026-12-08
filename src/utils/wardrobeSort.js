@@ -80,6 +80,14 @@ export function sortWardrobeItems(items, sortBy = 'custom') {
     });
   } else if (sortBy === 'brand') {
     indexed.sort((a, b) => {
+      const aBrand = String(a.item.brand || '').trim();
+      const bBrand = String(b.item.brand || '').trim();
+      if (aBrand && !bBrand) return -1;
+      if (!aBrand && bBrand) return 1;
+      if (aBrand && bBrand) {
+        const bCmp = aBrand.localeCompare(bBrand, 'en', { sensitivity: 'base' });
+        if (bCmp !== 0) return bCmp;
+      }
       const aName = String(a.item.name || '');
       const bName = String(b.item.name || '');
       const aAscii = /^[A-Za-z0-9]/.test(aName) ? 0 : 1;

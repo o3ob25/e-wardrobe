@@ -188,6 +188,7 @@ export async function migratePayloadImagesToCloud(
 
     nextItems.push({
       ...item,
+      brand: typeof item.brand === 'string' ? item.brand.trim() : '',
       mainImage: nextMain,
       ...(nextOriginal ? { originalImage: nextOriginal } : {}),
       inspoImages: nextInspos,
@@ -281,6 +282,7 @@ export async function pushCloudWardrobe(
     wardrobeSortBy: migratedPayload.wardrobeSortBy || 'custom',
     wardrobeSeasonMode: migratedPayload.wardrobeSeasonMode || 'all',
     isAcIndoorMode: Boolean(migratedPayload.isAcIndoorMode),
+    brandMigrationDone: Boolean(migratedPayload.brandMigrationDone),
     pinnedItemIds: Array.isArray(migratedPayload.pinnedItemIds)
       ? migratedPayload.pinnedItemIds
       : [],

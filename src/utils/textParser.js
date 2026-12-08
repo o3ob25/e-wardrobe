@@ -1,4 +1,4 @@
-import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
+import { ITEM_CATEGORIES } from '../data/defaultWardrobe.js';
 
 function normalizeCategory(raw) {
   if (!raw) return '上衣';
@@ -14,8 +14,8 @@ function normalizeCategory(raw) {
 }
 
 /**
- * Parses quick paste string format:
- * 名稱：xxx | 分類：xxx | 顏色：xxx | 適溫：xxx | 版型：xxx | 標籤：xxx | 連結：https://...
+ * Parses quick paste string format (supports BOTH with and without `品牌：xxx |`):
+ * 品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://...
  */
 export function parseQuickImportText(input) {
   const trimmed = (input || '').trim();
@@ -30,6 +30,7 @@ export function parseQuickImportText(input) {
     .filter(Boolean);
 
   const result = {
+    brand: '',
     name: '',
     category: '上衣',
     color: '',
@@ -58,7 +59,10 @@ export function parseQuickImportText(input) {
     const key = colonMatch[1].trim().toLowerCase();
     const val = colonMatch[2].trim();
 
-    if (/^(名稱|名|單品|品名|name|item)$/.test(key)) {
+    if (/^(品牌|品牌\s*\/\s*公司|公司|牌子|廠商|brand|company|maker|label)$/.test(key)) {
+      result.brand = val;
+      matchedFields++;
+    } else if (/^(名稱|名|單品|單品名稱|品名|name|item)$/.test(key)) {
       result.name = val;
       matchedFields++;
     } else if (/^(分類|類別|種類|category|type)$/.test(key)) {
@@ -88,7 +92,7 @@ export function parseQuickImportText(input) {
   if (matchedFields === 0) {
     return {
       ok: false,
-      error: '無法解析格式，請確認使用「名稱：xxx | 分類：xxx | 顏色：xxx ...」格式。',
+      error: '無法解析格式，請確認使用「品牌：xxx | 名稱：xxx | 分類：xxx ...」格式。',
     };
   }
 

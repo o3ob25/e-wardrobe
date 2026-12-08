@@ -54,7 +54,7 @@ export function getColorSwatchHex(colorStr = '') {
 
 export default function GarmentIllustration({ item, className = 'w-full h-full' }) {
   const palette = getEditorialColorPalette(item?.color || '');
-  const nameLower = `${item?.name || ''} ${(item?.tags || []).join(' ')}`.toLowerCase();
+  const nameLower = `${item?.brand || ''} ${item?.name || ''} ${(item?.tags || []).join(' ')}`.toLowerCase();
   const category = item?.category || '上衣';
 
   // 1. Leather Jacket (Standard Error Vintage Brown)

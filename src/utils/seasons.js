@@ -68,7 +68,7 @@ export function inferDefaultSeasons(item) {
   if (!item) return ['all_season'];
 
   const category = item.category || '';
-  const text = `${item.name || ''} ${item.fit || ''} ${item.tempRange || ''} ${(item.tags || []).join(' ')}`;
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${item.tempRange || ''} ${(item.tags || []).join(' ')}`;
 
   // Shoes & accessories / bags -> all_season
   if (category === '鞋履' || category === '配件') {

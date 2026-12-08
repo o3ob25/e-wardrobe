@@ -29,6 +29,7 @@ import {
   createProfileObject,
 } from './utils/profiles';
 import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './utils/seasons';
+import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
 import { fetchCityWeather, CITIES } from './utils/weather';
 import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
@@ -251,6 +252,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [isAcIndoorMode, setIsAcIndoorMode] = useState(
     Boolean(initialData.current.isAcIndoorMode)
   );
+  const [brandMigrationDone, setBrandMigrationDone] = useState(
+    Boolean(initialData.current.brandMigrationDone)
+  );
   const [pinnedItemIds, setPinnedItemIds] = useState(
     initialData.current.pinnedItemIds || []
   );
@@ -344,6 +348,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         wardrobeSortBy,
         wardrobeSeasonMode,
         isAcIndoorMode,
+        brandMigrationDone,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -366,6 +371,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSortBy,
     wardrobeSeasonMode,
     isAcIndoorMode,
+    brandMigrationDone,
     pinnedItemIds,
     dismissedSeedNames,
     notify,
@@ -385,6 +391,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSortBy,
     wardrobeSeasonMode,
     isAcIndoorMode,
+    brandMigrationDone,
     pinnedItemIds,
     dismissedSeedNames,
   };
@@ -394,7 +401,11 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   // won't be erased if the cloud copy of the same item doesn't have an image yet.
   const applyCloudPayloadToState = useCallback(
     (cloudPayload, { preserveLocalPhotos = false } = {}) => {
-      skipNextAutoSyncRef.current = true;
+      const cloudAlreadyBrandMigrated = Boolean(cloudPayload.brandMigrationDone);
+      // Only skip echo auto-sync if cloud data already completed the one-time brand migration;
+      // otherwise let the 1s auto-sync push the migrated brands + `brandMigrationDone: true` once to Supabase!
+      skipNextAutoSyncRef.current = cloudAlreadyBrandMigrated;
+
       const cloudDismissed = Array.isArray(cloudPayload.dismissedSeedNames)
         ? cloudPayload.dismissedSeedNames
         : [];
@@ -403,14 +414,23 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       if (preserveLocalPhotos && latestPayloadRef.current?.items?.length > 0) {
         const localItems = latestPayloadRef.current.items;
         const localById = new Map(localItems.map((it) => [it.id, it]));
-        const localByName = new Map(
-          localItems.map((it) => [String(it.name || '').trim().toLowerCase(), it])
-        );
+        const localByName = new Map();
+        for (const it of localItems) {
+          const rawN = String(it.name || '').trim().toLowerCase();
+          const fullN = `${String(it.brand || '').trim()} ${String(it.name || '').trim()}`
+            .trim()
+            .toLowerCase();
+          if (rawN) localByName.set(rawN, it);
+          if (fullN) localByName.set(fullN, it);
+        }
 
         cloudItems = cloudItems.map((ci) => {
+          const ciRaw = String(ci.name || '').trim().toLowerCase();
+          const ciFull = `${String(ci.brand || '').trim()} ${String(ci.name || '').trim()}`
+            .trim()
+            .toLowerCase();
           const localMatch =
-            localById.get(ci.id) ||
-            localByName.get(String(ci.name || '').trim().toLowerCase());
+            localById.get(ci.id) || localByName.get(ciFull) || localByName.get(ciRaw);
           if (!localMatch) return ci;
           return {
             ...ci,
@@ -436,10 +456,22 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       );
       const seasonedMerged = ensureItemsHaveSeasons(mergedItems);
 
-      if (isMainProfile) {
-        if (seasonedMerged.length > 0) setItems(seasonedMerged);
+      let finalMerged = seasonedMerged;
+      let brandSplitCount = 0;
+      if (!cloudAlreadyBrandMigrated) {
+        const migrated = migrateItemsBrandSplit(seasonedMerged);
+        finalMerged = migrated.items;
+        brandSplitCount = migrated.splitCount;
       } else {
-        setItems(seasonedMerged);
+        finalMerged = seasonedMerged.map(ensureItemBrandField);
+      }
+
+      setBrandMigrationDone(true);
+
+      if (isMainProfile) {
+        if (finalMerged.length > 0) setItems(finalMerged);
+      } else {
+        setItems(finalMerged);
       }
       if (Array.isArray(cloudPayload.savedOotds)) setSavedOotds(cloudPayload.savedOotds);
       if (Array.isArray(cloudPayload.trips) && cloudPayload.trips.length > 0) {
@@ -469,6 +501,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         setFetchedGeminiModels(cloudPayload.fetchedGeminiModels);
       }
       setDismissedSeedNames(cloudDismissed);
+
+      return { brandSplitCount, needsCloudMigrationSync: !cloudAlreadyBrandMigrated };
     },
     [isMainProfile, profileId]
   );
@@ -529,11 +563,17 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         if (cancelled) return;
 
         if (cloud.exists && cloud.payload) {
-          applyCloudPayloadToState(cloud.payload, { preserveLocalPhotos: true });
-          setSyncStatus('synced');
+          const migrationInfo = applyCloudPayloadToState(cloud.payload, {
+            preserveLocalPhotos: true,
+          });
+          setSyncStatus(migrationInfo?.needsCloudMigrationSync ? 'syncing' : 'synced');
           setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
           cloudHydratedRef.current = true;
-          notify(`☁️ 已從 Supabase 雲端同步「${profile.name}」最新衣櫃資料`);
+          notify(
+            migrationInfo?.brandSplitCount > 0
+              ? `✨ 已自動為 ${migrationInfo.brandSplitCount} 件單品拆分品牌與名稱，正同步至雲端！`
+              : `☁️ 已從 Supabase 雲端同步「${profile.name}」最新衣櫃資料`
+          );
         } else if (isMainProfile || (latestPayloadRef.current?.items?.length || 0) > 0) {
           // Cloud is empty -> auto-initialize cloud with local data + images
           cloudHydratedRef.current = true;
@@ -591,6 +631,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSortBy,
     wardrobeSeasonMode,
     isAcIndoorMode,
+    brandMigrationDone,
     pinnedItemIds,
     selectedCity,
     scenarioText,
@@ -698,6 +739,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         wardrobeSortBy,
         wardrobeSeasonMode,
         isAcIndoorMode,
+        brandMigrationDone,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -722,6 +764,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       setWardrobeSortBy(restored.wardrobeSortBy || 'custom');
       setWardrobeSeasonMode(restored.wardrobeSeasonMode || 'all');
       setIsAcIndoorMode(Boolean(restored.isAcIndoorMode));
+      setBrandMigrationDone(Boolean(restored.brandMigrationDone));
       setPinnedItemIds(restored.pinnedItemIds || []);
       setDismissedSeedNames(restored.dismissedSeedNames || []);
       notify(`已成功還原衣櫃備份（${restored.items.length} 件單品）！`);

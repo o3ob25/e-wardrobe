@@ -322,7 +322,7 @@ function scoreItemForContext(
     score += 10;
   }
 
-  const blob = `${item.name} ${item.color} ${item.fit} ${(item.tags || []).join(' ')}`.toLowerCase();
+  const blob = `${item.brand || ''} ${item.name} ${item.color} ${item.fit} ${(item.tags || []).join(' ')}`.toLowerCase();
 
   // Mild humidity adjustment (kept gentle so leather/knits still rotate naturally)
   if (humidity >= 80 && temp >= 20) {
@@ -365,7 +365,7 @@ function scoreItemForContext(
   // Style & color harmony bonus with pinned must-wear items
   if (pinnedItems.length > 0) {
     const pinnedBlob = pinnedItems
-      .map((p) => `${p.name} ${p.color} ${p.fit} ${(p.tags || []).join(' ')}`)
+      .map((p) => `${p.brand || ''} ${p.name} ${p.color} ${p.fit} ${(p.tags || []).join(' ')}`)
       .join(' ')
       .toLowerCase();
 
@@ -1007,7 +1007,11 @@ export function buildStylingPrompt({
     const rows = list
       .map(
         (i) =>
-          `  - [${i.id}]${pinnedItemIds.includes(i.id) ? ' [📌必穿鎖定]' : ''} ${i.name}（季節：${formatItemSeasonLabels(i).join('/')}｜顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`
+          `  - [${i.id}]${pinnedItemIds.includes(i.id) ? ' [📌必穿鎖定]' : ''} ${
+            i.brand?.trim() ? `[${i.brand.trim()}] ` : ''
+          }${i.name}（${
+            i.brand?.trim() ? `品牌：${i.brand.trim()}｜` : ''
+          }季節：${formatItemSeasonLabels(i).join('/')}｜顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`
       )
       .join('\n');
     return `【${cat}】\n${rows}`;
@@ -1016,7 +1020,7 @@ export function buildStylingPrompt({
   const currentCanvasNames = canvasItems
     .map((ci) => items.find((i) => i.id === ci.itemId))
     .filter(Boolean)
-    .map((i) => `${i.name}（${i.category}／${i.color}）`);
+    .map((i) => `${i.brand?.trim() ? `${i.brand.trim()} ` : ''}${i.name}（${i.category}／${i.color}）`);
 
   const cityLabel = weather?.cityName || '香港';
   const tempLabel = `${temp}°C`;
@@ -1029,7 +1033,7 @@ export function buildStylingPrompt({
           '📌 用戶指定必穿單品（固定不可更換、不可移除）：',
           ...pinnedItems.map(
             (p) =>
-              `  - [${p.id}] ${p.name}（分類：${p.category}｜顏色：${p.color}｜版型：${p.fit}｜標籤：${(p.tags || []).join('、')}）`
+              `  - [${p.id}] ${p.brand?.trim() ? `[${p.brand.trim()}] ` : ''}${p.name}（分類：${p.category}｜顏色：${p.color}｜版型：${p.fit}｜標籤：${(p.tags || []).join('、')}）`
           ),
           `  → 請務必以以上必穿單品為核心，依據其顏色、版型風格與當日氣溫，從衣櫃中只補齊其餘空缺部位（${missingCats.join('、') || '層次細節'}）完成整套配搭！`,
         ].join('\n')
@@ -1245,7 +1249,7 @@ export async function callGeminiAutoOutfit({
       if (pinnedItemIds.includes(i.id)) flags.push('📌用戶指定必穿');
       else if (recentMainIdSet.has(i.id)) flags.push('近期已推薦-請避開');
       const flagStr = flags.length ? ` [${flags.join(' / ')}]` : '';
-      return `ID:${i.id}${flagStr} | 名稱:${i.name} | 分類:${i.category} | 季節:${formatItemSeasonLabels(i).join('/')} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`;
+      return `ID:${i.id}${flagStr} | ${i.brand?.trim() ? `品牌:${i.brand.trim()} | ` : ''}名稱:${i.name} | 分類:${i.category} | 季節:${formatItemSeasonLabels(i).join('/')} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`;
     })
     .join('\n');
 
@@ -1479,6 +1483,7 @@ export async function recognizeGarmentMetadataWithGemini({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
   imageDataUrl,
+  productUrl = '',
 }) {
   if (!apiKey?.trim()) {
     throw new Error('請先於右側 AI 造型師「API 設定」填寫 Gemini API Key。');
@@ -1493,10 +1498,15 @@ export async function recognizeGarmentMetadataWithGemini({
     activeModel
   )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
+  const urlHint = productUrl?.trim()
+    ? `\n參考商品網址來源（可協助判斷品牌名稱）：${productUrl.trim()}`
+    : '';
+
   const prompt = `你是一位熟悉韓國 29CM、Musinsa 與 Ader Error 風格的男裝電子衣櫃管理師。
-請仔細辨識這張衣物圖片，並嚴格只回傳 JSON（不可包含 markdown 標記），格式如下：
+請仔細辨識這張衣物圖片（留意領標、胸前或袖口 Logo、印刷字樣或網址來源），並嚴格只回傳 JSON（不可包含 markdown 標記），格式如下：${urlHint}
 {
-  "name": "簡潔具時尚感的繁體中文單品名稱（若可見品牌或風格特徵可帶入，例如：復古深啡皮革短身外套）",
+  "brand": "辨識出的英文或正式品牌名稱（例如：Musinsa Standard、Adidas、DRAW FIT、Standard Error、Carhartt；若無法辨識或無明顯品牌則回傳空字串 \"\"）",
+  "name": "簡潔具時尚感的繁體中文單品名稱（不需重複品牌名，例如：復古深啡皮革短身外套）",
   "category": "必須嚴格為以下五選一：外套 | 上衣 | 下身 | 鞋履 | 配件",
   "color": "簡潔顏色名稱（例如：復古啡、深炭灰、淺藍、黑色、丹寧藍）",
   "tempRange": "建議適溫範圍（例如：10-18°C、15-24°C 或 全年）",
@@ -1533,6 +1543,7 @@ collarAnchor 為領口正中央相對圖片寬高的比例座標（0~1），shou
   const category = validCats.includes(parsed.category) ? parsed.category : '上衣';
 
   return {
+    brand: String(parsed.brand || '').trim(),
     name: String(parsed.name || '').trim(),
     category,
     color: String(parsed.color || '').trim(),

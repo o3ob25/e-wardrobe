@@ -87,7 +87,7 @@ export default function WardrobePanel({
       if (!q) return true;
       const tagsJoined = (item.tags || []).map((t) => `${t} #${t}`).join(' ');
       const seasonJoined = formatItemSeasonLabels(item).join(' ');
-      const haystack = `${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
+      const haystack = `${item.brand || ''} ${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [sortedItems, activeCategory, searchQuery]);
@@ -226,7 +226,7 @@ export default function WardrobePanel({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜尋單品、顏色、標籤（如 #待收貨、CityBoy）..."
+            placeholder="搜尋品牌、單品、顏色、標籤（如 Musinsa、#待收貨）..."
             className="w-full pl-8 pr-7 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs text-[#18181B] placeholder:text-[#A1A1AA] transition-colors"
           />
           {searchQuery && (
@@ -463,6 +463,11 @@ export default function WardrobePanel({
                   {/* Title & Fit Metadata */}
                   <div className="px-2.5 pt-1.5 pb-2 flex-1 flex flex-col justify-between">
                     <div>
+                      {item.brand?.trim() && (
+                        <p className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-[#9A5B32] uppercase truncate leading-tight mb-0.5">
+                          {item.brand.trim()}
+                        </p>
+                      )}
                       <h3 className="text-[11.5px] font-semibold leading-snug text-[#18181B] line-clamp-2 group-hover:text-[#9A5B32] transition-colors">
                         {item.name}
                       </h3>

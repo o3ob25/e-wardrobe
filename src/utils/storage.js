@@ -8,6 +8,11 @@ import {
 import { ENV_GEMINI_API_KEY } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
 import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './seasons';
+import {
+  ensureItemBrandField,
+  migrateItemsBrandSplit,
+  splitBrandFromItemName,
+} from './brands';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -43,9 +48,15 @@ export function mergeNewPurchaseItems(
   if (profileId !== MAIN_PROFILE_ID) {
     return { items: existingItems || [], addedCount: 0 };
   }
-  const existingNames = new Set(
-    existingItems.map((it) => String(it.name || '').trim().toLowerCase())
-  );
+  const existingNames = new Set();
+  for (const it of existingItems) {
+    const rawN = String(it.name || '').trim().toLowerCase();
+    const fullN = `${String(it.brand || '').trim()} ${String(it.name || '').trim()}`
+      .trim()
+      .toLowerCase();
+    if (rawN) existingNames.add(rawN);
+    if (fullN) existingNames.add(fullN);
+  }
   const dismissedSet = new Set(
     (dismissedSeedNames || []).map((n) => String(n || '').trim().toLowerCase())
   );
@@ -53,13 +64,29 @@ export function mergeNewPurchaseItems(
 
   const toAppend = [];
   for (const candidate of AUTO_APPEND_WARDROBE_ITEMS) {
-    const normName = candidate.name.trim().toLowerCase();
-    if (!existingNames.has(normName) && !dismissedSet.has(normName)) {
+    const normFull = candidate.name.trim().toLowerCase();
+    const splitCandidate = splitBrandFromItemName(candidate.name, candidate.brand || '');
+    const normSplit = splitCandidate.name.trim().toLowerCase();
+
+    const alreadyPresent =
+      existingIds.has(candidate.id) ||
+      existingNames.has(normFull) ||
+      existingNames.has(normSplit) ||
+      dismissedSet.has(normFull) ||
+      dismissedSet.has(normSplit);
+
+    if (!alreadyPresent) {
       const uniqueId = existingIds.has(candidate.id)
         ? `${candidate.id}-${Date.now()}`
         : candidate.id;
-      toAppend.push({ ...candidate, id: uniqueId });
-      existingNames.add(normName);
+      toAppend.push({
+        ...candidate,
+        id: uniqueId,
+        brand: splitCandidate.brand,
+        name: splitCandidate.name,
+      });
+      existingNames.add(normFull);
+      existingNames.add(normSplit);
       existingIds.add(uniqueId);
     }
   }
@@ -74,7 +101,9 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
   const isMain = !profileId || profileId === MAIN_PROFILE_ID;
   return {
     version: 1,
-    items: isMain ? ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS) : [],
+    items: isMain
+      ? migrateItemsBrandSplit(ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS)).items
+      : [],
     savedOotds: isMain ? DEFAULT_SAVED_OOTDS : [],
     trips: isMain
       ? DEFAULT_TRIPS
@@ -106,6 +135,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     wardrobeSortBy: 'custom',
     wardrobeSeasonMode: 'all',
     isAcIndoorMode: false,
+    brandMigrationDone: true,
     pinnedItemIds: [],
     dismissedSeedNames: [],
     updatedAt: new Date().toISOString(),
@@ -141,10 +171,23 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
     );
     const seasonedItems = ensureItemsHaveSeasons(mergedItems);
 
+    // One-time brand/name auto-split migration for existing localStorage data
+    const alreadyBrandMigrated = Boolean(parsed.brandMigrationDone);
+    let finalItems = seasonedItems;
+    let brandSplitCount = 0;
+
+    if (!alreadyBrandMigrated) {
+      const migrated = migrateItemsBrandSplit(seasonedItems);
+      finalItems = migrated.items;
+      brandSplitCount = migrated.splitCount;
+    } else {
+      finalItems = seasonedItems.map(ensureItemBrandField);
+    }
+
     const hydrated = {
       ...defaults,
       ...parsed,
-      items: seasonedItems,
+      items: finalItems,
       savedOotds: Array.isArray(parsed.savedOotds) ? parsed.savedOotds : defaults.savedOotds,
       trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
@@ -168,17 +211,22 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
         ? parsed.wardrobeSeasonMode
         : 'all',
       isAcIndoorMode: Boolean(parsed.isAcIndoorMode),
+      brandMigrationDone: true,
       pinnedItemIds: Array.isArray(parsed.pinnedItemIds)
         ? parsed.pinnedItemIds.map(String)
         : [],
       dismissedSeedNames,
     };
 
-    if (addedCount > 0) {
+    if (addedCount > 0 || !alreadyBrandMigrated) {
       saveAppData(hydrated, profileId);
     }
 
-    return { ...hydrated, _newlySeededCount: addedCount };
+    return {
+      ...hydrated,
+      _newlySeededCount: addedCount,
+      _brandSplitCount: brandSplitCount,
+    };
   } catch (err) {
     console.warn('[E-WARDROBE] Failed to read localStorage, falling back to defaults:', err);
     return { ...getDefaultAppData(profileId), _newlySeededCount: 0 };
@@ -234,6 +282,7 @@ export function exportBackupJson(data, profileMeta = null) {
         ? data.wardrobeSeasonMode
         : 'all',
       isAcIndoorMode: Boolean(data.isAcIndoorMode),
+      brandMigrationDone: Boolean(data.brandMigrationDone),
       pinnedItemIds: Array.isArray(data.pinnedItemIds) ? data.pinnedItemIds : [],
       dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
         ? data.dismissedSeedNames
@@ -265,6 +314,7 @@ export function parseBackupJson(rawText) {
   const sanitizedItems = ensureItemsHaveSeasons(
     source.items.map((item, idx) => ({
       id: item.id || `imported-${Date.now()}-${idx}`,
+      brand: typeof item.brand === 'string' ? item.brand.trim() : '',
       name: String(item.name || '未命名單品'),
       category: ['外套', '上衣', '下身', '鞋履', '配件'].includes(item.category)
         ? item.category
@@ -312,6 +362,8 @@ export function parseBackupJson(rawText) {
       ? source.wardrobeSeasonMode
       : 'all',
     isAcIndoorMode: Boolean(source.isAcIndoorMode),
+    brandMigrationDone:
+      typeof source.brandMigrationDone === 'boolean' ? source.brandMigrationDone : true,
     pinnedItemIds: Array.isArray(source.pinnedItemIds)
       ? source.pinnedItemIds.map(String)
       : [],
