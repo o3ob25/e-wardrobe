@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #F6F5F2;
+    color: #18181B;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+/* Editorial flat-lay subtle magazine grid */
+.studio-flatlay-grid {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* 175cm proportion studio backdrop */
+.studio-proportion-grid {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to bottom, rgba(154, 91, 50, 0.04) 1px, transparent 1px),
+    radial-gradient(circle, rgba(24, 24, 27, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px, 28px 28px;
+}
+
+/* Refined minimal scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 91, 50, 0.45);
+}
+
+/* Custom range slider for editorial temperature control */
+input[type='range'].editorial-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+input[type='range'].editorial-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #D8D4CB;
+}
+
+input[type='range'].editorial-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #18181B;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #18181B;
+  margin-top: -5.5px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range'].editorial-range::-webkit-slider-thumb:hover {
+  background: #9A5B32;
+  transform: scale(1.12);
+}
+
+/* Subtle fade-in for modals and toast */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-in {
+  animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Prevent scrollbars from causing shift on mobile tabs */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

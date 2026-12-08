@@ -1,0 +1,239 @@
+import {
+  ALL_INITIAL_WARDROBE_ITEMS,
+  AUTO_APPEND_WARDROBE_ITEMS,
+  DEFAULT_SAVED_OOTDS,
+  DEFAULT_TRIPS,
+  INITIAL_CANVAS_ITEMS,
+} from '../data/defaultWardrobe';
+import { ENV_GEMINI_API_KEY } from './supabaseClient';
+
+export const STORAGE_KEY = 'e_wardrobe_data_v1';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+const VALID_SORT_MODES = ['custom', 'layer', 'newest', 'oldest', 'color', 'brand'];
+
+/**
+ * Non-destructively appends any missing items from AUTO_APPEND_WARDROBE_ITEMS
+ * (matched by normalized name) without modifying or overwriting existing items.
+ */
+export function mergeNewPurchaseItems(existingItems, dismissedSeedNames = []) {
+  const existingNames = new Set(
+    existingItems.map((it) => String(it.name || '').trim().toLowerCase())
+  );
+  const dismissedSet = new Set(
+    (dismissedSeedNames || []).map((n) => String(n || '').trim().toLowerCase())
+  );
+  const existingIds = new Set(existingItems.map((it) => it.id));
+
+  const toAppend = [];
+  for (const candidate of AUTO_APPEND_WARDROBE_ITEMS) {
+    const normName = candidate.name.trim().toLowerCase();
+    if (!existingNames.has(normName) && !dismissedSet.has(normName)) {
+      const uniqueId = existingIds.has(candidate.id)
+        ? `${candidate.id}-${Date.now()}`
+        : candidate.id;
+      toAppend.push({ ...candidate, id: uniqueId });
+      existingNames.add(normName);
+      existingIds.add(uniqueId);
+    }
+  }
+
+  return {
+    items: toAppend.length > 0 ? [...existingItems, ...toAppend] : existingItems,
+    addedCount: toAppend.length,
+  };
+}
+
+export function getDefaultAppData() {
+  return {
+    version: 1,
+    items: ALL_INITIAL_WARDROBE_ITEMS,
+    savedOotds: DEFAULT_SAVED_OOTDS,
+    trips: DEFAULT_TRIPS,
+    canvasItems: INITIAL_CANVAS_ITEMS,
+    geminiApiKey: ENV_GEMINI_API_KEY || '',
+    geminiModel: DEFAULT_GEMINI_MODEL,
+    fetchedGeminiModels: [],
+    selectedCity: 'hongkong',
+    scenarioText: '',
+    wardrobeSortBy: 'custom',
+    dismissedSeedNames: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function loadAppData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const defaults = getDefaultAppData();
+      saveAppData(defaults);
+      return { ...defaults, _newlySeededCount: 0 };
+    }
+    const parsed = JSON.parse(raw);
+    const defaults = getDefaultAppData();
+
+    const baseItems =
+      Array.isArray(parsed.items) && parsed.items.length > 0
+        ? parsed.items
+        : defaults.items;
+    const dismissedSeedNames = Array.isArray(parsed.dismissedSeedNames)
+      ? parsed.dismissedSeedNames
+      : [];
+
+    const { items: mergedItems, addedCount } = mergeNewPurchaseItems(
+      baseItems,
+      dismissedSeedNames
+    );
+
+    const hydrated = {
+      ...defaults,
+      ...parsed,
+      items: mergedItems,
+      savedOotds: Array.isArray(parsed.savedOotds) ? parsed.savedOotds : defaults.savedOotds,
+      trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
+      canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
+      geminiApiKey:
+        typeof parsed.geminiApiKey === 'string' && parsed.geminiApiKey.trim()
+          ? parsed.geminiApiKey
+          : ENV_GEMINI_API_KEY || '',
+      geminiModel:
+        typeof parsed.geminiModel === 'string' && parsed.geminiModel.trim()
+          ? parsed.geminiModel.trim()
+          : DEFAULT_GEMINI_MODEL,
+      fetchedGeminiModels: Array.isArray(parsed.fetchedGeminiModels)
+        ? parsed.fetchedGeminiModels
+        : [],
+      selectedCity: parsed.selectedCity === 'fukuoka' ? 'fukuoka' : 'hongkong',
+      scenarioText: typeof parsed.scenarioText === 'string' ? parsed.scenarioText : '',
+      wardrobeSortBy: VALID_SORT_MODES.includes(parsed.wardrobeSortBy)
+        ? parsed.wardrobeSortBy
+        : 'custom',
+      dismissedSeedNames,
+    };
+
+    // Immediately persist if new Musinsa items were merged so localStorage stays up-to-date
+    if (addedCount > 0) {
+      saveAppData(hydrated);
+    }
+
+    return { ...hydrated, _newlySeededCount: addedCount };
+  } catch (err) {
+    console.warn('[E-WARDROBE] Failed to read localStorage, falling back to defaults:', err);
+    return { ...getDefaultAppData(), _newlySeededCount: 0 };
+  }
+}
+
+export function saveAppData(data) {
+  try {
+    const payload = {
+      ...data,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    return { ok: true };
+  } catch (err) {
+    console.error('[E-WARDROBE] Failed to save to localStorage:', err);
+    return {
+      ok: false,
+      error:
+        err?.name === 'QuotaExceededError'
+          ? '瀏覽器儲存空間已滿，建議先匯出 JSON 備份或減少高解析度圖片數量。'
+          : '儲存資料時發生錯誤，建議立即匯出 JSON 備份。',
+    };
+  }
+}
+
+export function exportBackupJson(data) {
+  const payload = {
+    app: 'E-WARDROBE',
+    storageKey: STORAGE_KEY,
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    data: {
+      items: data.items,
+      savedOotds: data.savedOotds,
+      trips: data.trips,
+      canvasItems: data.canvasItems,
+      geminiApiKey: data.geminiApiKey,
+      geminiModel: data.geminiModel || DEFAULT_GEMINI_MODEL,
+      fetchedGeminiModels: Array.isArray(data.fetchedGeminiModels)
+        ? data.fetchedGeminiModels
+        : [],
+      selectedCity: data.selectedCity,
+      scenarioText: data.scenarioText,
+      wardrobeSortBy: data.wardrobeSortBy || 'custom',
+      dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
+        ? data.dismissedSeedNames
+        : [],
+    },
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `e-wardrobe-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function parseBackupJson(rawText) {
+  const parsed = JSON.parse(rawText);
+  const source = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+
+  if (!source || !Array.isArray(source.items)) {
+    throw new Error('JSON 檔案格式不正確，找不到衣櫃單品資料 (items)。');
+  }
+
+  const sanitizedItems = source.items.map((item, idx) => ({
+    id: item.id || `imported-${Date.now()}-${idx}`,
+    name: String(item.name || '未命名單品'),
+    category: ['外套', '上衣', '下身', '鞋履', '配件'].includes(item.category)
+      ? item.category
+      : '上衣',
+    color: String(item.color || '未指定'),
+    tempRange: String(item.tempRange || '全年'),
+    fit: String(item.fit || '標準'),
+    tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+    productUrl: String(item.productUrl || ''),
+    mainImage: String(item.mainImage || ''),
+    inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
+    ...(item.collarAnchor &&
+    typeof item.collarAnchor.x === 'number' &&
+    typeof item.collarAnchor.y === 'number'
+      ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
+      : {}),
+    ...(typeof item.shoulderWidthRatio === 'number'
+      ? { shoulderWidthRatio: item.shoulderWidthRatio }
+      : {}),
+    ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+  }));
+
+  return {
+    items: sanitizedItems,
+    savedOotds: Array.isArray(source.savedOotds) ? source.savedOotds : [],
+    trips: Array.isArray(source.trips) && source.trips.length > 0 ? source.trips : DEFAULT_TRIPS,
+    canvasItems: Array.isArray(source.canvasItems) ? source.canvasItems : [],
+    geminiApiKey: typeof source.geminiApiKey === 'string' ? source.geminiApiKey : '',
+    geminiModel:
+      typeof source.geminiModel === 'string' && source.geminiModel.trim()
+        ? source.geminiModel.trim()
+        : DEFAULT_GEMINI_MODEL,
+    fetchedGeminiModels: Array.isArray(source.fetchedGeminiModels)
+      ? source.fetchedGeminiModels
+      : [],
+    selectedCity: source.selectedCity === 'fukuoka' ? 'fukuoka' : 'hongkong',
+    scenarioText: typeof source.scenarioText === 'string' ? source.scenarioText : '',
+    wardrobeSortBy: VALID_SORT_MODES.includes(source.wardrobeSortBy)
+      ? source.wardrobeSortBy
+      : 'custom',
+    dismissedSeedNames: Array.isArray(source.dismissedSeedNames)
+      ? source.dismissedSeedNames
+      : [],
+  };
+}

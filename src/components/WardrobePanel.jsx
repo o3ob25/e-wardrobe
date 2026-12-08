@@ -1,0 +1,417 @@
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  Search,
+  Plus,
+  Check,
+  Images,
+  X,
+  Loader2,
+  Crosshair,
+  GripVertical,
+  ArrowUpDown,
+} from 'lucide-react';
+import { CATEGORIES } from '../data/defaultWardrobe';
+import { WARDROBE_SORT_OPTIONS, sortWardrobeItems } from '../utils/wardrobeSort';
+import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
+
+export default function WardrobePanel({
+  items,
+  canvasItems,
+  sortBy = 'custom',
+  onChangeSortBy,
+  onReorderItems,
+  onSelectItemDetail,
+  onAddToCanvas,
+  onOpenAddItem,
+  onOpenBatchPaste,
+  onAutoTrimOldImages,
+  autoTrimmingAll,
+}) {
+  const [activeCategory, setActiveCategory] = useState('全部');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [draggingId, setDraggingId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const draggingIdRef = useRef(null);
+
+  const canDragReorder = sortBy === 'custom';
+
+  const canvasCountMap = useMemo(() => {
+    const map = {};
+    for (const ci of canvasItems) {
+      map[ci.itemId] = (map[ci.itemId] || 0) + 1;
+    }
+    return map;
+  }, [canvasItems]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { 全部: items.length };
+    for (const item of items) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
+
+  const sortedItems = useMemo(
+    () => sortWardrobeItems(items, sortBy),
+    [items, sortBy]
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase().replace(/^#/, '');
+    return sortedItems.filter((item) => {
+      const catMatch = activeCategory === '全部' || item.category === activeCategory;
+      if (!catMatch) return false;
+      if (!q) return true;
+      const tagsJoined = (item.tags || []).map((t) => `${t} #${t}`).join(' ');
+      const haystack = `${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [sortedItems, activeCategory, searchQuery]);
+
+  const handleDragStart = (e, itemId) => {
+    if (!canDragReorder) return;
+    draggingIdRef.current = itemId;
+    setDraggingId(itemId);
+    e.dataTransfer.effectAllowed = 'move';
+    try {
+      e.dataTransfer.setData('application/x-ewardrobe-item-id', itemId);
+      e.dataTransfer.setData('text/plain', itemId);
+    } catch {
+      // ignore sandbox dataTransfer restriction
+    }
+  };
+
+  const handleDragOver = (e, targetId) => {
+    if (!canDragReorder) return;
+    const srcId = draggingIdRef.current;
+    if (!srcId || srcId === targetId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverId !== targetId) {
+      setDragOverId(targetId);
+    }
+  };
+
+  const handleDrop = (e, targetId) => {
+    if (!canDragReorder) return;
+    e.preventDefault();
+    const srcId =
+      draggingIdRef.current ||
+      e.dataTransfer.getData('application/x-ewardrobe-item-id');
+    if (srcId && targetId && srcId !== targetId) {
+      onReorderItems?.(srcId, targetId);
+    }
+    draggingIdRef.current = null;
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  const handleDragEnd = () => {
+    draggingIdRef.current = null;
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  return (
+    <section className="h-full flex flex-col bg-[#F6F5F2] overflow-hidden">
+      {/* Section Editorial Header */}
+      <div className="px-3.5 pt-3 pb-2.5 border-b border-[#E2DFD7] bg-[#F6F5F2] shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.2em] text-[#71717A] uppercase">
+              01 // WARDROBE ARCHIVE
+            </p>
+            <h2 className="text-sm font-bold tracking-wide text-[#18181B]">視覺衣櫃牆</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenAddItem}
+            className="text-[11px] font-medium text-[#9A5B32] hover:text-[#18181B] inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>快速入庫</span>
+          </button>
+        </div>
+
+        {/* Power Tools Strip: Batch Ctrl+V Paste Wall & Auto-Trim Old Images */}
+        <div className="grid grid-cols-2 gap-1.5 mb-2.5">
+          <button
+            type="button"
+            onClick={onOpenBatchPaste}
+            title="開啟大網格貼圖牆，懸停單品按 Ctrl+V 秒速去背裁邊換圖"
+            className="px-2 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+          >
+            <span>⚡ 批量貼圖換圖</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onAutoTrimOldImages}
+            disabled={autoTrimmingAll}
+            title="一鍵對所有已上傳的舊衣櫃圖片執行 Auto-Trim 裁切多餘白邊"
+            className="px-2 py-1.5 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#D8D4CB] hover:border-[#9A5B32] text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+          >
+            {autoTrimmingAll ? (
+              <Loader2 className="w-3 h-3 animate-spin text-[#9A5B32] shrink-0" />
+            ) : (
+              <span aria-hidden="true">🔄</span>
+            )}
+            <span>{autoTrimmingAll ? '整理裁邊中...' : '自動整理舊圖尺寸'}</span>
+          </button>
+        </div>
+
+        {/* Search Bar */}
+        <div className="relative mb-2">
+          <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="搜尋單品、顏色、標籤（如 #待收貨、CityBoy）..."
+            className="w-full pl-8 pr-7 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs text-[#18181B] placeholder:text-[#A1A1AA] transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Category Filter Strip + Sort Dropdown on the Right */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+            {CATEGORIES.map((cat) => {
+              const isActive = activeCategory === cat;
+              const count = categoryCounts[cat] || 0;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`shrink-0 px-2 py-0.5 text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-[#18181B] text-white border-[#18181B]'
+                      : 'bg-white text-[#52525B] border-[#E2DFD7] hover:border-[#18181B] hover:text-[#18181B]'
+                  }`}
+                >
+                  {cat}
+                  <span
+                    className={`ml-1 font-mono text-[9.5px] ${
+                      isActive ? 'text-[#D8B296]' : 'text-[#A1A1AA]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sort Dropdown */}
+          <div className="relative shrink-0 flex items-center ml-auto">
+            <ArrowUpDown className="w-3 h-3 text-[#9A5B32] absolute left-2 pointer-events-none" />
+            <select
+              aria-label="衣櫃單品排序"
+              value={sortBy}
+              onChange={(e) => onChangeSortBy?.(e.target.value)}
+              title="切換衣櫃單品排序方式（自訂順序下可直接拖拉卡片調位）"
+              className="pl-6 pr-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] focus:border-[#18181B] focus:outline-none text-[10.5px] font-medium text-[#18181B] cursor-pointer"
+            >
+              {WARDROBE_SORT_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Drag-Reorder Hint Micro-Strip */}
+        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#71717A]">
+          <span className="inline-flex items-center gap-1">
+            <GripVertical className="w-3 h-3 text-[#9A5B32]" />
+            {canDragReorder
+              ? '自訂順序：拖拉單品卡片即可調位（同步至批量貼圖牆）'
+              : '提示：切換至「自訂順序」可滑鼠拖拉卡片調位'}
+          </span>
+        </div>
+      </div>
+
+      {/* 2-Column Garment Card Grid */}
+      <div className="flex-1 overflow-y-auto p-3.5 pb-[calc(5.2rem+env(safe-area-inset-bottom))] md:pb-5">
+        {filteredItems.length === 0 ? (
+          <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/60 px-4">
+            <p className="text-xs font-medium text-[#52525B] mb-1">找不到符合條件的衣櫃單品</p>
+            <p className="text-[11px] text-[#71717A] mb-3">試試切換分類或用 AI 文字快速入庫新增單品</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCategory('全部');
+                setSearchQuery('');
+              }}
+              className="px-3 py-1 bg-[#18181B] text-white text-[11px]"
+            >
+              顯示全部單品
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {filteredItems.map((item, index) => {
+              const onCanvasCount = canvasCountMap[item.id] || 0;
+              const swatchHex = getColorSwatchHex(item.color);
+              const isDragging = draggingId === item.id;
+              const isDragTarget = dragOverId === item.id && draggingId !== item.id;
+              const isPendingDelivery = (item.tags || []).includes('待收貨');
+
+              return (
+                <article
+                  key={item.id}
+                  draggable={canDragReorder}
+                  onDragStart={(e) => handleDragStart(e, item.id)}
+                  onDragOver={(e) => handleDragOver(e, item.id)}
+                  onDragLeave={() =>
+                    setDragOverId((prev) => (prev === item.id ? null : prev))
+                  }
+                  onDrop={(e) => handleDrop(e, item.id)}
+                  onDragEnd={handleDragEnd}
+                  onClick={() => onSelectItemDetail(item)}
+                  className={`group bg-white border transition-all cursor-pointer flex flex-col overflow-hidden shadow-[0_1px_0_rgba(24,24,27,0.03)] hover:shadow-editorial ${
+                    isDragging
+                      ? 'opacity-45 scale-[0.98] border-[#9A5B32]'
+                      : isDragTarget
+                      ? 'border-2 border-[#9A5B32] ring-2 ring-[#9A5B32]/25 -translate-y-0.5'
+                      : 'border-[#E2DFD7] hover:border-[#18181B]'
+                  }`}
+                >
+                  {/* Top Editorial Strip (whitespace-nowrap prevents vertical breaking of category tag) */}
+                  <div className="px-2 pt-2 pb-1 flex items-center justify-between gap-1 min-w-0">
+                    <span
+                      className={`font-mono text-[9px] tracking-[0.06em] text-[#71717A] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
+                        canDragReorder ? 'cursor-grab active:cursor-grabbing' : ''
+                      }`}
+                      title={canDragReorder ? '按住拖拉調整順序' : undefined}
+                    >
+                      {canDragReorder && (
+                        <GripVertical className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#9A5B32] -ml-0.5 shrink-0" />
+                      )}
+                      NO.{String(index + 1).padStart(2, '0')} · {item.category}
+                    </span>
+                    <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[#52525B] whitespace-nowrap shrink-0">
+                      {item.tempRange}
+                    </span>
+                  </div>
+
+                  {/* Garment Preview Frame */}
+                  <div className="relative mx-2 my-1 aspect-[4/4.1] bg-[#FAF9F6] border border-[#F0EDE6] flex items-center justify-center p-2.5 overflow-hidden">
+                    {item.mainImage ? (
+                      <img
+                        src={item.mainImage}
+                        alt={item.name}
+                        draggable={false}
+                        className="max-w-full max-h-full object-contain group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                    ) : (
+                      <GarmentIllustration
+                        item={item}
+                        className="w-[86%] h-[86%] group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                    )}
+
+                    {/* Pending Delivery Badge */}
+                    {isPendingDelivery && (
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[8.5px] font-semibold tracking-wide whitespace-nowrap">
+                        待收貨
+                      </span>
+                    )}
+
+                    {/* Inspo count / Collar Anchor micro badges */}
+                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                      {item.collarAnchor && (
+                        <span
+                          title="已標記領口座標"
+                          className="inline-flex items-center p-0.5 bg-white/90 border border-[#9A5B32]/35 text-[#9A5B32]"
+                        >
+                          <Crosshair className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                      {item.inspoImages?.length > 0 && (
+                        <span
+                          title={`已有 ${item.inspoImages.length} 張買家上身參考圖`}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-white/90 border border-[#E2DFD7] text-[9px] font-mono text-[#18181B] whitespace-nowrap"
+                        >
+                          <Images className="w-2.5 h-2.5 text-[#9A5B32]" />
+                          {item.inspoImages.length}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Color indicator */}
+                    <span
+                      className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/90 border border-[#E2DFD7] text-[9px] text-[#52525B] whitespace-nowrap max-w-[88%]"
+                      title={`顏色：${item.color}`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full border border-black/15 shrink-0"
+                        style={{ backgroundColor: swatchHex }}
+                      />
+                      <span className="truncate">{item.color}</span>
+                    </span>
+                  </div>
+
+                  {/* Title & Fit Metadata */}
+                  <div className="px-2.5 pt-1.5 pb-2 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-[11.5px] font-semibold leading-snug text-[#18181B] line-clamp-2 group-hover:text-[#9A5B32] transition-colors">
+                        {item.name}
+                      </h3>
+                      <div className="mt-1 flex items-center gap-1 flex-wrap">
+                        <span className="text-[10px] text-[#71717A] whitespace-nowrap">
+                          {item.fit}
+                        </span>
+                        {item.tags?.[0] && (
+                          <span className="text-[9.5px] text-[#9A5B32] bg-[#F4EAE2]/70 px-1 py-0.2 whitespace-nowrap">
+                            #{item.tags[0]}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Direct Add-to-Canvas Action Footer */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddToCanvas(item);
+                    }}
+                    className={`w-full py-1.5 px-2 border-t text-[11px] font-medium flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                      onCanvasCount > 0
+                        ? 'bg-[#F4EAE2]/60 border-[#E2DFD7] text-[#7C4421] hover:bg-[#18181B] hover:text-white'
+                        : 'bg-[#FAF9F6] border-[#E2DFD7] text-[#18181B] hover:bg-[#18181B] hover:text-white'
+                    }`}
+                  >
+                    {onCanvasCount > 0 ? (
+                      <>
+                        <Check className="w-3 h-3 shrink-0" />
+                        <span>已在畫布 ({onCanvasCount}) · 再加入</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3 h-3 shrink-0" />
+                        <span>加入畫布</span>
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
