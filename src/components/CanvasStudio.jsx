@@ -170,6 +170,18 @@ export default function CanvasStudio({
 
   const [selectedUid, setSelectedUid] = useState(null);
   const [hoveredUid, setHoveredUid] = useState(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   useEffect(() => {
     canvasItemsRef.current = canvasItems;
@@ -420,7 +432,9 @@ export default function CanvasStudio({
           )}
 
           {/* Placed Draggable Garment Items:
-              - In `proportion` (175cm) mode: percentage height & top-edge anchoring locked to 175cm->0cm scale
+              - In `proportion` (175cm) mode:
+                * Desktop (>= 768px): unchanged percentage height locked to 175cm->0cm scale
+                * Mobile (< 768px): tailored width% + height% aligned to narrow portrait mannequin
               - In `flatlay` / `editorialOffset` mode: standardized category widths (240/250/130/110px) */}
           {canvasItems.map((ci) => {
             const garment = itemMap[ci.itemId];
@@ -430,15 +444,28 @@ export default function CanvasStudio({
             const isProportion = canvasMode === 'proportion';
 
             const scale = ci.scale || 1;
-            const proportionSlot = getProportionSlotForCategory(garment.category);
+            const proportionSlot = getProportionSlotForCategory(
+              garment.category,
+              isMobileViewport
+            );
+            const hasMobileBoxWidth =
+              isProportion && isMobileViewport && typeof proportionSlot.widthPct === 'number';
             const stdWidth = getStandardWidthForCategory(garment.category);
 
             const itemStyle = isProportion
               ? {
                   left: `${ci.x}%`,
                   top: `${ci.y}%`,
-                  height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
-                  maxWidth: '90%',
+                  ...(hasMobileBoxWidth
+                    ? {
+                        width: `${Number((proportionSlot.widthPct * scale).toFixed(2))}%`,
+                        height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
+                        maxWidth: '94%',
+                      }
+                    : {
+                        height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
+                        maxWidth: '90%',
+                      }),
                   zIndex: ci.zIndex || proportionSlot.zIndex,
                   transform: 'translateX(-50%)',
                 }
@@ -486,12 +513,16 @@ export default function CanvasStudio({
                       src={garment.mainImage}
                       alt={garment.name}
                       draggable={false}
-                      className="h-full w-auto max-w-full object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block"
+                      className={`${
+                        hasMobileBoxWidth ? 'w-full h-full' : 'h-full w-auto max-w-full'
+                      } object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block`}
                     />
                   ) : (
                     <GarmentIllustration
                       item={garment}
-                      className="h-full w-auto max-w-full drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block"
+                      className={`${
+                        hasMobileBoxWidth ? 'w-full h-full' : 'h-full w-auto max-w-full'
+                      } drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block`}
                     />
                   )
                 ) : (

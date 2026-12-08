@@ -20,18 +20,31 @@ export function getStandardWidthForCategory(category) {
 /**
  * Exact 175cm Proportion Reference Line coordinates (canvas-relative percentages):
  * Canvas top = 175cm (0%), bottom = 0cm (100%).
- * Z-index strictly enforces: 鞋履 (1) -> 下身 (2) -> 上衣 (3) -> 外套 (4) -> 配件 (5).
+ * Desktop (>= 768px): 鞋履 (1) -> 下身 (2) -> 上衣 (3) -> 外套 (4) -> 配件 (5).
  */
 export const PROPORTION_CATEGORY_SLOTS = {
-  鞋履: { x: 50, y: 86, heightPct: 12, zIndex: 1 },
-  下身: { x: 50, y: 40, heightPct: 53, zIndex: 2 },
-  上衣: { x: 50, y: 17, heightPct: 36, zIndex: 3 },
-  外套: { x: 50, y: 17, heightPct: 36, zIndex: 4 },
-  配件: { x: 72, y: 42, heightPct: 18, zIndex: 5 },
+  鞋履: { x: 50, y: 86, widthPct: null, heightPct: 12, zIndex: 1 },
+  下身: { x: 50, y: 40, widthPct: null, heightPct: 53, zIndex: 2 },
+  上衣: { x: 50, y: 17, widthPct: null, heightPct: 36, zIndex: 3 },
+  外套: { x: 50, y: 17, widthPct: null, heightPct: 36, zIndex: 4 },
+  配件: { x: 72, y: 42, widthPct: null, heightPct: 18, zIndex: 5 },
 };
 
-export function getProportionSlotForCategory(category) {
-  return PROPORTION_CATEGORY_SLOTS[category] || PROPORTION_CATEGORY_SLOTS['上衣'];
+/**
+ * Mobile portrait (< 768px) 175cm mannequin alignment:
+ * Matches narrow portrait silhouette width & elevates shoes (z-index: 3) above bottoms (z-index: 2).
+ */
+export const MOBILE_PROPORTION_CATEGORY_SLOTS = {
+  下身: { x: 50, y: 41, widthPct: 40, heightPct: 46, zIndex: 2 },
+  鞋履: { x: 50, y: 85, widthPct: null, heightPct: 11, zIndex: 3 },
+  上衣: { x: 50, y: 17.5, widthPct: 50, heightPct: 35, zIndex: 4 },
+  外套: { x: 50, y: 17.5, widthPct: 52, heightPct: 35, zIndex: 5 },
+  配件: { x: 72, y: 42, widthPct: null, heightPct: 18, zIndex: 6 },
+};
+
+export function getProportionSlotForCategory(category, isMobile = false) {
+  const table = isMobile ? MOBILE_PROPORTION_CATEGORY_SLOTS : PROPORTION_CATEGORY_SLOTS;
+  return table[category] || table['上衣'];
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -203,9 +216,13 @@ function scoreItemForContext(item, temp, humidity, scenarioLower, variationSeed)
 
 /**
  * Generates clean coordinates for canvas placement in Flat-Lay, Editorial Offset (29CM 錯位平鋪),
- * or 175cm Proportion mode.
+ * or 175cm Proportion mode (supports separate mobile <768px tuning while keeping desktop unchanged).
  */
-export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay') {
+export function layoutOutfitItemsOnCanvas(
+  selectedItems,
+  canvasMode = 'flatlay',
+  { isMobile = false } = {}
+) {
   const byCategory = {
     外套: selectedItems.filter((i) => i.category === '外套'),
     上衣: selectedItems.filter((i) => i.category === '上衣'),
@@ -279,10 +296,11 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
   } else if (canvasMode === 'proportion') {
-    // 175cm Proportion Reference Line (0% = 175cm, 100% = 0cm)
-    // Strict Z-Index layering: 鞋履 (1) -> 下身 (2) -> 上衣 (3) -> 外套 (4) -> 配件 (5)
+    // 175cm Proportion Reference Line (desktop unchanged; mobile <768px uses tailored slots & shoe z-index 3 > bottom 2)
+    const slots = isMobile ? MOBILE_PROPORTION_CATEGORY_SLOTS : PROPORTION_CATEGORY_SLOTS;
+
     byCategory['鞋履'].forEach((item, idx) => {
-      const slot = PROPORTION_CATEGORY_SLOTS['鞋履'];
+      const slot = slots['鞋履'];
       placed.push({
         uid: `auto-${now}-shoe-${idx}`,
         itemId: item.id,
@@ -294,7 +312,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
     byCategory['下身'].forEach((item, idx) => {
-      const slot = PROPORTION_CATEGORY_SLOTS['下身'];
+      const slot = slots['下身'];
       placed.push({
         uid: `auto-${now}-bot-${idx}`,
         itemId: item.id,
@@ -306,7 +324,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
     byCategory['上衣'].forEach((item, idx) => {
-      const slot = PROPORTION_CATEGORY_SLOTS['上衣'];
+      const slot = slots['上衣'];
       placed.push({
         uid: `auto-${now}-top-${idx}`,
         itemId: item.id,
@@ -318,7 +336,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
     byCategory['外套'].forEach((item, idx) => {
-      const slot = PROPORTION_CATEGORY_SLOTS['外套'];
+      const slot = slots['外套'];
       placed.push({
         uid: `auto-${now}-out-${idx}`,
         itemId: item.id,
@@ -330,7 +348,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
     byCategory['配件'].forEach((item, idx) => {
-      const slot = PROPORTION_CATEGORY_SLOTS['配件'];
+      const slot = slots['配件'];
       placed.push({
         uid: `auto-${now}-acc-${idx}`,
         itemId: item.id,
@@ -464,9 +482,14 @@ export function generateLocalOutfitRecommendation({
     tip = '穿法貼士：Oversize 裇衫可捲起袖口至前臂中段，搭配厚底皮鞋平衡寬褲垂墜感而不顯矮。';
   }
 
+  const isMobileViewport =
+    typeof window !== 'undefined' && window.innerWidth < 768;
+
   return {
     selectedItems: selected,
-    canvasItems: layoutOutfitItemsOnCanvas(selected, canvasMode),
+    canvasItems: layoutOutfitItemsOnCanvas(selected, canvasMode, {
+      isMobile: isMobileViewport,
+    }),
     reason,
     tip,
     source: 'local',
@@ -658,9 +681,14 @@ ${inventoryText}
     throw new Error('Gemini returned insufficient valid item IDs');
   }
 
+  const isMobileViewport =
+    typeof window !== 'undefined' && window.innerWidth < 768;
+
   return {
     selectedItems: validItems,
-    canvasItems: layoutOutfitItemsOnCanvas(validItems, canvasMode),
+    canvasItems: layoutOutfitItemsOnCanvas(validItems, canvasMode, {
+      isMobile: isMobileViewport,
+    }),
     reason: parsed.reason || '已由 Gemini AI 根據當前溫濕度與風格情境為您精選搭配。',
     tip: parsed.tip || '穿法貼士：透過微調衣領與下擺層次，凸顯 175cm 俐落比例。',
     source: 'gemini',
