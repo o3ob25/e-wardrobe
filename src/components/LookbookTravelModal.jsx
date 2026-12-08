@@ -213,7 +213,7 @@ export default function LookbookTravelModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="旅行執篋與 Lookbook 造型庫"
+        aria-label="旅行執篋與造型庫"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
@@ -221,10 +221,10 @@ export default function LookbookTravelModal({
         <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-4">
             <div>
-              <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-                EDITORIAL LOOKBOOK & PACKING
+              <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+                造型庫與行程執篋管理
               </p>
-              <h3 className="text-base font-bold text-[#18181B]">旅行執篋與 Lookbook 造型庫</h3>
+              <h3 className="text-base font-bold text-[#18181B]">旅行執篋與造型庫</h3>
             </div>
 
             <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5">

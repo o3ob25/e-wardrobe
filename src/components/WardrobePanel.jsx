@@ -11,6 +11,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
+import { getSubCategoriesForMain } from '../utils/taxonomy';
 import { WARDROBE_SORT_OPTIONS, sortWardrobeItems } from '../utils/wardrobeSort';
 import {
   WARDROBE_SEASON_MODES,
@@ -37,6 +38,7 @@ export default function WardrobePanel({
   autoTrimmingAll,
 }) {
   const [activeCategory, setActiveCategory] = useState('全部');
+  const [activeSubCategory, setActiveSubCategory] = useState('全部');
   const [searchQuery, setSearchQuery] = useState('');
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
@@ -74,6 +76,28 @@ export default function WardrobePanel({
     return counts;
   }, [seasonScopedItems]);
 
+  const activeSubCategories = useMemo(
+    () => (activeCategory === '全部' ? [] : getSubCategoriesForMain(activeCategory)),
+    [activeCategory]
+  );
+
+  const subCategoryCounts = useMemo(() => {
+    if (activeCategory === '全部') return {};
+    const inMain = seasonScopedItems.filter((i) => i.category === activeCategory);
+    const counts = { 全部: inMain.length };
+    for (const item of inMain) {
+      if (item.sub_category) {
+        counts[item.sub_category] = (counts[item.sub_category] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [seasonScopedItems, activeCategory]);
+
+  const handleSelectMainCategory = (cat) => {
+    setActiveCategory(cat);
+    setActiveSubCategory('全部');
+  };
+
   const sortedItems = useMemo(
     () => sortWardrobeItems(seasonScopedItems, sortBy),
     [seasonScopedItems, sortBy]
@@ -84,13 +108,18 @@ export default function WardrobePanel({
     return sortedItems.filter((item) => {
       const catMatch = activeCategory === '全部' || item.category === activeCategory;
       if (!catMatch) return false;
+      const subMatch =
+        activeCategory === '全部' ||
+        activeSubCategory === '全部' ||
+        item.sub_category === activeSubCategory;
+      if (!subMatch) return false;
       if (!q) return true;
       const tagsJoined = (item.tags || []).map((t) => `${t} #${t}`).join(' ');
       const seasonJoined = formatItemSeasonLabels(item).join(' ');
-      const haystack = `${item.brand || ''} ${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
+      const haystack = `${item.brand || ''} ${item.name} ${item.category} ${item.sub_category || ''} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [sortedItems, activeCategory, searchQuery]);
+  }, [sortedItems, activeCategory, activeSubCategory, searchQuery]);
 
   const handleDragStart = (e, itemId) => {
     if (!canDragReorder) return;
@@ -142,8 +171,8 @@ export default function WardrobePanel({
       <div className="px-3.5 pt-3 pb-2.5 border-b border-[#E2DFD7] bg-[#F6F5F2] shrink-0">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div>
-            <p className="font-mono text-[10px] tracking-[0.2em] text-[#71717A] uppercase">
-              01 // WARDROBE ARCHIVE
+            <p className="font-mono text-[10px] tracking-[0.16em] text-[#71717A]">
+              01 // 個人電子衣櫃
             </p>
             <h2 className="text-sm font-bold tracking-wide text-[#18181B]">視覺衣櫃牆</h2>
           </div>
@@ -172,7 +201,7 @@ export default function WardrobePanel({
             type="button"
             onClick={onAutoTrimOldImages}
             disabled={autoTrimmingAll}
-            title="一鍵對所有已上傳的舊衣櫃圖片執行 Auto-Trim 裁切多餘白邊"
+            title="一鍵為所有已上傳的舊衣櫃圖片自動裁切多餘白邊"
             className="px-2 py-1.5 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#D8D4CB] hover:border-[#9A5B32] text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
           >
             {autoTrimmingAll ? (
@@ -226,7 +255,7 @@ export default function WardrobePanel({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜尋品牌、單品、顏色、標籤（如 Musinsa、#待收貨）..."
+            placeholder="搜尋品牌、單品、分類、顏色、標籤（如 Musinsa、長袖裇衫、#待收貨）..."
             className="w-full pl-8 pr-7 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs text-[#18181B] placeholder:text-[#A1A1AA] transition-colors"
           />
           {searchQuery && (
@@ -240,7 +269,7 @@ export default function WardrobePanel({
           )}
         </div>
 
-        {/* Category Filter Strip + Sort Dropdown on the Right */}
+        {/* Tier 1: Main Category Filter Strip + Sort Dropdown on the Right */}
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
             {CATEGORIES.map((cat) => {
@@ -250,7 +279,7 @@ export default function WardrobePanel({
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setActiveCategory(cat)}
+                  onClick={() => handleSelectMainCategory(cat)}
                   className={`shrink-0 px-2 py-0.5 text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
                     isActive
                       ? 'bg-[#18181B] text-white border-[#18181B]'
@@ -289,6 +318,59 @@ export default function WardrobePanel({
           </div>
         </div>
 
+        {/* Tier 2: Dynamic Sub-Category Pill Bar (expands when a main category is chosen) */}
+        {activeCategory !== '全部' && activeSubCategories.length > 0 && (
+          <div
+            role="group"
+            aria-label={`${activeCategory}細分類篩選`}
+            className="mt-2 pt-2 border-t border-[#E2DFD7]/80 flex flex-wrap items-center gap-1"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveSubCategory('全部')}
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border whitespace-nowrap transition-colors ${
+                activeSubCategory === '全部'
+                  ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                  : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#9A5B32] hover:text-[#9A5B32]'
+              }`}
+            >
+              全部{activeCategory}
+              <span
+                className={`ml-1 font-mono text-[9px] ${
+                  activeSubCategory === '全部' ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                }`}
+              >
+                {subCategoryCounts['全部'] || 0}
+              </span>
+            </button>
+            {activeSubCategories.map((sub) => {
+              const isSubActive = activeSubCategory === sub;
+              const subCount = subCategoryCounts[sub] || 0;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setActiveSubCategory(sub)}
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border whitespace-nowrap transition-colors ${
+                    isSubActive
+                      ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                      : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#9A5B32] hover:text-[#9A5B32]'
+                  }`}
+                >
+                  {sub}
+                  <span
+                    className={`ml-1 font-mono text-[9px] ${
+                      isSubActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                    }`}
+                  >
+                    {subCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Drag-Reorder Hint Micro-Strip */}
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#71717A]">
           <span className="inline-flex items-center gap-1">
@@ -304,12 +386,12 @@ export default function WardrobePanel({
       <div className="flex-1 overflow-y-auto p-3.5 pb-[calc(5.2rem+env(safe-area-inset-bottom))] md:pb-5">
         {items.length === 0 ? (
           <div className="h-52 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/70 px-5">
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase mb-1">
-              NEW ARCHIVE
+            <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32] mb-1">
+              全新衣櫃
             </p>
-            <p className="text-xs font-bold text-[#18181B] mb-1">這個獨立衣櫃目前還沒有單品</p>
+            <p className="text-xs font-bold text-[#18181B] mb-1">這個獨立衣櫃目前未有任何單品</p>
             <p className="text-[11px] text-[#71717A] mb-3.5 leading-relaxed">
-              支援 Ctrl + V 貼圖自動去背、Gemini Vision 看圖填表，或用 AI 文字快速入庫
+              支援 Ctrl + V 貼圖、AI 視覺辨識填表，或使用文字格式快速入庫
             </p>
             <button
               type="button"
@@ -336,6 +418,7 @@ export default function WardrobePanel({
               type="button"
               onClick={() => {
                 setActiveCategory('全部');
+                setActiveSubCategory('全部');
                 setSearchQuery('');
                 if (seasonMode !== 'all') onChangeSeasonMode?.('all');
               }}
@@ -472,6 +555,11 @@ export default function WardrobePanel({
                         {item.name}
                       </h3>
                       <div className="mt-1 flex items-center gap-1 flex-wrap">
+                        {item.sub_category && (
+                          <span className="text-[9.5px] font-medium text-[#52525B] bg-[#EFECE5] px-1.5 py-0.2 whitespace-nowrap">
+                            {item.sub_category}
+                          </span>
+                        )}
                         <span className="text-[10px] text-[#71717A] whitespace-nowrap">
                           {item.fit}
                         </span>

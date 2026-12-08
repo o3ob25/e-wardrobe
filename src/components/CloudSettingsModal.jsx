@@ -103,8 +103,8 @@ export default function CloudSettingsModal({
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div>
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-              SUPABASE CLOUD SYNC & SECURITY
+            <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+              SUPABASE 雲端同步與安全設定
             </p>
             <h3 className="text-base font-bold text-[#18181B]">
               雲端同步、圖片儲存與存取密碼設定

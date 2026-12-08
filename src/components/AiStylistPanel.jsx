@@ -266,7 +266,7 @@ export default function AiStylistPanel({
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: `⚠️ Gemini 連線失敗：${err?.message || '請檢查 API Key 或網路狀態'}。\n你也可以改用上方「📋 一鍵複製配搭 Prompt」貼至外部 Gemini。`,
+          content: `⚠️ Gemini 連線失敗：${err?.message || '請檢查 API Key 或網絡狀態'}。\n你也可以改用上方「📋 一鍵複製配搭 Prompt」貼至外部 Gemini。`,
         },
       ]);
     } finally {
@@ -279,8 +279,8 @@ export default function AiStylistPanel({
       {/* Header */}
       <div className="px-4 py-3 border-b border-[#E2DFD7] flex items-center justify-between shrink-0">
         <div>
-          <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-            03 // AI STYLIST
+          <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+            03 // AI 造型顧問
           </p>
           <h2 className="text-sm font-bold tracking-wide text-[#18181B]">AI 造型師顧問</h2>
         </div>
@@ -593,7 +593,7 @@ export default function AiStylistPanel({
               <p className="text-[10px] text-[#71717A] leading-snug mt-0.5">
                 {isAcIndoorMode
                   ? '已開啟：夏日／≥27°C 會額外配搭薄長袖裇衫或輕薄外搭擋冷氣'
-                  : '關閉中：夏日／≥27°C 預設單穿（T 恤／短袖），著重版型、紮衫與鞋袋配搭'}
+                  : '關閉中：夏日／≥27°C 預設單穿（短袖 T 裇／短袖裇衫），著重版型、紮衫與鞋袋配搭'}
               </p>
             </div>
             <button

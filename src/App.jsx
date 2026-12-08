@@ -30,6 +30,7 @@ import {
 } from './utils/profiles';
 import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './utils/seasons';
 import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
+import { migrateItemsTaxonomy } from './utils/taxonomy';
 import { fetchCityWeather, CITIES } from './utils/weather';
 import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
@@ -255,6 +256,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [brandMigrationDone, setBrandMigrationDone] = useState(
     Boolean(initialData.current.brandMigrationDone)
   );
+  const [taxonomyMigrationDone, setTaxonomyMigrationDone] = useState(
+    Boolean(initialData.current.taxonomyMigrationDone)
+  );
   const [pinnedItemIds, setPinnedItemIds] = useState(
     initialData.current.pinnedItemIds || []
   );
@@ -349,6 +353,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         wardrobeSeasonMode,
         isAcIndoorMode,
         brandMigrationDone,
+        taxonomyMigrationDone,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -372,6 +377,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSeasonMode,
     isAcIndoorMode,
     brandMigrationDone,
+    taxonomyMigrationDone,
     pinnedItemIds,
     dismissedSeedNames,
     notify,
@@ -392,6 +398,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSeasonMode,
     isAcIndoorMode,
     brandMigrationDone,
+    taxonomyMigrationDone,
     pinnedItemIds,
     dismissedSeedNames,
   };
@@ -402,9 +409,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const applyCloudPayloadToState = useCallback(
     (cloudPayload, { preserveLocalPhotos = false } = {}) => {
       const cloudAlreadyBrandMigrated = Boolean(cloudPayload.brandMigrationDone);
-      // Only skip echo auto-sync if cloud data already completed the one-time brand migration;
-      // otherwise let the 1s auto-sync push the migrated brands + `brandMigrationDone: true` once to Supabase!
-      skipNextAutoSyncRef.current = cloudAlreadyBrandMigrated;
+      const cloudAlreadyTaxonomyMigrated = Boolean(cloudPayload.taxonomyMigrationDone);
 
       const cloudDismissed = Array.isArray(cloudPayload.dismissedSeedNames)
         ? cloudPayload.dismissedSeedNames
@@ -456,17 +461,31 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       );
       const seasonedMerged = ensureItemsHaveSeasons(mergedItems);
 
-      let finalMerged = seasonedMerged;
+      let brandMerged = seasonedMerged;
       let brandSplitCount = 0;
       if (!cloudAlreadyBrandMigrated) {
         const migrated = migrateItemsBrandSplit(seasonedMerged);
-        finalMerged = migrated.items;
+        brandMerged = migrated.items;
         brandSplitCount = migrated.splitCount;
       } else {
-        finalMerged = seasonedMerged.map(ensureItemBrandField);
+        brandMerged = seasonedMerged.map(ensureItemBrandField);
       }
 
+      // Automatic 2-tier taxonomy migration (fills `sub_category` & upgrades legacy `配件` -> `袋款`/`配飾`)
+      const { items: finalMerged, migratedCount: taxonomyMigratedCount } =
+        migrateItemsTaxonomy(brandMerged);
+
+      const needsCloudMigrationSync =
+        !cloudAlreadyBrandMigrated ||
+        !cloudAlreadyTaxonomyMigrated ||
+        taxonomyMigratedCount > 0;
+
+      // Only skip echo auto-sync if cloud data is already up to date;
+      // otherwise let the 1s auto-sync write migrated brand / 2-tier taxonomy back to Supabase once!
+      skipNextAutoSyncRef.current = !needsCloudMigrationSync;
+
       setBrandMigrationDone(true);
+      setTaxonomyMigrationDone(true);
 
       if (isMainProfile) {
         if (finalMerged.length > 0) setItems(finalMerged);
@@ -502,7 +521,11 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       }
       setDismissedSeedNames(cloudDismissed);
 
-      return { brandSplitCount, needsCloudMigrationSync: !cloudAlreadyBrandMigrated };
+      return {
+        brandSplitCount,
+        taxonomyMigratedCount,
+        needsCloudMigrationSync,
+      };
     },
     [isMainProfile, profileId]
   );
@@ -570,7 +593,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
           cloudHydratedRef.current = true;
           notify(
-            migrationInfo?.brandSplitCount > 0
+            migrationInfo?.taxonomyMigratedCount > 0
+              ? `✨ 已自動為 ${migrationInfo.taxonomyMigratedCount} 件單品升級主分類與細分類，正寫回雲端資料庫！`
+              : migrationInfo?.brandSplitCount > 0
               ? `✨ 已自動為 ${migrationInfo.brandSplitCount} 件單品拆分品牌與名稱，正同步至雲端！`
               : `☁️ 已從 Supabase 雲端同步「${profile.name}」最新衣櫃資料`
           );
@@ -632,6 +657,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     wardrobeSeasonMode,
     isAcIndoorMode,
     brandMigrationDone,
+    taxonomyMigrationDone,
     pinnedItemIds,
     selectedCity,
     scenarioText,
@@ -740,6 +766,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         wardrobeSeasonMode,
         isAcIndoorMode,
         brandMigrationDone,
+        taxonomyMigrationDone,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -765,6 +792,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       setWardrobeSeasonMode(restored.wardrobeSeasonMode || 'all');
       setIsAcIndoorMode(Boolean(restored.isAcIndoorMode));
       setBrandMigrationDone(Boolean(restored.brandMigrationDone));
+      setTaxonomyMigrationDone(true);
       setPinnedItemIds(restored.pinnedItemIds || []);
       setDismissedSeedNames(restored.dismissedSeedNames || []);
       notify(`已成功還原衣櫃備份（${restored.items.length} 件單品）！`);
@@ -918,8 +946,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       const sameCatCount = canvasItems.filter(
         (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
       ).length;
-      x = garment.category === '配件' ? slot.x : slot.x + sameCatCount * 3;
-      y = garment.category === '配件' ? Math.min(74, slot.y + sameCatCount * 20) : slot.y;
+      const isSideSlot = garment.category === '袋款' || garment.category === '配飾' || garment.category === '配件';
+      x = isSideSlot ? slot.x : slot.x + sameCatCount * 3;
+      y = isSideSlot ? Math.min(74, slot.y + sameCatCount * 18) : slot.y;
       zIndex = slot.zIndex;
     } else if (canvasMode === 'editorialOffset') {
       if (garment.category === '上衣') {
@@ -934,6 +963,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       } else if (garment.category === '鞋履') {
         x = 27;
         y = 77;
+      } else if (garment.category === '袋款') {
+        x = 18;
+        y = 58;
       } else {
         x = 78;
         y = 22 + (offset % 14);
@@ -951,6 +983,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       } else if (garment.category === '鞋履') {
         x = 30;
         y = 78;
+      } else if (garment.category === '袋款') {
+        x = 18;
+        y = 58;
       } else {
         x = 76;
         y = 21 + (offset % 14);
@@ -1120,7 +1155,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       .filter(Boolean);
     if (!selectedGarments.length) return;
     setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
-    notify('已依統一 3:4 人台寬度比例對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5 → 配件 6）');
+    notify('已依統一 3:4 人台寬度比例對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5 → 袋款／配飾 6）');
   };
 
   // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)

@@ -1,6 +1,8 @@
+import { getSubCategoriesForMain } from './taxonomy.js';
+
 export const WARDROBE_SORT_OPTIONS = [
   { id: 'custom', label: '自訂順序（可拖拉）' },
-  { id: 'layer', label: '按穿搭層次（外套→配件）' },
+  { id: 'layer', label: '按穿搭層次（外套→配飾）' },
   { id: 'newest', label: '最新入庫優先' },
   { id: 'oldest', label: '最早入庫優先' },
   { id: 'color', label: '按顏色（A–Z）' },
@@ -12,7 +14,9 @@ const LAYER_ORDER = {
   上衣: 1,
   下身: 2,
   鞋履: 3,
-  配件: 4,
+  袋款: 4,
+  配飾: 5,
+  配件: 5,
 };
 
 function getItemTimestampRank(item, fallbackIndex) {
@@ -50,6 +54,12 @@ export function sortWardrobeItems(items, sortBy = 'custom') {
       const la = LAYER_ORDER[a.item.category] ?? 99;
       const lb = LAYER_ORDER[b.item.category] ?? 99;
       if (la !== lb) return la - lb;
+      const subs = getSubCategoriesForMain(a.item.category);
+      const sa = subs.indexOf(a.item.sub_category);
+      const sb = subs.indexOf(b.item.sub_category);
+      const rankA = sa === -1 ? 99 : sa;
+      const rankB = sb === -1 ? 99 : sb;
+      if (rankA !== rankB) return rankA - rankB;
       return a.idx - b.idx;
     });
   } else if (sortBy === 'newest') {

@@ -15,6 +15,13 @@ import {
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import {
+  getSubCategoriesForMain,
+  getDefaultSubCategory,
+  inferSubCategoryForMain,
+  inferTaxonomyForItem,
+  isValidSubCategory,
+} from '../utils/taxonomy';
+import {
   processMainGarmentImage,
   removeBackgroundWithImgly,
   processInspoImage,
@@ -49,10 +56,24 @@ export default function ItemDetailModal({
   onAddToCanvas,
   onNotify,
 }) {
+  const initialTaxonomy = inferTaxonomyForItem(item);
   const [brand, setBrand] = useState(item.brand || '');
   const [name, setName] = useState(item.name || '');
-  const [category, setCategory] = useState(item.category || '上衣');
+  const [category, setCategory] = useState(initialTaxonomy.category);
+  const [subCategory, setSubCategory] = useState(initialTaxonomy.sub_category);
   const [color, setColor] = useState(item.color || '');
+
+  const subCategoryOptions = getSubCategoriesForMain(category);
+
+  const handleCategoryChange = (nextMain) => {
+    setCategory(nextMain);
+    if (!isValidSubCategory(nextMain, subCategory)) {
+      const inferred = name.trim()
+        ? inferSubCategoryForMain(nextMain, { brand, name, fit })
+        : getDefaultSubCategory(nextMain);
+      setSubCategory(inferred);
+    }
+  };
   const [tempRange, setTempRange] = useState(item.tempRange || '');
   const [fit, setFit] = useState(item.fit || '');
   const [tagsText, setTagsText] = useState((item.tags || []).join(', '));
@@ -108,7 +129,14 @@ export default function ItemDetailModal({
         });
         if (meta.brand) setBrand(meta.brand);
         if (meta.name) setName(meta.name);
-        if (meta.category) setCategory(meta.category);
+        if (meta.category) {
+          setCategory(meta.category);
+          if (meta.sub_category && isValidSubCategory(meta.category, meta.sub_category)) {
+            setSubCategory(meta.sub_category);
+          } else {
+            setSubCategory(inferSubCategoryForMain(meta.category, meta));
+          }
+        }
         if (meta.color) setColor(meta.color);
         if (meta.tempRange) setTempRange(meta.tempRange);
         if (meta.fit) setFit(meta.fit);
@@ -118,7 +146,7 @@ export default function ItemDetailModal({
         setMainImageNote('✨ Gemini Vision 已自動辨識並更新單品欄位與領口座標！');
         onNotify('✨ Gemini Vision 已完成看圖辨識填表！');
       } catch (err) {
-        const errMsg = err?.message || '請檢查 Gemini API Key 或網路狀態';
+        const errMsg = err?.message || '請檢查 Gemini API Key 或網絡狀態';
         if (manualTrigger) {
           setMainImageError(`AI 辨識填表失敗：${errMsg}`);
           onNotify(`⚠️ AI 辨識填表失敗：${errMsg}`, 'error');
@@ -435,11 +463,16 @@ export default function ItemDetailModal({
       .map((t) => t.trim())
       .filter(Boolean);
 
+    const resolvedSub = isValidSubCategory(category, subCategory)
+      ? subCategory
+      : inferSubCategoryForMain(category, { brand, name, fit, tags });
+
     onSaveItem({
       ...item,
       brand: brand.trim(),
       name: name.trim(),
       category,
+      sub_category: resolvedSub,
       color: color.trim() || '未指定',
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
@@ -468,6 +501,7 @@ export default function ItemDetailModal({
     brand,
     name,
     category,
+    sub_category: subCategory,
     color,
     tags: [],
   };
@@ -489,8 +523,8 @@ export default function ItemDetailModal({
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-                ITEM ARCHIVE // {item.id}
+              <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32]">
+                單品檔案 // {category} · {subCategory}
               </p>
               {brand.trim() && (
                 <span className="font-mono text-[10px] font-semibold tracking-[0.08em] px-1.5 py-0.2 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] uppercase truncate max-w-[180px]">
@@ -757,14 +791,16 @@ export default function ItemDetailModal({
                 />
               </div>
 
+              {/* Linked 2-Tier Main & Sub Category */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                    分類
+                    主分類
                   </label>
                   <select
+                    aria-label="主分類"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                   >
                     {ITEM_CATEGORIES.map((c) => (
@@ -776,6 +812,26 @@ export default function ItemDetailModal({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    細分類
+                  </label>
+                  <select
+                    aria-label="細分類"
+                    value={subCategory}
+                    onChange={(e) => setSubCategory(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                  >
+                    {subCategoryOptions.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                     顏色
                   </label>
                   <input
@@ -785,9 +841,6 @@ export default function ItemDetailModal({
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                     適溫
@@ -799,17 +852,18 @@ export default function ItemDetailModal({
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                    版型
-                  </label>
-                  <input
-                    type="text"
-                    value={fit}
-                    onChange={(e) => setFit(e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                  版型
+                </label>
+                <input
+                  type="text"
+                  value={fit}
+                  onChange={(e) => setFit(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                />
               </div>
 
               <div>
@@ -853,7 +907,7 @@ export default function ItemDetailModal({
 
               <div>
                 <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                  商品購買連結 (Product Link)
+                  商品購買連結
                 </label>
                 <input
                   type="text"
@@ -873,7 +927,7 @@ export default function ItemDetailModal({
                 <div className="flex items-center gap-1.5">
                   <Images className="w-4 h-4 text-[#9A5B32]" />
                   <h4 className="text-xs font-bold text-[#18181B]">
-                    買家上身參考圖庫（Styling Inspo）
+                    買家上身參考圖庫
                   </h4>
                   <span className="font-mono text-[10px] text-[#71717A]">
                     ({inspoImages.length})

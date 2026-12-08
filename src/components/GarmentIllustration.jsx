@@ -548,8 +548,12 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     );
   }
 
+  const isAccCat = category === '配飾' || category === '配件';
+  const isBagCat = category === '袋款';
+  const subCat = item?.sub_category || '';
+
   // 10. AirPods Max Over-Ear Headphones
-  if (category === '配件' && /airpods|頭戴|headphone/.test(nameLower)) {
+  if (isAccCat && /airpods|頭戴|headphone/.test(nameLower)) {
     return (
       <svg viewBox="30 23 120 126" fill="none" className={className} aria-label={item?.name}>
         {/* Mesh Canopy Headband */}
@@ -622,7 +626,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   }
 
   // 11. Classic Wired Earphones
-  if (category === '配件' && /有線|耳機|earphone|earbud/.test(nameLower)) {
+  if (isAccCat && (subCat === '耳機／數碼裝備' || /有線|耳機|earphone|earbud/.test(nameLower))) {
     return (
       <svg viewBox="51 29 78 139" fill="none" className={className} aria-label={item?.name}>
         {/* Left & right classic white earbuds */}
@@ -662,8 +666,8 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     );
   }
 
-  // 11b. Silk Solid Tie / Narrow Tie
-  if (category === '配件' && /領帶|tie/.test(nameLower)) {
+  // 11b. Silk Solid Tie / Narrow Tie / Scarf
+  if (isAccCat && (subCat === '領呔／頸巾' || /領呔|領帶|頸巾|tie|scarf/.test(nameLower))) {
     const isNarrow = /窄版|narrow|slim/.test(nameLower);
     const bladeHalf = isNarrow ? 10 : 16;
     const neckHalf = isNarrow ? 5 : 6.5;
@@ -701,7 +705,93 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     );
   }
 
-  // 12. Generic Editorial Accessory (Minimal Tote / Crossbody)
+  // 11c. Hat / Beanie / Cap (帽款)
+  if (isAccCat && (subCat === '帽款' || /帽|冷帽|cap|beanie|hat/.test(nameLower))) {
+    const isBeanie = /冷帽|針織帽|beanie/.test(nameLower);
+    if (isBeanie) {
+      return (
+        <svg viewBox="36 36 108 100" fill="none" className={className} aria-label={item?.name}>
+          <path
+            d="M46 104 C46 58 64 42 90 42 C116 42 134 58 134 104 Z"
+            fill={palette.fill}
+            fillOpacity="0.38"
+            stroke={palette.stroke}
+            strokeWidth="1.8"
+          />
+          <rect
+            x="42"
+            y="96"
+            width="96"
+            height="28"
+            rx="8"
+            fill={palette.fill}
+            fillOpacity="0.52"
+            stroke={palette.stroke}
+            strokeWidth="1.8"
+          />
+          <line x1="62" y1="98" x2="62" y2="122" stroke={palette.stroke} strokeWidth="1" strokeOpacity="0.4" />
+          <line x1="76" y1="98" x2="76" y2="122" stroke={palette.stroke} strokeWidth="1" strokeOpacity="0.4" />
+          <line x1="90" y1="98" x2="90" y2="122" stroke={palette.stroke} strokeWidth="1" strokeOpacity="0.4" />
+          <line x1="104" y1="98" x2="104" y2="122" stroke={palette.stroke} strokeWidth="1" strokeOpacity="0.4" />
+          <line x1="118" y1="98" x2="118" y2="122" stroke={palette.stroke} strokeWidth="1" strokeOpacity="0.4" />
+        </svg>
+      );
+    }
+    return (
+      <svg viewBox="28 42 126 88" fill="none" className={className} aria-label={item?.name}>
+        <path
+          d="M46 96 C46 60 66 48 92 48 C118 48 134 62 134 96 Z"
+          fill={palette.fill}
+          fillOpacity="0.36"
+          stroke={palette.stroke}
+          strokeWidth="1.8"
+        />
+        <path
+          d="M34 96 C58 92 122 92 148 106 C132 114 90 112 46 106 Z"
+          fill={palette.fill}
+          fillOpacity="0.5"
+          stroke={palette.stroke}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <circle cx="92" cy="48" r="3.5" fill={palette.stroke} />
+      </svg>
+    );
+  }
+
+  // 11d. Backpack (背囊)
+  if (isBagCat && (subCat === '背囊' || /背囊|背包|backpack/.test(nameLower))) {
+    return (
+      <svg viewBox="38 24 104 134" fill="none" className={className} aria-label={item?.name}>
+        <path d="M74 44 C74 30 106 30 106 44" stroke={palette.stroke} strokeWidth="1.8" strokeLinecap="round" />
+        <rect
+          x="44"
+          y="44"
+          width="92"
+          height="108"
+          rx="20"
+          fill={palette.fill}
+          fillOpacity="0.34"
+          stroke={palette.stroke}
+          strokeWidth="1.8"
+        />
+        <rect
+          x="56"
+          y="96"
+          width="68"
+          height="42"
+          rx="8"
+          fill={palette.fill}
+          fillOpacity="0.46"
+          stroke={palette.stroke}
+          strokeWidth="1.5"
+        />
+        <line x1="64" y1="108" x2="116" y2="108" stroke={palette.stroke} strokeWidth="1.3" strokeOpacity="0.6" />
+      </svg>
+    );
+  }
+
+  // 12. Generic Editorial Bag / Crossbody / Tote (袋款 / 其他配飾)
   return (
     <svg viewBox="41 36 98 115" fill="none" className={className} aria-label={item?.name}>
       <path

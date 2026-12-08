@@ -11,6 +11,7 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
+import { getSubCategoriesForMain } from '../utils/taxonomy';
 import { WARDROBE_SORT_OPTIONS, sortWardrobeItems } from '../utils/wardrobeSort';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -37,6 +38,7 @@ export default function BatchPasteWallModal({
   onNotify,
 }) {
   const [activeCategory, setActiveCategory] = useState('全部');
+  const [activeSubCategory, setActiveSubCategory] = useState('全部');
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [hoveredId, setHoveredId] = useState(null);
   const [pinnedId, setPinnedId] = useState(items[0]?.id || null);
@@ -228,12 +230,25 @@ export default function BatchPasteWallModal({
     [items, sortBy]
   );
 
+  const activeSubCategories = useMemo(
+    () => (activeCategory === '全部' ? [] : getSubCategoriesForMain(activeCategory)),
+    [activeCategory]
+  );
+
   const filteredItems = useMemo(
     () =>
-      activeCategory === '全部'
-        ? sortedItems
-        : sortedItems.filter((i) => i.category === activeCategory),
-    [sortedItems, activeCategory]
+      sortedItems.filter((i) => {
+        if (activeCategory !== '全部' && i.category !== activeCategory) return false;
+        if (
+          activeCategory !== '全部' &&
+          activeSubCategory !== '全部' &&
+          i.sub_category !== activeSubCategory
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [sortedItems, activeCategory, activeSubCategory]
   );
 
   const handleCardDragStart = (e, itemId) => {
@@ -308,8 +323,8 @@ export default function BatchPasteWallModal({
         {/* Top Header */}
         <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-              RAPID SCREENSHOT STUDIO // CTRL + V BATCH REPLACE
+            <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+              極速批量貼圖工作室 // CTRL + V 秒速換圖
             </p>
             <h3 className="text-base font-bold text-[#18181B]">
               ⚡ 批量極速貼圖牆（滑鼠懸停格子 → 按 Ctrl + V 秒速換圖）
@@ -324,7 +339,7 @@ export default function BatchPasteWallModal({
                 onChange={(e) => setAutoRemoveBg(e.target.checked)}
                 className="accent-[#9A5B32]"
               />
-              <span>自動去背 ＋ Auto-Trim 裁白邊</span>
+              <span>自動去背 ＋ 自動裁切白邊</span>
             </label>
 
             <span
@@ -348,51 +363,86 @@ export default function BatchPasteWallModal({
           </div>
         </div>
 
-        {/* Category Filter Bar + Synced Sort Dropdown on the Right */}
-        <div className="px-4 sm:px-6 py-2.5 bg-[#FAF9F6] border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setActiveCategory(cat)}
-                className={`px-2.5 py-1 text-[11px] font-medium border whitespace-nowrap transition-colors ${
-                  activeCategory === cat
-                    ? 'bg-[#18181B] text-white border-[#18181B]'
-                    : 'bg-white text-[#52525B] border-[#E2DFD7] hover:border-[#18181B]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+        {/* Category Filter Bar + Dynamic Sub-Category Bar + Synced Sort Dropdown */}
+        <div className="px-4 sm:px-6 py-2.5 bg-[#FAF9F6] border-b border-[#E2DFD7] space-y-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategory(cat);
+                    setActiveSubCategory('全部');
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-medium border whitespace-nowrap transition-colors ${
+                    activeCategory === cat
+                      ? 'bg-[#18181B] text-white border-[#18181B]'
+                      : 'bg-white text-[#52525B] border-[#E2DFD7] hover:border-[#18181B]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-3 ml-auto">
-            <p className="text-[11px] text-[#52525B] hidden lg:inline-flex items-center gap-1.5">
-              <ClipboardPaste className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
-              <span>
-                懸停格子按 <kbd className="px-1 py-0.5 bg-white border border-[#D8D4CB] font-mono text-[10px]">Ctrl+V</kbd> 換圖
-                {canDragReorder ? ' · 拖拉卡片可調位' : ''}
-              </span>
-            </p>
+            <div className="flex flex-wrap items-center gap-3 ml-auto">
+              <p className="text-[11px] text-[#52525B] hidden lg:inline-flex items-center gap-1.5">
+                <ClipboardPaste className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                <span>
+                  懸停格子按 <kbd className="px-1 py-0.5 bg-white border border-[#D8D4CB] font-mono text-[10px]">Ctrl+V</kbd> 換圖
+                  {canDragReorder ? ' · 拖拉卡片可調位' : ''}
+                </span>
+              </p>
 
-            {/* Synced Sort Dropdown */}
-            <div className="relative flex items-center shrink-0">
-              <ArrowUpDown className="w-3.5 h-3.5 text-[#9A5B32] absolute left-2.5 pointer-events-none" />
-              <select
-                aria-label="批量貼圖牆排序"
-                value={sortBy}
-                onChange={(e) => onChangeSortBy?.(e.target.value)}
-                className="pl-7 pr-2.5 py-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] focus:border-[#18181B] focus:outline-none text-xs font-medium text-[#18181B] cursor-pointer"
-              >
-                {WARDROBE_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    排序：{opt.label}
-                  </option>
-                ))}
-              </select>
+              {/* Synced Sort Dropdown */}
+              <div className="relative flex items-center shrink-0">
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#9A5B32] absolute left-2.5 pointer-events-none" />
+                <select
+                  aria-label="批量貼圖牆排序"
+                  value={sortBy}
+                  onChange={(e) => onChangeSortBy?.(e.target.value)}
+                  className="pl-7 pr-2.5 py-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] focus:border-[#18181B] focus:outline-none text-xs font-medium text-[#18181B] cursor-pointer"
+                >
+                  {WARDROBE_SORT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      排序：{opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
+
+          {activeCategory !== '全部' && activeSubCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#E2DFD7]/70">
+              <button
+                type="button"
+                onClick={() => setActiveSubCategory('全部')}
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
+                  activeSubCategory === '全部'
+                    ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                    : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#9A5B32]'
+                }`}
+              >
+                全部{activeCategory}
+              </button>
+              {activeSubCategories.map((sub) => (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setActiveSubCategory(sub)}
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
+                    activeSubCategory === sub
+                      ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                      : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#9A5B32]'
+                  }`}
+                >
+                  {sub}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Big Batch Paste Card Grid */}

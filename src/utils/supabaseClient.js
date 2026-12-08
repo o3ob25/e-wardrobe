@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { MAIN_PROFILE_ID, normalizeProfilesList } from './profiles';
+import { ensureItemTaxonomy } from './taxonomy';
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -186,9 +187,10 @@ export async function migratePayloadImagesToCloud(
       nextInspos = updatedInspos;
     }
 
+    const taxonomyNormalized = ensureItemTaxonomy(item);
     nextItems.push({
-      ...item,
-      brand: typeof item.brand === 'string' ? item.brand.trim() : '',
+      ...taxonomyNormalized,
+      brand: typeof taxonomyNormalized.brand === 'string' ? taxonomyNormalized.brand.trim() : '',
       mainImage: nextMain,
       ...(nextOriginal ? { originalImage: nextOriginal } : {}),
       inspoImages: nextInspos,
@@ -283,6 +285,7 @@ export async function pushCloudWardrobe(
     wardrobeSeasonMode: migratedPayload.wardrobeSeasonMode || 'all',
     isAcIndoorMode: Boolean(migratedPayload.isAcIndoorMode),
     brandMigrationDone: Boolean(migratedPayload.brandMigrationDone),
+    taxonomyMigrationDone: Boolean(migratedPayload.taxonomyMigrationDone),
     pinnedItemIds: Array.isArray(migratedPayload.pinnedItemIds)
       ? migratedPayload.pinnedItemIds
       : [],

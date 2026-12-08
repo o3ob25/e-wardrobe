@@ -3,15 +3,15 @@ import { Shirt, Layers, Sparkles } from 'lucide-react';
 
 export default function MobileBottomNav({ activeTab, onChangeTab, canvasCount }) {
   const tabs = [
-    { id: 'wardrobe', label: '衣櫃清單', sub: 'Wardrobe', icon: Shirt },
-    { id: 'studio', label: '穿搭畫布', sub: 'Studio', icon: Layers, badge: canvasCount },
-    { id: 'ai', label: 'AI 造型', sub: 'AI Stylist', icon: Sparkles },
+    { id: 'wardrobe', label: '衣櫃清單', icon: Shirt },
+    { id: 'studio', label: '穿搭畫布', icon: Layers, badge: canvasCount },
+    { id: 'ai', label: 'AI 造型', icon: Sparkles },
   ];
 
   return (
     <nav
       aria-label="手機版主分頁導覽"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DCD8CF] grid grid-cols-3 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DCD8CF] grid grid-cols-3 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))]"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -21,7 +21,7 @@ export default function MobileBottomNav({ activeTab, onChangeTab, canvasCount })
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 active:scale-95 transition-all ${
+            className={`relative flex flex-col items-center justify-center gap-1 py-1 active:scale-95 transition-all ${
               isActive ? 'text-[#18181B]' : 'text-[#71717A]'
             }`}
           >
@@ -37,9 +37,6 @@ export default function MobileBottomNav({ activeTab, onChangeTab, canvasCount })
               )}
             </div>
             <span className="text-[11px] font-semibold leading-none">{tab.label}</span>
-            <span className="font-mono text-[8px] tracking-wider uppercase opacity-70 leading-none">
-              {tab.sub}
-            </span>
           </button>
         );
       })}

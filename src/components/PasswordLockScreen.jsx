@@ -36,9 +36,9 @@ export default function PasswordLockScreen({ onUnlock, passwordSource = 'env' })
       />
 
       {/* Top Editorial Registration Row */}
-      <header className="relative z-10 flex items-center justify-between text-[10px] font-mono tracking-[0.22em] text-[#71717A] uppercase">
-        <span>+ E-WARDROBE // PRIVATE ARCHIVE</span>
-        <span>ISSUE 26—27 · LOCKED</span>
+      <header className="relative z-10 flex items-center justify-between text-[10px] font-mono tracking-[0.16em] text-[#71717A]">
+        <span>+ E-WARDROBE // 私人衣櫃存取鎖</span>
+        <span>已上鎖</span>
       </header>
 
       {/* Center Minimalist 29CM Lock Card */}
@@ -48,8 +48,8 @@ export default function PasswordLockScreen({ onUnlock, passwordSource = 'env' })
             <div className="w-11 h-11 mx-auto border border-[#18181B] bg-[#FAF9F6] flex items-center justify-center">
               <Lock className="w-4 h-4 text-[#9A5B32]" />
             </div>
-            <p className="font-mono text-[9.5px] tracking-[0.26em] text-[#9A5B32] uppercase pt-1">
-              PRIVATE LOOKBOOK STUDIO
+            <p className="font-mono text-[9.5px] tracking-[0.18em] text-[#9A5B32] pt-1">
+              私人電子衣櫃工作室
             </p>
             <h1 className="text-2xl font-bold tracking-[0.22em] text-[#18181B]">
               E-WARDROBE
@@ -63,9 +63,9 @@ export default function PasswordLockScreen({ onUnlock, passwordSource = 'env' })
             <div className="space-y-1.5">
               <label
                 htmlFor="wardrobe-access-password"
-                className="block font-mono text-[10px] tracking-[0.16em] text-[#52525B] uppercase"
+                className="block text-[11px] font-semibold tracking-wide text-[#52525B]"
               >
-                ACCESS PASSWORD / PIN
+                存取密碼
               </label>
               <div className="relative">
                 <input
@@ -117,9 +117,9 @@ export default function PasswordLockScreen({ onUnlock, passwordSource = 'env' })
       </main>
 
       {/* Bottom Editorial Colophon */}
-      <footer className="relative z-10 flex items-center justify-between text-[9.5px] font-mono tracking-[0.2em] text-[#A1A1AA] uppercase">
-        <span>29CM EDITORIAL STUDIO</span>
-        <span>PERSONAL CLOUD SYNC</span>
+      <footer className="relative z-10 flex items-center justify-between text-[9.5px] font-mono tracking-[0.14em] text-[#A1A1AA]">
+        <span>29CM 造型工作室</span>
+        <span>私人雲端同步</span>
       </footer>
     </div>
   );

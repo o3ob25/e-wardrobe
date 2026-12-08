@@ -92,12 +92,12 @@ export default function TopNav({
               <h1 className="text-[15px] sm:text-xl font-bold tracking-[0.14em] sm:tracking-[0.2em] text-[#18181B] whitespace-nowrap">
                 E-WARDROBE
               </h1>
-              <span className="hidden 2xl:inline-block font-mono text-[10px] tracking-[0.16em] text-[#9A5B32] uppercase border border-[#9A5B32]/30 bg-[#F4EAE2]/60 px-1.5 py-0.5 whitespace-nowrap">
-                ARCHIVE · {String(itemCount).padStart(2, '0')}
+              <span className="hidden 2xl:inline-block font-mono text-[10px] tracking-[0.12em] text-[#9A5B32] border border-[#9A5B32]/30 bg-[#F4EAE2]/60 px-1.5 py-0.5 whitespace-nowrap">
+                藏品 · {String(itemCount).padStart(2, '0')} 件
               </span>
             </div>
-            <span className="hidden sm:block font-mono text-[9px] tracking-[0.22em] text-[#71717A] uppercase mt-1 whitespace-nowrap">
-              EDITORIAL LOOKBOOK STUDIO
+            <span className="hidden sm:block text-[9.5px] tracking-[0.14em] text-[#71717A] mt-1 whitespace-nowrap">
+              個人電子衣櫃及穿搭工作室
             </span>
           </div>
 
@@ -197,7 +197,7 @@ export default function TopNav({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#18181B] border border-[#18181B]/20 hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <Luggage className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
-            <span>旅行執篋 / Lookbook</span>
+            <span>旅行執篋／造型庫</span>
           </button>
 
           {/* Prominent JSON Backup & Restore Buttons */}
@@ -266,7 +266,7 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenLookbook}
-            aria-label="旅行執篋與 Lookbook"
+            aria-label="旅行執篋與造型庫"
             className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
           >
             <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
@@ -297,8 +297,8 @@ export default function TopNav({
             </span>
           </button>
         ) : (
-          <span className="font-mono text-[10px] tracking-[0.12em] text-[#71717A] uppercase">
-            ARCHIVE · {itemCount} 件單品
+          <span className="font-mono text-[10px] tracking-[0.12em] text-[#71717A]">
+            藏品 · {itemCount} 件單品
           </span>
         )}
         <div className="flex items-center gap-1.5 shrink-0">

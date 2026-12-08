@@ -12,6 +12,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
+import {
+  getSubCategoriesForMain,
+  getDefaultSubCategory,
+  inferSubCategoryForMain,
+  isValidSubCategory,
+} from '../utils/taxonomy';
 import { parseQuickImportText } from '../utils/textParser';
 import {
   processMainGarmentImage,
@@ -33,7 +39,7 @@ import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
 
 const SAMPLE_PASTE =
-  '品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
+  '品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
 
 export default function AddItemModal({
   profileId = MAIN_PROFILE_ID,
@@ -49,13 +55,26 @@ export default function AddItemModal({
   const [brand, setBrand] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('上衣');
+  const [subCategory, setSubCategory] = useState(getDefaultSubCategory('上衣'));
   const [color, setColor] = useState('');
   const [tempRange, setTempRange] = useState('15-24°C');
-  const [fit, setFit] = useState('Oversize');
+  const [fit, setFit] = useState('寬鬆剪裁');
   const [tagsText, setTagsText] = useState('');
   const [seasons, setSeasons] = useState(['summer', 'spring_autumn']);
   const [productUrl, setProductUrl] = useState('');
   const seasonsManuallyEditedRef = useRef(false);
+
+  const subCategoryOptions = getSubCategoriesForMain(category);
+
+  const handleCategoryChange = (nextMain) => {
+    setCategory(nextMain);
+    if (!isValidSubCategory(nextMain, subCategory)) {
+      const inferred = name.trim()
+        ? inferSubCategoryForMain(nextMain, { brand, name, fit })
+        : getDefaultSubCategory(nextMain);
+      setSubCategory(inferred);
+    }
+  };
 
   const [mainImage, setMainImage] = useState('');
   const [originalImage, setOriginalImage] = useState('');
@@ -82,6 +101,7 @@ export default function AddItemModal({
         brand,
         name,
         category,
+        sub_category: subCategory,
         fit,
         tempRange,
         tags: tagsText
@@ -90,7 +110,7 @@ export default function AddItemModal({
           .filter(Boolean),
       })
     );
-  }, [brand, name, category, fit, tempRange, tagsText]);
+  }, [brand, name, category, subCategory, fit, tempRange, tagsText]);
 
   const runVisionAutoFill = useCallback(
     async (imageSource, { manualTrigger = false } = {}) => {
@@ -112,7 +132,14 @@ export default function AddItemModal({
         });
         if (meta.brand) setBrand(meta.brand);
         if (meta.name) setName(meta.name);
-        if (meta.category) setCategory(meta.category);
+        if (meta.category) {
+          setCategory(meta.category);
+          if (meta.sub_category && isValidSubCategory(meta.category, meta.sub_category)) {
+            setSubCategory(meta.sub_category);
+          } else {
+            setSubCategory(inferSubCategoryForMain(meta.category, meta));
+          }
+        }
         if (meta.color) setColor(meta.color);
         if (meta.tempRange) setTempRange(meta.tempRange);
         if (meta.fit) setFit(meta.fit);
@@ -122,7 +149,7 @@ export default function AddItemModal({
         setImageNote('✨ Gemini Vision 已自動辨識並填滿單品資料與領口座標！');
         onNotify('✨ Gemini Vision 已自動看圖填表並標記領口座標！');
       } catch (err) {
-        const errMsg = err?.message || '請檢查 Gemini API Key 或網路連線';
+        const errMsg = err?.message || '請檢查 Gemini API Key 或網絡連線';
         if (manualTrigger) {
           setImageError(`AI 辨識填表失敗：${errMsg}`);
           onNotify(`⚠️ AI 辨識填表失敗：${errMsg}`, 'error');
@@ -346,7 +373,14 @@ export default function AddItemModal({
     const d = res.data;
     if (d.brand) setBrand(d.brand);
     if (d.name) setName(d.name);
-    if (d.category) setCategory(d.category);
+    if (d.category) {
+      setCategory(d.category);
+      if (d.sub_category && isValidSubCategory(d.category, d.sub_category)) {
+        setSubCategory(d.sub_category);
+      } else {
+        setSubCategory(inferSubCategoryForMain(d.category, d));
+      }
+    }
     if (d.color) setColor(d.color);
     if (d.tempRange) setTempRange(d.tempRange);
     if (d.fit) setFit(d.fit);
@@ -378,16 +412,32 @@ export default function AddItemModal({
       .map((t) => t.trim())
       .filter(Boolean);
 
+    const resolvedSub = isValidSubCategory(category, subCategory)
+      ? subCategory
+      : inferSubCategoryForMain(category, { brand, name, fit, tags });
+
     const newItem = {
       id: `item-${Date.now()}`,
       brand: brand.trim(),
       name: name.trim(),
       category,
+      sub_category: resolvedSub,
       color: color.trim() || '未指定',
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
       tags: tags.length > 0 ? tags : ['韓系日常'],
-      seasons: seasons.length > 0 ? seasons : inferDefaultSeasons({ name, category, fit, tempRange, tags }),
+      seasons:
+        seasons.length > 0
+          ? seasons
+          : inferDefaultSeasons({
+              brand,
+              name,
+              category,
+              sub_category: resolvedSub,
+              fit,
+              tempRange,
+              tags,
+            }),
       productUrl: productUrl.trim(),
       mainImage,
       ...(originalImage || mainImage ? { originalImage: originalImage || mainImage } : {}),
@@ -406,6 +456,7 @@ export default function AddItemModal({
     brand,
     name: name || '新單品',
     category,
+    sub_category: subCategory,
     color: color || '米白',
     tags: [],
   };
@@ -426,8 +477,8 @@ export default function AddItemModal({
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between shrink-0">
           <div>
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-              ADD TO ARCHIVE // CTRL+V IMAGE AUTO-FILL
+            <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+              單品入庫 // 支援 CTRL + V 貼圖及 AI 自動填表
             </p>
             <h3 className="text-base font-bold text-[#18181B]">新增衣櫃單品</h3>
           </div>
@@ -463,7 +514,7 @@ export default function AddItemModal({
               rows={2}
               value={quickText}
               onChange={(e) => setQuickText(e.target.value)}
-              placeholder="品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/"
+              placeholder="品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/"
               className="w-full p-2 text-xs bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono leading-relaxed"
             />
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -706,12 +757,16 @@ export default function AddItemModal({
                 />
               </div>
 
+              {/* Linked 2-Tier Category Dropdowns */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">分類</label>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    主分類 *
+                  </label>
                   <select
+                    aria-label="主分類"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                   >
                     {ITEM_CATEGORIES.map((cat) => (
@@ -723,6 +778,26 @@ export default function AddItemModal({
                 </div>
 
                 <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    細分類 *
+                  </label>
+                  <select
+                    aria-label="細分類"
+                    value={subCategory}
+                    onChange={(e) => setSubCategory(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                  >
+                    {subCategoryOptions.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
                   <label className="block text-[11px] font-semibold text-[#18181B] mb-1">顏色</label>
                   <input
                     type="text"
@@ -732,9 +807,7 @@ export default function AddItemModal({
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#18181B] mb-1">適溫範圍</label>
                   <input
@@ -745,17 +818,17 @@ export default function AddItemModal({
                     className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">版型剪裁</label>
-                  <input
-                    type="text"
-                    value={fit}
-                    onChange={(e) => setFit(e.target.value)}
-                    placeholder="例：XL 寬鬆、闊腳打褶"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">版型剪裁</label>
+                <input
+                  type="text"
+                  value={fit}
+                  onChange={(e) => setFit(e.target.value)}
+                  placeholder="例：XL 寬鬆、闊腳打褶"
+                  className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                />
               </div>
 
               <div>
@@ -801,7 +874,7 @@ export default function AddItemModal({
 
               <div>
                 <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                  商品購買連結 (Product Link，選填)
+                  商品購買連結（選填）
                 </label>
                 <input
                   type="url"

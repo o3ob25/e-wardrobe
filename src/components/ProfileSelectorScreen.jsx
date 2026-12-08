@@ -95,8 +95,8 @@ export default function ProfileSelectorScreen({
           <span className="text-sm sm:text-base font-bold tracking-[0.22em] text-[#18181B]">
             E-WARDROBE
           </span>
-          <span className="hidden sm:inline font-mono text-[9.5px] tracking-[0.2em] text-[#71717A] uppercase">
-            // MULTI-PROFILE ARCHIVE
+          <span className="hidden sm:inline font-mono text-[9.5px] tracking-[0.14em] text-[#71717A]">
+            // 多人獨立衣櫃
           </span>
         </div>
 
@@ -128,8 +128,8 @@ export default function ProfileSelectorScreen({
       {/* Center Netflix-Style Profile Selection Stage */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 sm:py-12 max-w-4xl w-full mx-auto">
         <div className="text-center mb-8 sm:mb-10 space-y-2 animate-editorial-in">
-          <p className="font-mono text-[10px] tracking-[0.26em] text-[#9A5B32] uppercase">
-            WHO&apos;S STYLING TODAY
+          <p className="font-mono text-[10px] tracking-[0.16em] text-[#9A5B32]">
+            今日穿搭使用者
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-[0.12em] text-[#18181B]">
             選擇衣櫃
@@ -177,8 +177,8 @@ export default function ProfileSelectorScreen({
 
                     {/* Main Wardrobe Badge */}
                     {profile.isMain && (
-                      <span className="absolute top-3 right-2.5 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 font-mono text-[8.5px] tracking-[0.14em] text-[#7C4421] uppercase">
-                        MAIN
+                      <span className="absolute top-3 right-2.5 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[9px] font-semibold tracking-wide text-[#7C4421]">
+                        主衣櫃
                       </span>
                     )}
 
@@ -190,8 +190,8 @@ export default function ProfileSelectorScreen({
                       {monogram}
                     </div>
 
-                    <span className="mt-2 font-mono text-[9px] tracking-[0.18em] text-[#A1A1AA] uppercase">
-                      {profile.isMain ? 'ARCHIVE 01' : 'PERSONAL'}
+                    <span className="mt-2 text-[9.5px] tracking-[0.14em] text-[#A1A1AA]">
+                      {profile.isMain ? '衣櫃 01' : '個人衣櫃'}
                     </span>
 
                     {/* Manage overlay for custom profiles */}
@@ -248,8 +248,8 @@ export default function ProfileSelectorScreen({
               <div className="w-12 h-12 rounded-full border border-[#D8D4CB] group-hover:border-[#9A5B32] group-hover:bg-[#F4EAE2] flex items-center justify-center transition-colors">
                 <Plus className="w-5 h-5 text-[#52525B] group-hover:text-[#9A5B32]" />
               </div>
-              <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A] uppercase">
-                ADD PROFILE
+              <span className="text-[10px] tracking-[0.12em] text-[#71717A]">
+                建立衣櫃
               </span>
             </button>
             <span className="mt-3 text-sm font-semibold text-[#52525B] group-hover:text-[#18181B] transition-colors">
@@ -287,12 +287,12 @@ export default function ProfileSelectorScreen({
       </main>
 
       {/* Bottom Colophon */}
-      <footer className="relative z-10 flex items-center justify-between text-[9.5px] font-mono tracking-[0.2em] text-[#A1A1AA] uppercase pt-4">
+      <footer className="relative z-10 flex items-center justify-between text-[9.5px] font-mono tracking-[0.14em] text-[#A1A1AA] pt-4">
         <span className="inline-flex items-center gap-1">
           <Shield className="w-3 h-3 text-[#9A5B32]" />
-          ISOLATED PROFILES &amp; STORAGE FOLDERS
+          獨立衣櫃資料列與雲端圖片資料夾
         </span>
-        <span>29CM EDITORIAL STUDIO</span>
+        <span>29CM 造型工作室</span>
       </footer>
 
       {/* Modal 1: Add New Profile */}
@@ -310,8 +310,8 @@ export default function ProfileSelectorScreen({
           >
             <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
               <div>
-                <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-                  NEW PROFILE
+                <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+                  建立新衣櫃
                 </p>
                 <h2 className="text-sm font-bold text-[#18181B]">新增使用者獨立衣櫃</h2>
               </div>
@@ -402,8 +402,8 @@ export default function ProfileSelectorScreen({
           >
             <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
               <div>
-                <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-                  EDIT PROFILE
+                <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+                  編輯使用者
                 </p>
                 <h2 className="text-sm font-bold text-[#18181B]">修改使用者資料</h2>
               </div>
@@ -488,8 +488,8 @@ export default function ProfileSelectorScreen({
             className="w-full max-w-sm bg-white border border-[#18181B] shadow-float p-5 space-y-4 animate-editorial-in"
           >
             <div>
-              <p className="font-mono text-[9.5px] tracking-[0.2em] text-red-600 uppercase">
-                DELETE PROFILE
+              <p className="font-mono text-[9.5px] tracking-[0.16em] text-red-600">
+                刪除使用者
               </p>
               <h2 className="text-sm font-bold text-[#18181B] mt-0.5">
                 確定刪除「{deletingProfile.name}」的獨立衣櫃？

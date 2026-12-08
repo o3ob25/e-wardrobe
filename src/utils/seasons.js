@@ -23,16 +23,16 @@ export const WARDROBE_SEASON_MODES = [
 
 export const VALID_SEASON_MODES = new Set(WARDROBE_SEASON_MODES.map((m) => m.id));
 
-const SHORTS_PATTERN = /短褲|shorts|五分褲|半褲|bermuda|七分褲/i;
-const BASIC_TEE_PATTERN = /(^|\s)(tee|t-shirt|t恤|短袖tee|素tee|圓領tee|白tee|黑tee)(\s|$)|t恤|t-shirt|短袖上衣|短袖/i;
+const SHORTS_PATTERN = /短褲|shorts|五分褲|及膝褲|半褲|bermuda|七分褲/i;
+const BASIC_TEE_PATTERN = /(^|\s)(tee|t-shirt|t恤|t裇|短袖tee|素tee|圓領tee|白tee|黑tee)(\s|$)|t恤|t裇|t-shirt|短袖上衣|短袖/i;
 const SHORT_SLEEVE_TEE_PATTERN =
-  /(^|[\s/／\-\u4e00-\u9fff])(tee|t-shirt|t恤)(?=$|[\s/／\-\u4e00-\u9fff])|短袖\s*tee|圓領短袖|印花短袖|短袖上衣|素色打底|打底衣/i;
+  /(^|[\s/／\-\u4e00-\u9fff])(tee|t-shirt|t恤|t裇)(?=$|[\s/／\-\u4e00-\u9fff])|短袖\s*tee|短袖\s*t\s*裇|圓領短袖|印花短袖|短袖上衣|素色打底|打底衣/i;
 const LONG_SLEEVE_PATTERN = /長袖|long\s*sleeve|l\/s/i;
-const BUTTON_SHIRT_EXCLUDE_PATTERN = /裇衫|襯衫|oxford|牛津|overshirt|polo|開衫|cardigan/i;
+const BUTTON_SHIRT_EXCLUDE_PATTERN = /裇衫|襯衫|oxford|牛津|overshirt|polo|開襟|開衫|cardigan/i;
 const HEAVY_FALL_WINTER_PATTERN =
   /皮褸|皮革|leather|西裝外套|西裝褸|suit jacket|blazer|大衣|羽絨|棉服|風衣|毛衣|針織|冷衫|knit|sweater|cardigan|pullover|衛衣|hoodie|長袖連帽|運動外套|track jacket/i;
 const ULTRA_LIGHT_OUTER_PATTERN =
-  /防曬|亞麻|linen|薄襯衫外套|薄外搭|薄風褸|輕薄外套|mesh|網眼|夏/i;
+  /防曬|亞麻|linen|薄裇衫外套|薄襯衫外套|薄外搭|薄風褸|輕薄外套|mesh|網眼|夏/i;
 
 /**
  * Checks whether a bottom garment is shorts (for 175cm mannequin knee-length proportion
@@ -40,6 +40,7 @@ const ULTRA_LIGHT_OUTER_PATTERN =
  */
 export function isShortsItem(item) {
   if (!item || item.category !== '下身') return false;
+  if (item.sub_category === '短褲／及膝褲') return true;
   const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
   return SHORTS_PATTERN.test(text);
 }
@@ -50,6 +51,15 @@ export function isShortsItem(item) {
  */
 export function isShortSleeveTeeItem(item) {
   if (!item || item.category !== '上衣') return false;
+  if (item.sub_category === '短袖 T 裇') return true;
+  if (
+    item.sub_category &&
+    ['長袖 T 裇', '短袖裇衫', '長袖裇衫', 'Polo 裇', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(
+      item.sub_category
+    )
+  ) {
+    return false;
+  }
   const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
   if (HEAVY_FALL_WINTER_PATTERN.test(text)) return false;
   if (BUTTON_SHIRT_EXCLUDE_PATTERN.test(text)) return false;
@@ -62,16 +72,25 @@ export function isShortSleeveTeeItem(item) {
 }
 
 /**
- * Checks whether a top garment qualifies as an inner Base Layer (短袖 Tee、素色打底衣、薄長袖 Tee).
+ * Checks whether a top garment qualifies as an inner Base Layer (短袖 T 裇、素色打底衣、長袖 T 裇).
  */
 export function isBaseLayerTopItem(item) {
   if (!item || item.category !== '上衣') return false;
+  if (item.sub_category === '短袖 T 裇' || item.sub_category === '長袖 T 裇') return true;
   if (isShortSleeveTeeItem(item)) return true;
+  if (
+    item.sub_category &&
+    ['短袖裇衫', '長袖裇衫', 'Polo 裇', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(
+      item.sub_category
+    )
+  ) {
+    return false;
+  }
   const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
   if (HEAVY_FALL_WINTER_PATTERN.test(text) || BUTTON_SHIRT_EXCLUDE_PATTERN.test(text)) {
     return false;
   }
-  return /打底|薄長袖|長袖\s*tee|long\s*sleeve\s*tee|l\/s\s*tee/i.test(text);
+  return /打底|薄長袖|長袖\s*(tee|t\s*裇|t\s*恤)|long\s*sleeve\s*tee|l\/s\s*tee/i.test(text);
 }
 
 /**
@@ -79,34 +98,47 @@ export function isBaseLayerTopItem(item) {
  */
 export function isLightSummerLayerItem(item) {
   if (!item) return false;
+  if (item.category === '上衣' && item.sub_category === '長袖裇衫') {
+    const text = `${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
+    return !/厚|絨|法蘭絨|flannel|燈芯絨|corduroy/i.test(text);
+  }
   const text = `${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
   if (/皮褸|皮革|leather|羽絨|大衣|羊毛|wool|冷衫|針織|麻花|knit|sweater|衛衣|西裝外套|suit jacket|blazer/i.test(text)) {
     return false;
   }
   if (item.category === '外套') {
-    return /overshirt|襯衫外套|薄|防曬|亞麻|linen|輕薄|風褸|尼龍|nylon|夏/i.test(text);
+    return /overshirt|裇衫外套|襯衫外套|薄|防曬|亞麻|linen|輕薄|風褸|尼龍|nylon|夏/i.test(text);
   }
   if (item.category === '上衣') {
-    return /oxford|裇衫|襯衫|shirt|overshirt|格仔/i.test(text) && !/短袖|tee|t恤|背心/i.test(text);
+    return /oxford|裇衫|襯衫|shirt|overshirt|格仔/i.test(text) && !/短袖|tee|t恤|t裇|背心/i.test(text);
   }
   return false;
 }
 
 /**
  * Infers sensible default seasons for existing or newly created items:
- * - 鞋履、袋/配件、基本款 Tee -> ♾️ 四季
- * - 短褲 / 背心 -> ☀️ 夏
- * - 厚外套、西裝、皮褸、針織 / 冷衫 -> 🍂 春秋 + ❄️ 冬
- * - 薄裇衫與一般長褲 -> ☀️ 夏 + 🍂 春秋
+ * - 鞋履（拖鞋／涼鞋除外）、袋款、配飾、基本款 T 裇 -> ♾️ 四季
+ * - 短褲／及膝褲、短袖裇衫、拖鞋／涼鞋、背心 -> ☀️ 夏
+ * - 厚外套、西裝、皮褸、針織／毛衣、連帽衛衣 -> 🍂 春秋 + ❄️ 冬
+ * - 長袖裇衫、Polo 裇與一般長褲 -> ☀️ 夏 + 🍂 春秋
  */
 export function inferDefaultSeasons(item) {
   if (!item) return ['all_season'];
 
   const category = item.category || '';
+  const sub = item.sub_category || '';
   const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${item.tempRange || ''} ${(item.tags || []).join(' ')}`;
 
-  // Shoes & accessories / bags -> all_season
-  if (category === '鞋履' || category === '配件') {
+  // Shoes: sandals/slippers -> summer; others -> all_season
+  if (category === '鞋履') {
+    if (sub === '拖鞋／涼鞋' || /拖鞋|涼鞋|sandal|slipper/i.test(text)) {
+      return ['summer'];
+    }
+    return ['all_season'];
+  }
+
+  // Bags & Accessories -> all_season
+  if (category === '袋款' || category === '配飾' || category === '配件') {
     return ['all_season'];
   }
 
@@ -115,17 +147,20 @@ export function inferDefaultSeasons(item) {
     return ['summer'];
   }
 
-  // Sleeveless tank tops -> summer
-  if (category === '上衣' && /背心|tank|無袖/i.test(text)) {
+  // Short-sleeve shirt or sleeveless tank -> summer
+  if (category === '上衣' && (sub === '短袖裇衫' || /背心|tank|無袖/i.test(text))) {
     return ['summer'];
   }
 
   // Basic Tees -> all_season (as requested)
-  if (category === '上衣' && BASIC_TEE_PATTERN.test(text) && !/針織|冷衫|knit|毛衣/i.test(text)) {
+  if (
+    category === '上衣' &&
+    (sub === '短袖 T 裇' || sub === '長袖 T 裇' || (BASIC_TEE_PATTERN.test(text) && !/針織|冷衫|knit|毛衣|衛衣/i.test(text)))
+  ) {
     return ['all_season'];
   }
 
-  // Heavy outerwear, suit jackets, leather jackets, knits/sweaters -> spring_autumn + winter
+  // Heavy outerwear, suit jackets, leather jackets, knits/sweaters, hoodies -> spring_autumn + winter
   if (category === '外套') {
     if (ULTRA_LIGHT_OUTER_PATTERN.test(text) && !/皮褸|西裝|羽絨|大衣/i.test(text)) {
       return ['summer', 'spring_autumn'];
@@ -133,11 +168,11 @@ export function inferDefaultSeasons(item) {
     return ['spring_autumn', 'winter'];
   }
 
-  if (HEAVY_FALL_WINTER_PATTERN.test(text)) {
+  if (sub === '針織衫／毛衣' || sub === '連帽衛衣／衛衣' || HEAVY_FALL_WINTER_PATTERN.test(text)) {
     return ['spring_autumn', 'winter'];
   }
 
-  // Light shirts & everyday trousers -> summer + spring_autumn
+  // Light shirts, Polo, & everyday trousers -> summer + spring_autumn
   if (category === '上衣' || category === '下身') {
     return ['summer', 'spring_autumn'];
   }

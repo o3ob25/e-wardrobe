@@ -282,9 +282,9 @@ export default function CanvasStudio({
   };
 
   const modeLabelMap = {
-    flatlay: 'FLAT-LAY',
-    editorialOffset: '29CM OFFSET',
-    proportion: '175CM RATIO',
+    flatlay: '自由平鋪',
+    editorialOffset: '29CM 錯位平鋪',
+    proportion: '175cm 比例參考線',
   };
 
   return (
@@ -294,8 +294,8 @@ export default function CanvasStudio({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div>
-              <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#71717A] uppercase">
-                02 // STYLING CANVAS
+              <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
+                02 // 穿搭畫布工作室
               </p>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold tracking-wide text-[#18181B]">視覺穿搭畫布</h2>
@@ -413,22 +413,22 @@ export default function CanvasStudio({
           }`}
         >
           {/* Magazine Registration Marks & Editorial Colophon */}
-          <div className="pointer-events-none absolute top-2.5 left-3 z-20 flex items-center gap-2 font-mono text-[9px] tracking-[0.18em] text-[#A1A1AA] uppercase">
-            <span>+ E-WARDROBE // {modeLabelMap[canvasMode] || 'FLAT-LAY'}</span>
+          <div className="pointer-events-none absolute top-2.5 left-3 z-20 flex items-center gap-2 font-mono text-[9px] tracking-[0.14em] text-[#A1A1AA]">
+            <span>+ E-WARDROBE // {modeLabelMap[canvasMode] || '自由平鋪'}</span>
           </div>
-          <div className="pointer-events-none absolute top-2.5 right-3 z-20 font-mono text-[9px] tracking-[0.16em] text-[#A1A1AA] uppercase">
-            {weather?.cityName || 'HK'} · {weather?.temp ?? 18}°C / {weather?.humidity ?? 70}%
+          <div className="pointer-events-none absolute top-2.5 right-3 z-20 font-mono text-[9px] tracking-[0.14em] text-[#A1A1AA]">
+            {weather?.cityName || '香港'} · {weather?.temp ?? 18}°C / {weather?.humidity ?? 70}%
           </div>
-          <div className="pointer-events-none absolute bottom-2 left-3 z-20 font-mono text-[9px] tracking-[0.2em] text-[#C2BEB5] uppercase">
-            29CM EDITORIAL STUDIO · DRAG OR SCROLL TO SCALE
+          <div className="pointer-events-none absolute bottom-2 left-3 z-20 font-mono text-[9px] tracking-[0.14em] text-[#C2BEB5]">
+            29CM 造型畫布 · 拖拉移位或滾輪縮放
           </div>
 
           {/* Empty Canvas Editorial Prompt */}
           {canvasItems.length === 0 && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
               <div className="border border-dashed border-[#D4CFC5] bg-white/85 px-6 py-5 max-w-xs">
-                <p className="font-mono text-[10px] tracking-[0.2em] text-[#9A5B32] uppercase mb-1.5">
-                  EMPTY LOOKBOOK CANVAS
+                <p className="font-mono text-[10px] tracking-[0.16em] text-[#9A5B32] mb-1.5">
+                  空白穿搭畫布
                 </p>
                 <p className="text-xs font-medium text-[#18181B] mb-1">
                   從左側衣櫃點擊「加入畫布」開始拼貼

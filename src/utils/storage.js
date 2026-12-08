@@ -13,6 +13,10 @@ import {
   migrateItemsBrandSplit,
   splitBrandFromItemName,
 } from './brands';
+import {
+  ensureItemTaxonomy,
+  migrateItemsTaxonomy,
+} from './taxonomy';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -102,7 +106,9 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
   return {
     version: 1,
     items: isMain
-      ? migrateItemsBrandSplit(ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS)).items
+      ? migrateItemsTaxonomy(
+          migrateItemsBrandSplit(ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS)).items
+        ).items
       : [],
     savedOotds: isMain ? DEFAULT_SAVED_OOTDS : [],
     trips: isMain
@@ -136,6 +142,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     wardrobeSeasonMode: 'all',
     isAcIndoorMode: false,
     brandMigrationDone: true,
+    taxonomyMigrationDone: true,
     pinnedItemIds: [],
     dismissedSeedNames: [],
     updatedAt: new Date().toISOString(),
@@ -173,16 +180,21 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
 
     // One-time brand/name auto-split migration for existing localStorage data
     const alreadyBrandMigrated = Boolean(parsed.brandMigrationDone);
-    let finalItems = seasonedItems;
+    let brandProcessedItems = seasonedItems;
     let brandSplitCount = 0;
 
     if (!alreadyBrandMigrated) {
       const migrated = migrateItemsBrandSplit(seasonedItems);
-      finalItems = migrated.items;
+      brandProcessedItems = migrated.items;
       brandSplitCount = migrated.splitCount;
     } else {
-      finalItems = seasonedItems.map(ensureItemBrandField);
+      brandProcessedItems = seasonedItems.map(ensureItemBrandField);
     }
+
+    // Automatic 2-tier taxonomy migration (fills missing `sub_category` & splits legacy `配件` -> `袋款`/`配飾`)
+    const { items: finalItems, migratedCount: taxonomyMigratedCount } =
+      migrateItemsTaxonomy(brandProcessedItems);
+    const alreadyTaxonomyMigrated = Boolean(parsed.taxonomyMigrationDone);
 
     const hydrated = {
       ...defaults,
@@ -212,13 +224,19 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
         : 'all',
       isAcIndoorMode: Boolean(parsed.isAcIndoorMode),
       brandMigrationDone: true,
+      taxonomyMigrationDone: true,
       pinnedItemIds: Array.isArray(parsed.pinnedItemIds)
         ? parsed.pinnedItemIds.map(String)
         : [],
       dismissedSeedNames,
     };
 
-    if (addedCount > 0 || !alreadyBrandMigrated) {
+    if (
+      addedCount > 0 ||
+      !alreadyBrandMigrated ||
+      !alreadyTaxonomyMigrated ||
+      taxonomyMigratedCount > 0
+    ) {
       saveAppData(hydrated, profileId);
     }
 
@@ -226,6 +244,7 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       ...hydrated,
       _newlySeededCount: addedCount,
       _brandSplitCount: brandSplitCount,
+      _taxonomyMigratedCount: taxonomyMigratedCount,
     };
   } catch (err) {
     console.warn('[E-WARDROBE] Failed to read localStorage, falling back to defaults:', err);
@@ -283,6 +302,7 @@ export function exportBackupJson(data, profileMeta = null) {
         : 'all',
       isAcIndoorMode: Boolean(data.isAcIndoorMode),
       brandMigrationDone: Boolean(data.brandMigrationDone),
+      taxonomyMigrationDone: Boolean(data.taxonomyMigrationDone),
       pinnedItemIds: Array.isArray(data.pinnedItemIds) ? data.pinnedItemIds : [],
       dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
         ? data.dismissedSeedNames
@@ -312,32 +332,35 @@ export function parseBackupJson(rawText) {
   }
 
   const sanitizedItems = ensureItemsHaveSeasons(
-    source.items.map((item, idx) => ({
-      id: item.id || `imported-${Date.now()}-${idx}`,
-      brand: typeof item.brand === 'string' ? item.brand.trim() : '',
-      name: String(item.name || '未命名單品'),
-      category: ['外套', '上衣', '下身', '鞋履', '配件'].includes(item.category)
-        ? item.category
-        : '上衣',
-      color: String(item.color || '未指定'),
-      tempRange: String(item.tempRange || '全年'),
-      fit: String(item.fit || '標準'),
-      tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
-      ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
-      productUrl: String(item.productUrl || ''),
-      mainImage: String(item.mainImage || ''),
-      ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
-      inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
-      ...(item.collarAnchor &&
-      typeof item.collarAnchor.x === 'number' &&
-      typeof item.collarAnchor.y === 'number'
-        ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
-        : {}),
-      ...(typeof item.shoulderWidthRatio === 'number'
-        ? { shoulderWidthRatio: item.shoulderWidthRatio }
-        : {}),
-      ...(item.createdAt ? { createdAt: item.createdAt } : {}),
-    }))
+    source.items.map((item, idx) =>
+      ensureItemTaxonomy({
+        id: item.id || `imported-${Date.now()}-${idx}`,
+        brand: typeof item.brand === 'string' ? item.brand.trim() : '',
+        name: String(item.name || '未命名單品'),
+        category: typeof item.category === 'string' ? item.category : '上衣',
+        ...(typeof item.sub_category === 'string' && item.sub_category.trim()
+          ? { sub_category: item.sub_category.trim() }
+          : {}),
+        color: String(item.color || '未指定'),
+        tempRange: String(item.tempRange || '全年'),
+        fit: String(item.fit || '標準'),
+        tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+        ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
+        productUrl: String(item.productUrl || ''),
+        mainImage: String(item.mainImage || ''),
+        ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
+        inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
+        ...(item.collarAnchor &&
+        typeof item.collarAnchor.x === 'number' &&
+        typeof item.collarAnchor.y === 'number'
+          ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
+          : {}),
+        ...(typeof item.shoulderWidthRatio === 'number'
+          ? { shoulderWidthRatio: item.shoulderWidthRatio }
+          : {}),
+        ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+      })
+    )
   );
 
   return {
@@ -364,6 +387,7 @@ export function parseBackupJson(rawText) {
     isAcIndoorMode: Boolean(source.isAcIndoorMode),
     brandMigrationDone:
       typeof source.brandMigrationDone === 'boolean' ? source.brandMigrationDone : true,
+    taxonomyMigrationDone: true,
     pinnedItemIds: Array.isArray(source.pinnedItemIds)
       ? source.pinnedItemIds.map(String)
       : [],

@@ -44,8 +44,8 @@ export default function SaveOotdModal({
       >
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
           <div>
-            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase">
-              SAVE LOOKBOOK ENTRY
+            <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+              儲存常用造型
             </p>
             <h3 className="text-sm font-bold text-[#18181B]">
               儲存目前畫布為常用 OOTD（{canvasCount} 件單品）
@@ -114,7 +114,7 @@ export default function SaveOotdModal({
               className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
-              <span>儲存到 Lookbook</span>
+              <span>儲存至造型庫</span>
             </button>
           </div>
         </form>
