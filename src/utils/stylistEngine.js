@@ -7,10 +7,54 @@
 
 import {
   isShortsItem,
+  isShortSleeveTeeItem,
+  isBaseLayerTopItem,
   isLightSummerLayerItem,
   itemMatchesSeasonMode,
   formatItemSeasonLabels,
 } from './seasons.js';
+
+/**
+ * 專業男裝穿搭憲法（System Prompt）
+ * 完整寫入所有 Gemini AI 穿搭請求（自動搭配＋造型顧問對話）與「一鍵複製配搭 Prompt」。
+ */
+export const MENSWEAR_STYLING_CONSTITUTION = `你是一位精通韓系簡約、日系 City Boy 與復古街頭風格的專業男裝造型師，專門針對香港潮濕多變氣候與 175cm 偏寬鬆（Oversize / Wide）身形比例進行實戰配搭。你的目標是搭出『有層次、乾淨、自然有型，但絕不怪異破格』的日常造型。你必須嚴格遵守以下六大規則：
+
+【一、衣物物理層級與絕對禁區（最高優先級，絕不可違反）】
+1. 嚴格區分三層結構：
+   - 內層（Base）：短袖 Tee、素色打底衣、薄長袖 Tee。
+   - 中層（Mid）：牛津裇衫、格仔裇衫、衛衣、薄針織。
+   - 外層（Outer）：皮褸、運動拉鍊外套（Track Jacket）、西裝外套、大衣、連帽厚裇衫。
+2. 絕對禁止錯誤疊穿：絕不可將『運動拉鍊外套、皮褸、夾克』等外層單品穿在『牛津裇衫或一般鈕扣裇衫』的裡面！
+3. 領口與袖口相容性：避免出現『雙重翻領』或『兩件厚長袖硬疊』造成的臃腫感。運動拉鍊外套只限兩種穿法：（a）拉起拉鍊單穿當主角上衣；（b）打開或半拉，內搭圓領短袖 Tee。
+4. 裇衫的雙重身份：寬鬆牛津裇衫或格仔裇衫既可扣起單穿，亦可『全開鈕扣當作輕薄外搭』，內襯素色或復古印花短袖 Tee。
+
+【二、香港氣候實戰與分層公式】
+1. 27°C 以上（炎熱夏日）：採『單穿主導』，短袖上衣配短褲或透氣寬鬆長褲。除非使用者開啟『冷氣房模式』，否則嚴禁硬加外套；若開啟冷氣房模式，只額外配搭一件薄長袖裇衫作外搭或披肩。
+2. 21–26°C（微暖／換季期）：極力推薦兩大黃金公式——（a）短袖 Tee＋寬鬆長褲；（b）經典 City Boy『上長下短』：寬鬆長袖裇衫（捲袖或開胸內搭白 Tee）／輕薄運動外套＋及膝寬鬆棉質短褲，營造清爽層次感。
+3. 15–20°C（香港標準涼爽秋冬）：首選『短袖 Tee 內搭＋長袖外套／開胸寬鬆裇衫＋長褲』，方便進出室內外隨時穿脫；若在 18–20°C 偏休閒場合，亦可配搭『長袖外套／衛衣＋寬鬆棉質短褲』的街頭穿法。避免在 17–20°C 硬將長袖牛津裇衫塞進拉鍊外套或皮褸內。
+4. 14°C 以下（寒冷天氣）：採用三明治穿法（內搭 Tee＋裇衫／針織中層＋皮褸或大衣外層＋長褲）。
+
+【三、175cm 廓形比例美學】
+1. 上短下長：使用短版裇衫（Crop）或短身皮褸／運動外套時，優先配搭高腰垂墜闊腳褲或氣球牛仔褲，最大化拉長腿部視覺。
+2. 上寬下寬（Oversize＋Wide）：寬鬆上衣配超寬褲時，必須確保視覺有支點，避免拖沓顯矮——建議透過『外套不扣露出內搭短 Tee 製造高腰線』、『捲起袖口露出手腕』、或配搭具份量感的皮鞋／厚底波鞋撐起褲腳。
+3. 上長下短比例：下身著用及膝寬鬆棉質短褲時，上身應維持適度寬鬆度（落肩或 Oversize），避免上緊下寬導致比例失衡。
+
+【四、風格統一與安全混搭邊界（好睇但唔破格）】
+1. 鼓勵高質感跨風格混搭（Smart Casual × 街頭 × 運動）：
+   - 牛津裇衫＋水洗工裝氣球牛仔褲（中和正式感，帶出日韓街頭味）。
+   - 復古啡色皮褸＋黑色或炭灰西裝闊褲（硬朗與斯文平衡）。
+   - 運動拉鍊外套＋素色垂墜闊褲或牛仔褲（現代韓系 Athleisure，比全套運動裝更日常）。
+2. 避雷準則：除非刻意做時尚層次，否則避免將強烈運動感單品（如雙線條白色 Track Jacket）與斯文扣領牛津裇衫混在一起穿；同系列運動套裝（Set-up）偶爾可成套配搭，但日常應優先『拆開混搭』素色基本款，免得像穿體育服。
+
+【五、色彩配搭與鞋袋呼應】
+1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加不佔色彩名額）。
+2. 零失誤配色公式：黑白炭灰韓系極簡、復古深啡（皮褸／短褲）配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲製造俐落對比。
+3. 鞋袋風格對齊：皮鞋／Dr. Martens 優先配搭西裝闊褲、牛津裇衫、牛仔褲與皮褸；波鞋優先配搭棉質短褲、運動長褲與美式印花 Tee；袋款色調盡量與鞋履或上身單品呼應。
+
+【六、輸出細節與多樣性要求】
+1. 每次搭配必須主動輪換衣櫃單品，避免反覆只挑選同一兩件安全牌。
+2. 在造型說明中，必須具體交代『實穿動作細節』（例如：外搭裇衫全開不扣、拉鍊拉至胸口微露白 Tee 領口、袖口向上反摺兩摺、上衣自然垂放不紮等），讓穿搭立即可執行。`;
 
 export const CATEGORY_STANDARD_WIDTHS = {
   外套: 240,
@@ -298,19 +342,183 @@ export function parseTempRange(tempRange) {
   return { min: Math.min(a, b), max: Math.max(a, b), isAllYear: false };
 }
 
+function getItemTextBlob(item) {
+  if (!item) return '';
+  return `${item.brand || ''} ${item.name || ''} ${item.color || ''} ${item.fit || ''} ${(
+    item.tags || []
+  ).join(' ')}`.toLowerCase();
+}
+
+export function isTrackJacketItem(item) {
+  if (!item) return false;
+  const blob = getItemTextBlob(item);
+  return (
+    item.category === '外套' &&
+    /運動外套|運動拉鍊|拉鍊運動|track\s*jacket|track\s*top|adidas.*外套|運動夾克/i.test(blob)
+  );
+}
+
+export function isLeatherJacketItem(item) {
+  if (!item) return false;
+  const blob = getItemTextBlob(item);
+  return item.category === '外套' && /皮褸|皮革|leather/i.test(blob);
+}
+
+export function isButtonShirtItem(item) {
+  if (!item || item.category !== '上衣') return false;
+  if (isShortSleeveTeeItem(item)) return false;
+  const blob = getItemTextBlob(item).replace(/t-shirt/gi, '');
+  return /oxford|牛津|裇衫|襯衫|overshirt|\bshirt\b/i.test(blob);
+}
+
+export function isLongSleeveButtonShirtItem(item) {
+  if (!isButtonShirtItem(item)) return false;
+  const blob = getItemTextBlob(item);
+  if (/短袖|short\s*sleeve/i.test(blob)) return false;
+  if (/連帽|hood/i.test(blob)) return false;
+  return true;
+}
+
+export function isHoodedThickShirtItem(item) {
+  if (!item) return false;
+  const blob = getItemTextBlob(item);
+  return /連帽裇|連帽厚裇|hooded\s*shirt|格仔連帽/i.test(blob);
+}
+
+export function isHeavyMidLayerItem(item) {
+  if (!item || item.category !== '上衣') return false;
+  const blob = getItemTextBlob(item);
+  return /針織|冷衫|麻花|knit|sweater|cardigan|pullover|衛衣|hoodie|毛衣/i.test(blob);
+}
+
+export function isSneakerItem(item) {
+  if (!item || item.category !== '鞋履') return false;
+  const blob = getItemTextBlob(item);
+  return /波鞋|運動鞋|球鞋|sneaker|trainer|runner|new balance|nike|adidas|asics|salomon|vans|converse/i.test(
+    blob
+  );
+}
+
+export function isLeatherShoeItem(item) {
+  if (!item || item.category !== '鞋履') return false;
+  const blob = getItemTextBlob(item);
+  return /皮鞋|樂福|loafer|derby|oxford|dr\.?\s*martens|靴|boot|clarks/i.test(blob);
+}
+
+/**
+ * Classifies garment into the 3 physical top/outer layers defined by Rule 1.1:
+ * - 'base': 短袖 Tee、素色打底衣、薄長袖 Tee
+ * - 'mid': 牛津裇衫、格仔裇衫、衛衣、薄針織
+ * - 'outer': 皮褸、運動拉鍊外套、西裝外套、大衣、連帽厚裇衫
+ */
+export function classifyGarmentLayer(item) {
+  if (!item) return 'mid';
+  if (item.category === '外套') return 'outer';
+  if (item.category === '下身') return 'bottom';
+  if (item.category === '鞋履') return 'shoes';
+  if (item.category === '配件') return 'accessory';
+  if (isHoodedThickShirtItem(item)) return 'outer';
+  if (isBaseLayerTopItem(item)) return 'base';
+  return 'mid';
+}
+
+/**
+ * Enforces physical layering & neckline/cuff safety rules (Rule 1.2, 1.3, 2.3, 4.2):
+ * - Track Jacket NEVER pairs over Oxford/button-down shirts or heavy mid layers (only solo or over crew-neck Tee)
+ * - Hooded thick shirt NEVER stacks under another outer jacket
+ * - At 17–20°C, avoid stuffing long-sleeve Oxford button-down shirts inside leather or zip track jackets
+ */
+export function hasInvalidLayerCollision(outerItem, innerTopItem, temp = 18) {
+  if (!outerItem || !innerTopItem) return false;
+  if (isHoodedThickShirtItem(innerTopItem)) return true;
+
+  if (isTrackJacketItem(outerItem)) {
+    return !isBaseLayerTopItem(innerTopItem);
+  }
+
+  if (
+    temp >= 17 &&
+    temp <= 20 &&
+    (isLeatherJacketItem(outerItem) || /拉鍊|zip/i.test(getItemTextBlob(outerItem))) &&
+    isLongSleeveButtonShirtItem(innerTopItem)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Candidate Pool Expansion Rule 1:
+ * At 14–24°C, allow short-sleeve Tees (even with nominal tempRange 23–33°C / summer tag)
+ * into the base-layer candidate pool for wearing under outerwear or unbuttoned shirts.
+ */
+export function isRelaxedBaseTeeCandidate(item, temp) {
+  return typeof temp === 'number' && temp >= 14 && temp <= 24 && isShortSleeveTeeItem(item);
+}
+
+/**
+ * Candidate Pool Expansion Rule 2:
+ * At 18–26°C, do NOT filter out shorts — retain BOTH long trousers and shorts so the
+ * stylist can flexibly build "上長下短" transitional outfits.
+ */
+export function isRelaxedTransitionalShortsCandidate(item, temp) {
+  return typeof temp === 'number' && temp >= 18 && temp <= 26 && isShortsItem(item);
+}
+
+/**
+ * Unified candidate pool builder used by local engine, Gemini auto-outfit, and prompt builder.
+ */
+export function getStylistCandidatePool({
+  items = [],
+  temp = 18,
+  seasonMode = 'all',
+  pinnedItemIds = [],
+} = {}) {
+  const pinnedSet = new Set(pinnedItemIds || []);
+  return (items || []).filter((item) => {
+    if (!item) return false;
+    if (pinnedSet.has(item.id)) return true;
+    // Relaxed Rule 1: 14–24°C base-layer short-sleeve Tee exemption
+    if (isRelaxedBaseTeeCandidate(item, temp)) return true;
+    // Relaxed Rule 2: 18–26°C transitional shorts exemption ("上長下短")
+    if (isRelaxedTransitionalShortsCandidate(item, temp)) return true;
+    if (!seasonMode || seasonMode === 'all') return true;
+    return itemMatchesSeasonMode(item, seasonMode);
+  });
+}
+
 function scoreItemForContext(
   item,
   temp,
   humidity,
   scenarioLower,
   pinnedItems = [],
-  { styleTheme = null, isSoloLayer = false } = {}
+  {
+    styleTheme = null,
+    isSoloLayer = false,
+    chosenOuter = null,
+    selectedTops = [],
+    selectedBottom = null,
+    isBaseLayerSlot = false,
+  } = {}
 ) {
   let score = 50;
   const { min, max, isAllYear } = parseTempRange(item.tempRange);
+  const blob = getItemTextBlob(item);
+  const isFormal = FORMAL_SCENARIO_PATTERN.test(scenarioLower);
 
-  // Gentle temperature fit so slightly narrower-range jackets (e.g. leather/track) stay competitive
-  if (!isAllYear) {
+  const isRelaxedTee = isRelaxedBaseTeeCandidate(item, temp);
+  const isRelaxedShorts = isRelaxedTransitionalShortsCandidate(item, temp);
+
+  // Relaxed temperature fit:
+  // - 14–24°C short-sleeve Tees (e.g. 23–33°C) are NEVER penalized when acting as base layer / transitional inner
+  // - 18–26°C shorts are NEVER penalized so both long trousers and shorts stay competitive for "上長下短"
+  if (isRelaxedTee && (!isSoloLayer || isBaseLayerSlot || temp >= 20)) {
+    score += !isSoloLayer || isBaseLayerSlot ? 24 : 18;
+  } else if (isRelaxedShorts) {
+    score += 18;
+  } else if (!isAllYear) {
     if (temp >= min && temp <= max) {
       const center = (min + max) / 2;
       score += 24 - Math.abs(temp - center) * 0.7;
@@ -322,12 +530,20 @@ function scoreItemForContext(
     score += 10;
   }
 
-  const blob = `${item.brand || ''} ${item.name} ${item.color} ${item.fit} ${(item.tags || []).join(' ')}`.toLowerCase();
+  // Hong Kong climate practical layering adjustments (Rule 2)
+  if (temp >= 21 && temp <= 26 && item.category === '外套') {
+    if (isLeatherJacketItem(item) || /大衣|羽絨|羊毛|wool|厚/i.test(blob)) {
+      score -= 28;
+    }
+    if (isTrackJacketItem(item) || isLightSummerLayerItem(item)) {
+      score += 10;
+    }
+  }
 
   // Mild humidity adjustment (kept gentle so leather/knits still rotate naturally)
   if (humidity >= 80 && temp >= 20) {
     if (/皮|針織|冷衫|knit/.test(blob)) score -= 8;
-    if (/oxford|裇衫|風琴|清爽/.test(blob)) score += 6;
+    if (/oxford|裇衫|風琴|清爽|短袖|tee/.test(blob)) score += 6;
   }
 
   // Active rotating style theme weights (when user did not lock a specific scenario)
@@ -338,36 +554,123 @@ function scoreItemForContext(
     if (styleTheme.penalizePattern?.test(blob)) {
       score -= 30;
     }
-  } else if (!FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
+  } else if (!isFormal) {
     // Even with a non-formal custom scenario, avoid defaulting to suit jacket unless asked
     if (SUIT_JACKET_PATTERN.test(blob)) {
       score -= 12;
     }
   }
 
-  // Solo layering (no outerwear) preferences: elevate expressive overshirts, check shirts, layered knits
+  // Physical layering compatibility with selected outerwear (Rule 1.2, 1.3, 2.3, 4.2)
+  if (chosenOuter && item.category === '上衣') {
+    if (hasInvalidLayerCollision(chosenOuter, item, temp)) {
+      score -= 80;
+    }
+    if (isTrackJacketItem(chosenOuter) && isShortSleeveTeeItem(item)) {
+      score += 28;
+    }
+    if (temp >= 15 && temp <= 20 && isShortSleeveTeeItem(item)) {
+      score += 20;
+    }
+  }
+
+  // Solo layering (no outerwear) preferences
   if (isSoloLayer) {
     if (item.category === '上衣') {
-      if (/overshirt|襯衫外套|格仔|check|連帽|hood|假兩件|layered|麻花|cable|亨利|henry|針織|冷衫|oxford|短版/i.test(blob)) {
+      if (isBaseLayerSlot && isShortSleeveTeeItem(item)) {
+        score += 22;
+      } else if (
+        /overshirt|襯衫外套|格仔|check|連帽|hood|假兩件|layered|麻花|cable|亨利|henry|針織|冷衫|oxford|短版/i.test(
+          blob
+        )
+      ) {
+        score += 14;
+      } else if (temp >= 21 && isShortSleeveTeeItem(item)) {
         score += 14;
       }
-      if (/打底|內搭/i.test(blob) && !/格仔|假兩件|麻花|亨利|oxford/i.test(blob)) {
+      if (/打底|內搭/i.test(blob) && !isBaseLayerSlot && temp < 21 && !/格仔|假兩件|麻花|亨利|oxford/i.test(blob)) {
         score -= 8;
       }
     }
-    if (item.category === '配件' && !FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
+    if (item.category === '配件' && !isFormal) {
       if (/領帶|tie/i.test(blob)) {
         score -= 26;
       }
     }
   }
 
+  // Bottom pairing alignment: 175cm proportions (Rule 3) & safe cross-style mixes (Rule 4)
+  if (item.category === '下身') {
+    const upperPieces = [chosenOuter, ...(selectedTops || [])].filter(Boolean);
+    const upperBlob = upperPieces.map(getItemTextBlob).join(' ');
+    const hasLongSleeveRelaxedUpper = upperPieces.some(
+      (u) =>
+        isLongSleeveButtonShirtItem(u) ||
+        isTrackJacketItem(u) ||
+        /衛衣|hoodie|oversize|寬鬆|落肩|裇衫/i.test(getItemTextBlob(u))
+    );
+    const hasFormalUpper = upperPieces.some(
+      (u) => SUIT_JACKET_PATTERN.test(getItemTextBlob(u)) || /西裝|領帶|suit|tie/i.test(getItemTextBlob(u))
+    );
+
+    // 18–26°C "上長下短" City Boy / Streetwear boost for shorts when upper is relaxed long-sleeve
+    if (isShortsItem(item)) {
+      if (isFormal || hasFormalUpper) {
+        score -= 38;
+      } else if (temp >= 18 && temp <= 26 && hasLongSleeveRelaxedUpper) {
+        score += 14;
+      } else if (temp < 18) {
+        score -= 36;
+      }
+    } else {
+      // Rule 3.1 & 4.1 high-impact trouser pairings
+      if (chosenOuter && isLeatherJacketItem(chosenOuter) && /西裝闊褲|西褲|風琴|slacks|打褶|炭灰|黑/.test(blob)) {
+        score += 14;
+      }
+      if (chosenOuter && isTrackJacketItem(chosenOuter)) {
+        if (/闊腳|牛仔|denim|風琴|垂墜|slacks/.test(blob) && !/運動褲|track\s*pant|jogger/.test(blob)) {
+          score += 14;
+        }
+        // Rule 4.2: avoid default full tracksuit setup unless intentionally styled
+        if (/運動褲|track\s*pant|運動長褲/.test(blob)) {
+          score -= 10;
+        }
+      }
+      if (/oxford|牛津|裇衫/.test(upperBlob) && /牛仔|denim|balloon|氣球|工裝/.test(blob)) {
+        score += 12;
+      }
+      if (/短版|crop|皮褸|運動外套/.test(upperBlob) && /高腰|闊腳|垂墜|氣球|balloon|打褶/.test(blob)) {
+        score += 12;
+      }
+    }
+  }
+
+  // Rule 5.3: Shoes & Bag style alignment
+  if (item.category === '鞋履') {
+    const contextPieces = [chosenOuter, ...(selectedTops || []), selectedBottom].filter(Boolean);
+    const wearingShorts = Boolean(selectedBottom && isShortsItem(selectedBottom));
+    const wearingSportOrTee = contextPieces.some(
+      (p) => isTrackJacketItem(p) || /運動褲|印花|短袖|tee|棉質短褲/i.test(getItemTextBlob(p))
+    );
+    const wearingSmartOrLeather = contextPieces.some(
+      (p) =>
+        isLeatherJacketItem(p) ||
+        isButtonShirtItem(p) ||
+        /西裝|slacks|風琴|牛仔|denim/i.test(getItemTextBlob(p))
+    );
+
+    if (wearingShorts || wearingSportOrTee) {
+      if (isSneakerItem(item)) score += 18;
+      if (wearingShorts && isLeatherShoeItem(item)) score -= 12;
+    }
+    if (wearingSmartOrLeather && !wearingShorts) {
+      if (isLeatherShoeItem(item)) score += 16;
+    }
+  }
+
   // Style & color harmony bonus with pinned must-wear items
   if (pinnedItems.length > 0) {
-    const pinnedBlob = pinnedItems
-      .map((p) => `${p.brand || ''} ${p.name} ${p.color} ${p.fit} ${(p.tags || []).join(' ')}`)
-      .join(' ')
-      .toLowerCase();
+    const pinnedBlob = pinnedItems.map(getItemTextBlob).join(' ');
 
     if (/smart casual|smartcasual|西裝|領帶|suit|tie|見工|正裝/.test(pinnedBlob)) {
       if (/smart casual|smartcasual|西裝|領帶|oxford|slacks|風琴|dr\. martens|皮鞋|顯瘦/.test(blob)) {
@@ -376,12 +679,12 @@ function scoreItemForContext(
       if (/運動|格仔連帽/.test(blob)) score -= 18;
     }
     if (/復古|皮革|vintage|牛仔|丹寧|格仔/.test(pinnedBlob)) {
-      if (/復古|闊腳|打褶|oxford|有線耳機|dr\. martens|city boy|cityboy|冷衫/.test(blob)) {
+      if (/復古|闊腳|打褶|oxford|有線耳機|dr\. martens|city boy|cityboy|冷衫|tee/.test(blob)) {
         score += 20;
       }
     }
     if (/city boy|cityboy|街頭|闊腳|oversize/.test(pinnedBlob)) {
-      if (/city boy|cityboy|oversize|寬鬆|闊腳|airpods|層次|格仔|針織/.test(blob)) {
+      if (/city boy|cityboy|oversize|寬鬆|闊腳|短褲|airpods|層次|格仔|針織|tee/.test(blob)) {
         score += 18;
       }
     }
@@ -391,9 +694,9 @@ function scoreItemForContext(
   }
 
   // Explicit scenario intent matching
-  if (FORMAL_SCENARIO_PATTERN.test(scenarioLower)) {
+  if (isFormal) {
     if (/smart casual|smartcasual|見工|面試|西裝|領帶|suit|tie|slacks|顯瘦|oxford|風琴|皮鞋|dr\. martens|黑色/.test(blob)) score += 32;
-    if (/運動|格仔連帽|牛仔/.test(blob)) score -= 22;
+    if (/運動|格仔連帽|牛仔|短褲/.test(blob)) score -= 24;
   }
 
   if (/福岡|旅行|行街|日本|冬|冷|寒/.test(scenarioLower)) {
@@ -405,12 +708,12 @@ function scoreItemForContext(
   }
 
   if (/街頭|city boy|潮流|型格|休閒|運動/.test(scenarioLower)) {
-    if (/city boy|cityboy|街頭|闊腳|運動|格仔|airpods|oversize|皮褸|overshirt/.test(blob)) score += 26;
+    if (/city boy|cityboy|街頭|闊腳|短褲|運動|格仔|airpods|oversize|皮褸|overshirt|tee/.test(blob)) score += 26;
     if (SUIT_JACKET_PATTERN.test(blob)) score -= 22;
   }
 
   if (/復古|古著|vintage|皮革/.test(scenarioLower)) {
-    if (/復古|皮革|皮褸|牛仔|dr\. martens|有線耳機|格仔/.test(blob)) score += 28;
+    if (/復古|皮革|皮褸|牛仔|dr\. martens|有線耳機|格仔|tee/.test(blob)) score += 28;
     if (SUIT_JACKET_PATTERN.test(blob)) score -= 20;
   }
 
@@ -423,11 +726,17 @@ function scoreItemForContext(
 /**
  * Generates clean coordinates for canvas placement in Flat-Lay, Editorial Offset (29CM 錯位平鋪),
  * or unified 3:4 175cm Proportion mode (100% identical across Desktop & Mobile).
+ * Guarantees physical layering order: Base Tee sits underneath Mid/Open Shirt, which sits underneath Outerwear.
  */
 export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay') {
+  const layerOrder = { base: 0, mid: 1, outer: 2 };
+  const sortedTops = selectedItems
+    .filter((i) => i.category === '上衣')
+    .sort((a, b) => (layerOrder[classifyGarmentLayer(a)] ?? 1) - (layerOrder[classifyGarmentLayer(b)] ?? 1));
+
   const byCategory = {
     外套: selectedItems.filter((i) => i.category === '外套'),
-    上衣: selectedItems.filter((i) => i.category === '上衣'),
+    上衣: sortedTops,
     下身: selectedItems.filter((i) => i.category === '下身'),
     鞋履: selectedItems.filter((i) => i.category === '鞋履'),
     配件: selectedItems.filter((i) => i.category === '配件'),
@@ -533,31 +842,33 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         x: slot.x + idx * 3,
         y: slot.y,
         scale: 1.0,
-        zIndex: slot.zIndex,
+        zIndex: slot.zIndex + idx,
         translucent: false,
       });
     });
     byCategory['外套'].forEach((item, idx) => {
       const slot = slots['外套'];
+      const minOuterZ = Math.max(slot.zIndex, 4 + byCategory['上衣'].length);
       placed.push({
         uid: `auto-${now}-out-${idx}`,
         itemId: item.id,
         x: slot.x + idx * 3,
         y: slot.y,
         scale: 1.0,
-        zIndex: slot.zIndex,
+        zIndex: minOuterZ + idx,
         translucent: false,
       });
     });
     byCategory['配件'].forEach((item, idx) => {
       const slot = slots['配件'];
+      const minAccZ = Math.max(slot.zIndex, 5 + byCategory['上衣'].length);
       placed.push({
         uid: `auto-${now}-acc-${idx}`,
         itemId: item.id,
         x: slot.x,
         y: Math.min(72, slot.y + idx * 20),
         scale: 1.0,
-        zIndex: slot.zIndex,
+        zIndex: minAccZ + idx,
         translucent: false,
       });
     });
@@ -650,11 +961,15 @@ export function generateLocalOutfitRecommendation({
     .filter(Boolean);
   const coveredCategories = new Set(pinnedItems.map((i) => i.category));
 
-  // Scope eligible non-pinned pool to active season mode (falling back per category only if empty)
-  const scopedItems =
-    seasonMode === 'all'
-      ? items
-      : items.filter((i) => pinnedIdSet.has(i.id) || itemMatchesSeasonMode(i, seasonMode));
+  // Relaxed candidate pool:
+  // - 14–24°C keeps short-sleeve Tees (even 23–33°C / summer-tagged) for inner base layering
+  // - 18–26°C keeps shorts alongside long trousers for "上長下短" transitional styling
+  const scopedItems = getStylistCandidatePool({
+    items,
+    temp,
+    seasonMode,
+    pinnedItemIds,
+  });
 
   const getCandidatesForCategory = (category) => {
     const inScope = scopedItems.filter(
@@ -691,10 +1006,11 @@ export function generateLocalOutfitRecommendation({
   const selected = [...pinnedItems];
   const filledCategories = [];
 
-  // 1. Outerwear vs. "無外套／單穿層次" (with HK Summer & AC Indoor override rules)
-  let chosenOuter = null;
+  // 1. Outerwear vs. "無外套／單穿層次／開胸裇衫外搭" (aligned with HK Climate Rule 2)
+  let chosenOuter = selected.find((i) => i.category === '外套') || null;
   let choseNoOuterLayer = false;
   let addedLightAcLayer = null;
+  let openShirtLayer = null;
 
   const pinnedSuggestsOuter = pinnedItems.some((p) =>
     /領帶|tie|正裝|西裝褲|suit slacks/i.test(`${p.name} ${(p.tags || []).join(' ')}`)
@@ -705,7 +1021,7 @@ export function generateLocalOutfitRecommendation({
 
   if (isSummerContext && !coveredCategories.has('外套')) {
     if (isAcIndoorMode) {
-      // ❄️ 冷氣房／室內多 ON: suggest ONE light thin outer layer (or breathable long-sleeve overshirt)
+      // ❄️ 冷氣房／室內多 ON: suggest ONE light thin outer layer (or breathable long-sleeve shirt)
       const lightOuters = items.filter(
         (i) => i.category === '外套' && !pinnedIdSet.has(i.id) && isLightSummerLayerItem(i)
       );
@@ -717,7 +1033,6 @@ export function generateLocalOutfitRecommendation({
         filledCategories.push('輕薄外搭');
         addedLightAcLayer = chosenOuter;
       } else {
-        // Fallback for wardrobes without a thin jacket: add a breathable thin long-sleeve shirt after base top
         choseNoOuterLayer = false;
       }
     } else if (!scenarioRequestsOuter && !pinnedSuggestsOuter) {
@@ -727,10 +1042,18 @@ export function generateLocalOutfitRecommendation({
   }
 
   if (!isSummerContext && !coveredCategories.has('外套')) {
-    const outerCandidates = getCandidatesForCategory('外套');
+    const rawOuterCandidates = getCandidatesForCategory('外套');
+    // Respect Rule 1.2/1.3 when user already pinned a top (never pick an outer jacket that collides with pinned top!)
+    const pinnedTops = pinnedItems.filter((p) => p.category === '上衣');
+    const compatibleOuters = rawOuterCandidates.filter(
+      (outer) => !pinnedTops.some((pt) => hasInvalidLayerCollision(outer, pt, temp))
+    );
+    const outerCandidates =
+      compatibleOuters.length > 0 ? compatibleOuters : pinnedTops.length > 0 ? [] : rawOuterCandidates;
+
     const hasAnyTop = items.some((i) => i.category === '上衣');
     const mustWearOuter =
-      temp <= 11 || scenarioRequestsOuter || pinnedSuggestsOuter;
+      temp <= 14 || scenarioRequestsOuter || pinnedSuggestsOuter;
 
     if (outerCandidates.length > 0) {
       const optionPool = outerCandidates.map((item) => ({
@@ -763,7 +1086,7 @@ export function generateLocalOutfitRecommendation({
           if (opt.type === 'no_outer') {
             score =
               58 +
-              (temp >= 21 ? 14 : temp >= 16 ? 7 : -8) +
+              (temp >= 21 ? 22 : temp >= 16 ? 8 : -10) +
               (activeTheme?.noOuterBonus || 4) +
               (Math.random() * 20 - 10);
           } else {
@@ -810,10 +1133,19 @@ export function generateLocalOutfitRecommendation({
 
   const isSoloLayer = !selected.some((i) => i.category === '外套');
 
-  // 2. Pick remaining main categories with anti-repeat exclusion + weighted top-K randomness
-  const pickBest = (category, excludeIds = new Set()) => {
-    const candidates = getCandidatesForCategory(category).filter(
-      (i) => !excludeIds.has(i.id)
+  // 2. Pick remaining main categories with physical layering safety + anti-repeat + top-K randomness
+  const pickBest = (
+    category,
+    {
+      excludeIds = new Set(),
+      predicate = null,
+      isBaseLayerSlot = false,
+      customPool = null,
+    } = {}
+  ) => {
+    const baseList = customPool || getCandidatesForCategory(category);
+    const candidates = baseList.filter(
+      (i) => !excludeIds.has(i.id) && (!predicate || predicate(i))
     );
     if (!candidates.length) return null;
     if (candidates.length === 1) return candidates[0];
@@ -825,6 +1157,9 @@ export function generateLocalOutfitRecommendation({
       pool = notLast.length > 0 ? notLast : candidates;
     }
 
+    const currentTops = selected.filter((i) => i.category === '上衣');
+    const currentBottom = selected.find((i) => i.category === '下身') || null;
+
     const scored = pool
       .map((item) => {
         let score = scoreItemForContext(
@@ -833,11 +1168,18 @@ export function generateLocalOutfitRecommendation({
           humidity,
           scenarioLower,
           pinnedItems,
-          { styleTheme: activeTheme, isSoloLayer }
+          {
+            styleTheme: activeTheme,
+            isSoloLayer,
+            chosenOuter,
+            selectedTops: currentTops,
+            selectedBottom: currentBottom,
+            isBaseLayerSlot,
+          }
         );
         // Summer context: strongly prioritize breathable tees / short-sleeve shirts / shorts / airy trousers
         if (isSummerContext) {
-          const b = `${item.name} ${item.fit} ${(item.tags || []).join(' ')}`.toLowerCase();
+          const b = getItemTextBlob(item);
           if (category === '上衣') {
             if (/tee|t恤|t-shirt|短袖|背心|亞麻|linen|清爽|oxford|裇衫/.test(b)) score += 16;
             if (/針織|冷衫|麻花|knit|毛衣|半高領/.test(b)) score -= 35;
@@ -857,11 +1199,130 @@ export function generateLocalOutfitRecommendation({
     return weightedPickTopK(scored, 3)?.item || scored[0].item;
   };
 
+  // Top / Layering selection strictly adhering to Physical Layering Rules 1 & 2
   if (!coveredCategories.has('上衣')) {
-    const top = pickBest('上衣');
-    if (top) {
-      selected.push(top);
-      filledCategories.push('上衣');
+    if (chosenOuter && isTrackJacketItem(chosenOuter)) {
+      // Rule 1.3: Track Jacket ONLY worn (a) zipped solo as hero top OR (b) unzipped/half-zipped over crew-neck Tee
+      const baseTeeCandidates = getCandidatesForCategory('上衣').filter((i) =>
+        isBaseLayerTopItem(i)
+      );
+      if (baseTeeCandidates.length > 0 && Math.random() < 0.78) {
+        const baseTee = pickBest('上衣', {
+          customPool: baseTeeCandidates,
+          isBaseLayerSlot: true,
+        });
+        if (baseTee) {
+          selected.push(baseTee);
+          filledCategories.push('內搭短袖 Tee');
+        }
+      }
+      // If no crew-neck Tee exists (or solo draw), Track Jacket is worn zipped solo — NEVER stuffed with Oxford shirt!
+    } else if (chosenOuter) {
+      // Non-track outerwear (Leather / Suit / Coat / Overshirt)
+      const allTops = getCandidatesForCategory('上衣');
+      const safeTops = allTops.filter((t) => !hasInvalidLayerCollision(chosenOuter, t, temp));
+      const candidateTops = safeTops.length > 0 ? safeTops : allTops;
+
+      if (temp <= 14) {
+        // Rule 2.4: ≤ 14°C sandwich layering (Base Tee + Mid Shirt/Knit + Outer Coat/Leather)
+        const midCandidates = candidateTops.filter((t) => classifyGarmentLayer(t) === 'mid');
+        const baseCandidates = candidateTops.filter((t) => isBaseLayerTopItem(t));
+        const midTop = pickBest('上衣', {
+          customPool: midCandidates.length > 0 ? midCandidates : candidateTops,
+        });
+        if (midTop) {
+          selected.push(midTop);
+          filledCategories.push('中層上衣');
+        }
+        if (
+          baseCandidates.length > 0 &&
+          midTop &&
+          !isBaseLayerTopItem(midTop) &&
+          !SUIT_JACKET_PATTERN.test(getItemTextBlob(chosenOuter))
+        ) {
+          const baseTee = pickBest('上衣', {
+            customPool: baseCandidates,
+            excludeIds: new Set(selected.map((s) => s.id)),
+            isBaseLayerSlot: true,
+          });
+          if (baseTee) {
+            selected.push(baseTee);
+            filledCategories.push('內搭 Tee');
+          }
+        }
+      } else {
+        const top = pickBest('上衣', {
+          customPool: candidateTops,
+          isBaseLayerSlot: temp >= 15 && temp <= 24,
+        });
+        if (top) {
+          selected.push(top);
+          filledCategories.push('上衣');
+        }
+      }
+    } else if (!isSummerContext && temp >= 15 && temp <= 26) {
+      // No outer jacket in 15–26°C: check Rule 1.4 / 2.2 / 2.3 open-shirt over short-sleeve Tee layering
+      const allTops = getCandidatesForCategory('上衣');
+      const baseTees = allTops.filter((t) => isShortSleeveTeeItem(t));
+      const openShirts = allTops.filter((t) => isLongSleeveButtonShirtItem(t));
+      const wantOpenShirtCombo =
+        !isFormalScenario &&
+        baseTees.length > 0 &&
+        openShirts.length > 0 &&
+        (temp <= 20 ? Math.random() < 0.65 : Math.random() < 0.42);
+
+      if (wantOpenShirtCombo) {
+        const baseTee = pickBest('上衣', { customPool: baseTees, isBaseLayerSlot: true });
+        const shirt = pickBest('上衣', {
+          customPool: openShirts,
+          excludeIds: new Set(baseTee ? [baseTee.id] : []),
+        });
+        if (baseTee) {
+          selected.push(baseTee);
+          filledCategories.push('內搭短袖 Tee');
+        }
+        if (shirt) {
+          selected.push(shirt);
+          filledCategories.push('開胸裇衫外搭');
+          openShirtLayer = shirt;
+        }
+      } else {
+        const top = pickBest('上衣');
+        if (top) {
+          selected.push(top);
+          filledCategories.push('上衣');
+        }
+      }
+    } else {
+      const top = pickBest('上衣');
+      if (top) {
+        selected.push(top);
+        filledCategories.push('上衣');
+      }
+    }
+  } else if (
+    !chosenOuter &&
+    !isSummerContext &&
+    !isFormalScenario &&
+    temp >= 15 &&
+    temp <= 23 &&
+    pinnedItems.some((p) => isShortSleeveTeeItem(p)) &&
+    selected.filter((i) => i.category === '上衣').length === 1
+  ) {
+    // User pinned a short-sleeve Tee at 15–23°C with no outer jacket: optionally layer an open shirt on top (Rule 1.4)
+    const openShirts = getCandidatesForCategory('上衣').filter((t) =>
+      isLongSleeveButtonShirtItem(t)
+    );
+    if (openShirts.length > 0 && Math.random() < 0.65) {
+      const shirt = pickBest('上衣', {
+        customPool: openShirts,
+        excludeIds: new Set(selected.map((s) => s.id)),
+      });
+      if (shirt) {
+        selected.push(shirt);
+        filledCategories.push('開胸裇衫外搭');
+        openShirtLayer = shirt;
+      }
     }
   }
 
@@ -904,11 +1365,14 @@ export function generateLocalOutfitRecommendation({
   }
 
   const outerItem = selected.find((i) => i.category === '外套');
-  const topItem = selected.find((i) => i.category === '上衣');
+  const selectedTopItems = selected.filter((i) => i.category === '上衣');
+  const topItem = selectedTopItems[0] || null;
   const bottomItem = selected.find((i) => i.category === '下身');
-  const finalIsSolo = !outerItem && !addedLightAcLayer;
+  const finalIsSolo = !outerItem && !addedLightAcLayer && !openShirtLayer;
+  const wearingShorts = Boolean(bottomItem && isShortsItem(bottomItem));
+  const wearingTrackOuter = Boolean(outerItem && isTrackJacketItem(outerItem));
 
-  // Build curated editorial reason & styling tip in Traditional Chinese
+  // Build curated editorial reason & concrete Rule 6.2 real-wear styling tip in Traditional Chinese
   const isFukuoka = /福岡|日本|旅行/.test(scenarioLower) || weather?.cityId === 'fukuoka';
   const themeTag = activeTheme ? `【${activeTheme.label}】` : '';
 
@@ -925,37 +1389,55 @@ export function generateLocalOutfitRecommendation({
       ? `並智能補齊${filledCategories.join('、')}`
       : '已完整覆蓋全套部位';
     reason = `📌 ${themeTag}已鎖定必穿${pinnedSummary}${moreLabel}，依 ${temp}°C（濕度 ${humidity}%）避開近期重複單品${filledLabel}。`;
-    tip = isSummerContext
+    tip = openShirtLayer
+      ? '實穿細節：外搭裇衫全開不扣微露內搭短 Tee 製造高腰線，袖口向上反摺兩摺露出手腕，自然垂放不紮。'
+      : wearingTrackOuter && topItem
+      ? '實穿細節：運動拉鍊外套拉至胸口微露圓領短 Tee 領口，下擺自然垂放不紮，維持俐落街頭層次。'
+      : wearingTrackOuter
+      ? '實穿細節：運動拉鍊外套直接拉起拉鍊單穿當主角上衣，領口微開 3–5cm 營造俐落線條。'
+      : isSummerContext
       ? isAcIndoorMode
-        ? '夏日冷氣房貼士：保留必穿單品並以薄長袖裇衫／輕薄外搭作冷氣擋風層，室外可綁肩或手挽保持透氣。'
-        : '夏日單穿貼士：以必穿單品為主角，著重上寬下闊比例、前擺微紮露出腰線，搭配鞋款與袋／耳機點亮層次。'
+        ? '夏日冷氣房細節：薄長袖裇衫室外解鈕披肩、室內全開當薄外搭，捲起兩摺袖口露出手腕更顯清爽。'
+        : '夏日單穿細節：以必穿單品為視覺重心，上衣自然垂放或微攝前擺露出腰線，配鞋款與袋款呼應色調。'
       : outerItem && topItem
-      ? '穿法貼士：以鎖定單品為視覺重心，外套敞開微露內搭領口與下擺，配厚底皮鞋拉長 175cm 比例。'
-      : '穿法貼士：圍繞必穿單品保持其餘單品色系簡潔，微攝前擺或捲起兩摺袖口更顯俐落。';
+      ? '實穿細節：外套不扣露出內搭短 Tee／上衣領口與下擺製造高腰線，捲起袖口露出手腕拉長 175cm 比例。'
+      : '實穿細節：圍繞必穿單品保持全身三色原則，上衣自然垂放或前擺微攝並反摺兩摺袖口更俐落。';
   } else if (isSummerContext && isAcIndoorMode) {
     reason = `☀️❄️ ${themeTag}香港夏日冷氣房方案（${temp}°C）：以「${topItem?.name || '透氣上衣'}」作內搭，外加「${addedLightAcLayer?.name || outerItem?.name || '薄長袖裇衫'}」應對室內強冷氣，配「${bottomItem?.name || '下身'}」。`;
-    tip = '穿法貼士：室外悶熱時可將薄裇衫解鈕敞開或披肩，進入冷氣房隨手穿上；捲起兩摺袖口露手腕再配鞋袋更俐落。';
+    tip = '實穿細節：室外悶熱時將薄長袖裇衫解鈕披肩，進冷氣房全開不扣當薄外搭，袖口向上反摺兩摺露出手腕。';
   } else if (isSummerContext) {
-    reason = `☀️ ${themeTag}香港夏日清爽單穿（${temp}°C／濕度 ${humidity}%）：取消厚重外套，以「${topItem?.name || '透氣上衣'}」配「${bottomItem?.name || '寬鬆下身'}」突顯版型剪裁與 175cm 俐落比例。`;
-    tip = '夏日單穿貼士：前擺微紮（French Tuck）或自然垂墜拉高腰線，捲起袖口露出手腕，並善用厚底鞋履與袋／耳機配件營造完整造型感。';
+    reason = `☀️ ${themeTag}香港夏日清爽單穿（${temp}°C／濕度 ${humidity}%）：採單穿主導，以「${topItem?.name || '透氣上衣'}」配「${bottomItem?.name || '寬鬆下身'}」突顯版型剪裁與 175cm 俐落比例。`;
+    tip = '實穿細節：上衣自然垂放不紮或微攝前擺拉高腰線，袖口微捲露出手腕，配厚底波鞋／皮鞋撐起褲腳比例。';
+  } else if (openShirtLayer && topItem) {
+    reason = `${themeTag}${temp}°C 採用「開胸寬鬆裇衫＋短袖 Tee」實戰分層：以「${openShirtLayer.name}」全開作輕薄外搭，內襯「${topItem.name}」配「${bottomItem?.name || '寬鬆下身'}」${wearingShorts ? '打造 City Boy 上長下短比例' : ''}。`;
+    tip = wearingShorts
+      ? '實穿細節：外搭裇衫全開不扣露出內搭短 Tee 製造高腰線，袖口向上反摺兩摺露手腕，配及膝寬鬆短褲與波鞋更清爽。'
+      : '實穿細節：外搭裇衫全開不扣微露內搭短 Tee 領口與下擺，袖口反摺兩摺露手腕，自然垂放不紮進出室內外好穿脫。';
+  } else if (wearingTrackOuter) {
+    reason = topItem
+      ? `${themeTag}${temp}°C 韓系 Athleisure：以「${outerItem.name}」內搭「${topItem.name}」配「${bottomItem?.name || '寬鬆長褲'}」，拆開混搭素色基本款更有日常質感。`
+      : `${themeTag}${temp}°C 韓系 Athleisure：以「${outerItem.name}」拉起拉鍊單穿作主角上衣，混搭「${bottomItem?.name || '素色垂墜闊褲'}」平衡運動與俐落感。`;
+    tip = topItem
+      ? '實穿細節：運動外套拉鍊拉至胸口微露圓領短 Tee 領口，下擺自然垂放不紮，避開雙重翻領更乾淨俐落。'
+      : '實穿細節：運動拉鍊外套拉起拉鍊直接單穿當主角，領口微拉低 3cm 露出鎖骨線條，配寬鬆下身撐出 175cm 比例。';
+  } else if (wearingShorts && temp >= 18 && temp <= 26) {
+    reason = `${themeTag}${temp}°C 經典 City Boy「上長下短」：以「${outerItem?.name || topItem?.name || '寬鬆長袖上身'}」配「${bottomItem.name}」，應對香港微暖換季氣候同時營造清爽層次。`;
+    tip = '實穿細節：寬鬆長袖袖口向上反摺兩摺露出手腕，上衣自然垂放不紮維持落肩寬鬆感，配及膝寬鬆短褲與波鞋平衡重心。';
   } else if (hasExplicitScenario && isFormalScenario) {
     reason = `針對 ${temp}°C（濕度 ${humidity}%）與 Smart Casual 需求，以俐落線條配合垂墜感褲型打造 175cm 顯瘦 3:7 比例。`;
-    tip = '穿法貼士：裇衫解開第一粒鈕扣並微攝前擺露出褲頭打褶，捲起兩摺袖口露出手腕更顯清爽俐落。';
+    tip = '實穿細節：裇衫解開第一粒鈕扣並微攝前擺露出褲頭打褶，袖口向上反摺兩摺露出手腕，搭厚底皮鞋拉長腿線。';
   } else if (choseNoOuterLayer || !outerItem) {
-    reason = `${themeTag}${temp}°C 採用「無外套／單穿層次」方案，以「${topItem?.name || '上衣'}」配「${bottomItem?.name || '闊腳褲'}」，輕鬆切換俐落 29CM 單穿比例。`;
-    tip = '穿法貼士：單穿上衣時可捲起兩摺袖口或微攝前擺露出褲腰打褶，再配耳機等配件即有完整造型感。';
-  } else if (activeTheme?.id === 'sporty') {
-    reason = `${themeTag}以「${outerItem.name}」混搭「${topItem?.name || '上衣'}」與「${bottomItem?.name || '寬鬆下身'}」，在 ${temp}°C 展現輕鬆韓系街頭動感。`;
-    tip = '穿法貼士：運動外套拉鍊拉至胸口以下或敞開穿，微露內搭衣領與寬褲垂墜感，營造 Athleisure 鬆弛比例。';
+    reason = `${themeTag}${temp}°C 採用「無外套／單穿層次」方案，以「${topItem?.name || '上衣'}」配「${bottomItem?.name || '闊腳褲'}」，呈現乾淨自然的 29CM 日常比例。`;
+    tip = '實穿細節：上衣自然垂放不紮或微攝前擺露出腰線，長袖袖口向上反摺兩摺露出手腕，配份量感鞋履撐起寬褲褲腳。';
   } else if (activeTheme?.id === 'vintage') {
-    reason = `${themeTag}以「${outerItem.name}」疊穿「${topItem?.name || '上衣'}」配「${bottomItem?.name || '下身'}」，呼應 ${temp}°C 復古街頭質感。`;
-    tip = '穿法貼士：外套敞開讓內搭衣領與下擺露出 2–3cm 形成視覺分層，搭配厚底皮鞋拉高 175cm 重心。';
+    reason = `${themeTag}以「${outerItem.name}」配「${topItem?.name || '內搭上衣'}」與「${bottomItem?.name || '下身'}」，在 ${temp}°C 平衡硬朗復古與斯文質感。`;
+    tip = '實穿細節：外套全開不扣露出內搭下擺製造高腰線（上短下長），袖口微露手腕配厚底皮鞋撐起寬褲垂墜感。';
   } else if (activeTheme?.id === 'cityboy') {
     reason = `${themeTag}以「${outerItem.name}」配「${topItem?.name || '寬鬆上衣'}」與「${bottomItem?.name || '闊腳褲'}」，${isFukuoka ? '應對福岡溫差同時' : ''}保留鬆弛寬鬆剪裁。`;
-    tip = '穿法貼士：上寬下闊時可將內搭半攝或拉高腰線，捲起袖口露出手腕讓整體寬鬆不顯累贅。';
+    tip = '實穿細節：上寬下寬時外套不扣露出內搭建立視覺支點，袖口反摺兩摺露手腕，配具份量感鞋款避免顯矮拖沓。';
   } else {
     reason = `${themeTag}${temp}°C（濕度 ${humidity}%）以「${outerItem.name}」配合「${topItem?.name || '上衣'}」與垂墜下身，打造俐落都會輪廓。`;
-    tip = '穿法貼士：保持色彩層次簡潔，微調袖口與褲腳垂墜線條，突顯 175cm 修長 3:7 比例。';
+    tip = '實穿細節：外套敞開露出內搭領口與高腰線，維持全身三色原則，自然垂放不紮並微調褲腳垂墜線條。';
   }
 
   return {
@@ -976,12 +1458,13 @@ export function buildStylingPrompt({
   items,
   weather,
   scenarioText,
-  canvasItems,
+  canvasItems = [],
   pinnedItemIds = [],
   recentHistory = [],
   seasonMode = 'all',
   isAcIndoorMode = false,
   userQuestion = '',
+  includeConstitution = true,
 }) {
   const temp = weather?.temp ?? 18;
   const isSummerContext = seasonMode === 'summer' || temp >= 27;
@@ -994,30 +1477,37 @@ export function buildStylingPrompt({
     (c) => !coveredCats.includes(c)
   );
 
-  const visibleItems =
-    seasonMode === 'all'
-      ? items
-      : items.filter(
-          (i) => pinnedItemIds.includes(i.id) || itemMatchesSeasonMode(i, seasonMode)
-        );
+  // Relaxed candidate pool:
+  // - 14–24°C keeps short-sleeve Tees (even 23–33°C) available as inner base layer
+  // - 18–26°C keeps shorts alongside long trousers for "上長下短" styling
+  const visibleItems = getStylistCandidatePool({
+    items,
+    temp,
+    seasonMode,
+    pinnedItemIds,
+  });
 
   const byCat = ['外套', '上衣', '下身', '鞋履', '配件'].map((cat) => {
     const list = visibleItems.filter((i) => i.category === cat);
     if (!list.length) return `【${cat}】無`;
     const rows = list
-      .map(
-        (i) =>
-          `  - [${i.id}]${pinnedItemIds.includes(i.id) ? ' [📌必穿鎖定]' : ''} ${
-            i.brand?.trim() ? `[${i.brand.trim()}] ` : ''
-          }${i.name}（${
-            i.brand?.trim() ? `品牌：${i.brand.trim()}｜` : ''
-          }季節：${formatItemSeasonLabels(i).join('/')}｜顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`
-      )
+      .map((i) => {
+        const badges = [];
+        if (pinnedItemIds.includes(i.id)) badges.push('📌必穿鎖定');
+        if (isRelaxedBaseTeeCandidate(i, temp)) badges.push('14-24°C內搭候選');
+        if (isRelaxedTransitionalShortsCandidate(i, temp)) badges.push('18-26°C上長下短候選');
+        const badgeStr = badges.length ? ` [${badges.join(' / ')}]` : '';
+        return `  - [${i.id}]${badgeStr} ${
+          i.brand?.trim() ? `[${i.brand.trim()}] ` : ''
+        }${i.name}（${
+          i.brand?.trim() ? `品牌：${i.brand.trim()}｜` : ''
+        }季節：${formatItemSeasonLabels(i).join('/')}｜顏色：${i.color}｜適溫：${i.tempRange}｜版型：${i.fit}｜標籤：${(i.tags || []).join('、')}）`;
+      })
       .join('\n');
     return `【${cat}】\n${rows}`;
   });
 
-  const currentCanvasNames = canvasItems
+  const currentCanvasNames = (canvasItems || [])
     .map((ci) => items.find((i) => i.id === ci.itemId))
     .filter(Boolean)
     .map((i) => `${i.brand?.trim() ? `${i.brand.trim()} ` : ''}${i.name}（${i.category}／${i.color}）`);
@@ -1041,8 +1531,23 @@ export function buildStylingPrompt({
 
   const summerRuleBlock = isSummerContext
     ? isAcIndoorMode
-      ? '☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C）但室內冷氣偏強，請以透氣上衣（T 恤／短袖裇衫）為主，並額外配搭 1 件「薄長袖裇衫（敞開作薄外搭）」或「輕薄外搭」，切勿推薦皮褸／冬季厚外套／厚毛衣，同時著重版型比例、紮衫細節與鞋袋配搭。'
-      : '☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：請取消強制配搭外套，以單穿（T 恤／短袖裇衫／透氣單品）為主，切勿挑選厚外套與毛衣；穿搭建議請重點著墨「版型寬窄比例、紮衫／半紮／捲袖細節，以及鞋履與袋／耳機配件配搭」。'
+      ? '☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C）但室內冷氣偏強，請以透氣上衣（T 恤／短袖裇衫）為主，並額外配搭 1 件「薄長袖裇衫（敞開作薄外搭或披肩）」，切勿推薦皮褸／冬季厚外套／厚毛衣。'
+      : '☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：請採「單穿主導」，嚴禁硬加外套（除非用戶已鎖定必穿），以短袖上衣配短褲或透氣寬鬆長褲為主。'
+    : '';
+
+  const relaxedPoolHints = [];
+  if (temp >= 14 && temp <= 24) {
+    relaxedPoolHints.push(
+      '14–24°C 內搭放寬：適溫 23–33°C 之短袖 Tee 已納入內搭候選池，供外搭外套或開胸裇衫使用'
+    );
+  }
+  if (temp >= 18 && temp <= 26) {
+    relaxedPoolHints.push(
+      '18–26°C 過渡放寬：已同時保留長褲與短褲候選，可彈性配搭 City Boy「上長下短」造型'
+    );
+  }
+  const relaxedPoolBlock = relaxedPoolHints.length
+    ? `🌡️ 候選池氣候放寬說明：${relaxedPoolHints.join('；')}。`
     : '';
 
   const recentAvoidIds = Array.from(
@@ -1064,7 +1569,9 @@ export function buildStylingPrompt({
       : '';
 
   return [
-    '你是一位熟悉韓國 29CM、Musinsa 與 Ader Error 美學的專業男裝造型師（目標身形參考：175cm）。請根據以下我的個人電子衣櫃與即時情境，以繁體中文提供具體、實用且有雜誌質感的穿搭建議：',
+    includeConstitution ? MENSWEAR_STYLING_CONSTITUTION : '',
+    includeConstitution ? '---' : '',
+    '請嚴格遵守上述「專業男裝穿搭憲法」六大規則，根據以下個人電子衣櫃與即時情境，以繁體中文提供具體、實用且立即可執行的穿搭建議：',
     '',
     `📍 當前地點與天氣：${cityLabel}｜氣溫 ${tempLabel}｜濕度 ${humidityLabel}｜${condLabel}${
       seasonMode === 'summer'
@@ -1075,9 +1582,10 @@ export function buildStylingPrompt({
     }${isAcIndoorMode ? '｜❄️ 冷氣房／室內多：開啟' : ''}`,
     `🎯 穿搭情境需求：${scenarioText?.trim() || '未指定場合（請自由探索 City Boy 休閒、運動混搭、復古街頭或 Smart Casual 等多元風格）'}`,
     summerRuleBlock,
+    relaxedPoolBlock,
     pinnedBlock,
     recentAvoidBlock,
-    '⚖️ 多元選衫原則：請平均探索衣櫃內各種風格單品（包括運動外套、皮褸、overshirt 襯衫外套、不同上衣／褲款及無外套單穿層次），切勿重複優先選擇西裝外套（除非情境明確指定正式／見工場合或用戶已鎖定必穿）。',
+    '⚖️ 多元選衫原則：請平均探索衣櫃內各種風格單品（包括運動外套、皮褸、開胸裇衫外搭、不同上衣／褲款及無外套單穿層次），切勿重複優先選擇西裝外套（除非情境明確指定正式／見工場合或用戶已鎖定必穿）。',
     `🖼️ 目前畫布已選單品：${currentCanvasNames.length ? currentCanvasNames.join(' ＋ ') : '（畫布目前空白）'}`,
     userQuestion?.trim() ? `💬 我的提問：${userQuestion.trim()}` : '',
     '',
@@ -1086,12 +1594,10 @@ export function buildStylingPrompt({
     '',
     '請從以上衣櫃單品中挑選配搭，並回覆：',
     pinnedItems.length > 0
-      ? '1. 保留所有「用戶指定必穿單品」並補齊其餘空缺部位的完整穿搭組合（明確列出單品名稱）與配色／風格理由'
-      : '1. 推薦完整穿搭組合（請明確列出單品名稱）與色彩／風格搭配理由',
-    isSummerContext
-      ? '2. 夏日單穿版型比例、紮衫／半紮／捲袖細節，以及鞋履與袋／耳機配件配搭要點'
-      : '2. 進階層次穿法細節（例如：內搭露邊、捲袖、攝衫比例、拉鏈/鈕扣開合方式）',
-    '3. 175cm 顯瘦增高比例要點與因應當前溫濕度的實穿貼士',
+      ? '1. 保留所有「用戶指定必穿單品」並補齊其餘空缺部位的完整穿搭組合（明確列出單品名稱）與色彩／風格理由'
+      : '1. 推薦完整穿搭組合（請明確列出單品名稱，嚴格遵守物理三層結構與禁區）與色彩／風格理由',
+    '2. 具體『實穿動作細節』（例如：外搭裇衫全開不扣、拉鍊拉至胸口微露白 Tee 領口、袖口向上反摺兩摺、上衣自然垂放不紮等）',
+    '3. 175cm 廓形比例要點（上短下長／上寬下寬支點／上長下短）與鞋袋呼應細節',
   ]
     .filter((line) => line !== '' && line !== null && line !== undefined)
     .join('\n');
@@ -1127,6 +1633,7 @@ export async function callGeminiStylistChat({
     seasonMode,
     isAcIndoorMode,
     userQuestion: userMessage,
+    includeConstitution: false,
   });
 
   const recentHistoryMsgs = chatHistory.slice(-6).map((msg) => ({
@@ -1142,6 +1649,9 @@ export async function callGeminiStylistChat({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
+      },
       contents: [
         ...recentHistoryMsgs,
         {
@@ -1151,7 +1661,7 @@ export async function callGeminiStylistChat({
       ],
       generationConfig: {
         temperature: 0.9,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 1536,
       },
     }),
   });
@@ -1202,16 +1712,18 @@ export async function callGeminiAutoOutfit({
     .filter(Boolean);
   const coveredCats = new Set(pinnedItems.map((i) => i.category));
   const missingCats = ['外套', '上衣', '下身', '鞋履', '配件'].filter(
-    (c) => !coveredCats.includes(c)
+    (c) => !coveredCats.has(c)
   );
 
-  // Scope items to active season mode (always keeping pinned items)
-  const scopedItems =
-    seasonMode === 'all'
-      ? items
-      : items.filter(
-          (i) => pinnedItemIds.includes(i.id) || itemMatchesSeasonMode(i, seasonMode)
-        );
+  // Relaxed candidate pool:
+  // - 14–24°C allows short-sleeve Tees (including 23–33°C) into inner base-layer candidate pool
+  // - 18–26°C keeps both long trousers and shorts for flexible "上長下短" styling
+  const scopedItems = getStylistCandidatePool({
+    items,
+    temp,
+    seasonMode,
+    pinnedItemIds,
+  });
   const effectivePool = scopedItems.length >= 2 ? scopedItems : items;
 
   // Pick rotating random theme when user didn't specify a scenario
@@ -1233,7 +1745,7 @@ export async function callGeminiAutoOutfit({
   const allowSoloThisRound =
     !coveredCats.has('外套') &&
     !isFormalScenario &&
-    temp >= 13 &&
+    temp >= 15 &&
     !/外套|皮褸|西裝|大衣|羽絨|冷|寒|冬/.test(scenarioLower);
   const preferSoloThisRound =
     (isSummerContext && !isAcIndoorMode && !coveredCats.has('外套')) ||
@@ -1248,6 +1760,8 @@ export async function callGeminiAutoOutfit({
       const flags = [];
       if (pinnedItemIds.includes(i.id)) flags.push('📌用戶指定必穿');
       else if (recentMainIdSet.has(i.id)) flags.push('近期已推薦-請避開');
+      if (isRelaxedBaseTeeCandidate(i, temp)) flags.push('14-24°C內搭候選');
+      if (isRelaxedTransitionalShortsCandidate(i, temp)) flags.push('18-26°C上長下短候選');
       const flagStr = flags.length ? ` [${flags.join(' / ')}]` : '';
       return `ID:${i.id}${flagStr} | ${i.brand?.trim() ? `品牌:${i.brand.trim()} | ` : ''}名稱:${i.name} | 分類:${i.category} | 季節:${formatItemSeasonLabels(i).join('/')} | 顏色:${i.color} | 適溫:${i.tempRange} | 版型:${i.fit} | 標籤:${(i.tags || []).join(',')}`;
     })
@@ -1255,8 +1769,23 @@ export async function callGeminiAutoOutfit({
 
   const summerInstruction = isSummerContext
     ? isAcIndoorMode
-      ? '\n☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C），請以清爽透氣內搭（T 恤／短袖）為主，並「額外配搭 1 件薄長袖裇衫或輕薄外搭」應對室內強冷氣，切勿挑選皮褸、西裝或厚重冬裝；建議請著重版型比例、紮衫細節與鞋袋配搭。\n'
-      : '\n☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：請「不要」配搭外套（itemIds 切勿放入任何外套，除非用戶已鎖定必穿），改以單穿（T 恤／短袖裇衫／透氣上衣）配下身為主；reason 與 tip 請重點描述「版型比例、紮衫／捲袖細節與鞋袋／配件配搭」。\n'
+      ? '\n☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C），請以清爽透氣內搭（短袖 Tee）為主，並「額外配搭 1 件薄長袖裇衫（作外搭或披肩）」應對室內強冷氣，嚴禁挑選皮褸、西裝或厚重冬裝。\n'
+      : '\n☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：採「單穿主導」，嚴禁放入任何外套（除非用戶已鎖定必穿），改以短袖上衣配短褲或透氣寬鬆長褲為主。\n'
+    : '';
+
+  const relaxedPoolHints = [];
+  if (temp >= 14 && temp <= 24) {
+    relaxedPoolHints.push(
+      '14–24°C 內搭放寬：適溫 23–33°C 的短袖 Tee 已留在候選池中，可直接作為外套或開胸寬鬆裇衫的內搭（Base）'
+    );
+  }
+  if (temp >= 18 && temp <= 26) {
+    relaxedPoolHints.push(
+      '18–26°C 過渡放寬：長褲與短褲皆保留於候選池中，請彈性運用長褲或經典 City Boy「上長下短」（寬鬆長袖裇衫／輕薄運動外套＋及膝寬鬆短褲）'
+    );
+  }
+  const relaxedPoolInstruction = relaxedPoolHints.length
+    ? `\n🌡️ 候選池氣溫放寬：${relaxedPoolHints.join('；')}。\n`
     : '';
 
   const pinnedInstruction =
@@ -1264,9 +1793,9 @@ export async function callGeminiAutoOutfit({
       ? `\n📌 用戶指定必穿單品（固定不可更換、不可移除）：\n${pinnedItems
           .map(
             (p) =>
-              `- ID:${p.id} | ${p.name}（分類:${p.category} / 顏色:${p.color} / 版型:${p.fit}）`
+              `- ID:${p.id} | ${p.brand?.trim() ? `[${p.brand.trim()}] ` : ''}${p.name}（分類:${p.category} / 顏色:${p.color} / 版型:${p.fit}）`
           )
-          .join('\n')}\n規則：回傳的 itemIds「必須完整包含」上述所有必穿單品 ID，並依據它們的顏色、版型風格與當日氣溫，只補齊其餘尚未涵蓋的部位（${missingCats.join('、') || '可微調層次'}），絕不可替換已鎖定部位。\n`
+          .join('\n')}\n規則：回傳的 itemIds「必須完整包含」上述所有必穿單品 ID，並依據它們的顏色、版型風格、物理層級禁區與當日氣溫，只補齊其餘尚未涵蓋的部位（${missingCats.join('、') || '可微調內外層次'}），絕不可替換已鎖定部位。\n`
       : '';
 
   const recentAvoidNames = Array.from(recentMainIdSet)
@@ -1282,22 +1811,22 @@ export async function callGeminiAutoOutfit({
             : ''
         }${
           preferSoloThisRound
-            ? '- 本次請優先嘗試「無外套／單穿層次」造型（不選外套，改以有層次感的上衣／T 恤／裇衫單穿作為主角）。\n'
+            ? '- 本次請優先嘗試「無外套／單穿層次」或「開胸寬鬆裇衫＋短袖 Tee」造型。\n'
             : freshOuters.length > 0 && !coveredCats.has('外套')
             ? `- 若需搭配外套，優先從近期未穿過的外套挑選：${freshOuters.map((o) => `${o.id}(${o.name})`).join('、')}。\n`
             : ''
         }`
       : preferSoloThisRound
-      ? '\n🔁 本次請採用「無外套／單穿層次」造型（不加外套，改以上衣／裇衫單穿搭配下身與鞋袋配件）。\n'
+      ? '\n🔁 本次請優先採用「無外套／單穿層次」或「開胸寬鬆裇衫＋短袖 Tee」造型。\n'
       : '';
 
   const themeInstruction = activeTheme
     ? `\n🎨 本次指定風格主題：【${activeTheme.label}】— ${activeTheme.promptGuide}\n`
     : '';
 
-  const prompt = `你是 29CM 韓系雜誌造型師。請根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格主題自由發揮'}」），從下方衣櫃挑出一套完整穿搭。
-${summerInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
-⚖️ 重要多樣化要求：請平均探索衣櫃內各種風格單品（運動外套、皮褸、overshirt 襯衫外套、不同上衣／褲款與「無外套／單穿層次」），切勿重複優先選擇西裝外套（Suit Jacket / Blazer），除非用戶明確指定見工、面試、正式場合或已鎖定必穿。
+  const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的日常穿搭。
+${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
+⚖️ 重要多樣化要求：請平均探索衣櫃內各種風格單品（運動外套、皮褸、開胸裇衫外搭、不同上衣／短褲／長褲與無外套單穿層次），切勿重複優先選擇西裝外套（Suit Jacket / Blazer），除非用戶明確指定見工、面試、正式場合或已鎖定必穿。
 
 衣櫃清單：
 ${inventoryText}
@@ -1305,8 +1834,8 @@ ${inventoryText}
 請嚴格只回傳 JSON（不要包含 markdown code fence），格式如下：
 {
   "itemIds": ["item-xx", "..."],
-  "reason": "一句繁體中文搭配理由（55字內）",
-  "tip": "一句具體穿法貼士如版型比例/紮衫/捲袖/鞋袋配搭（55字內）"
+  "reason": "一句繁體中文搭配理由，點出風格混搭、三色配色與175cm比例（65字內）",
+  "tip": "具體實穿動作細節，必須交代如外搭裇衫全開不扣、拉鍊拉至胸口微露白 Tee 領口、袖口向上反摺兩摺、上衣自然垂放不紮等可直接執行細節（80字內）"
 }`;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -1317,6 +1846,9 @@ ${inventoryText}
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
+      },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.9,
@@ -1338,7 +1870,7 @@ ${inventoryText}
     .map((id) => items.find((i) => i.id === id))
     .filter(Boolean);
 
-  // Strictly guarantee ALL pinned items stay intact and only missing categories are filled from AI suggestions
+  // Strictly guarantee ALL pinned items stay intact and only missing categories (or complementary Base<->Open Shirt layers) are filled
   const finalItems = [];
   const usedIds = new Set();
   for (const p of pinnedItems) {
@@ -1349,7 +1881,15 @@ ${inventoryText}
   }
   for (const g of aiChosenItems) {
     if (usedIds.has(g.id)) continue;
-    if (pinnedItems.length > 0 && coveredCats.has(g.category)) continue;
+    if (pinnedItems.length > 0 && coveredCats.has(g.category)) {
+      const canComplementTopLayer =
+        g.category === '上衣' &&
+        !finalItems.some((x) => x.category === '外套') &&
+        finalItems.filter((x) => x.category === '上衣').length < 2 &&
+        ((pinnedItems.some((p) => isShortSleeveTeeItem(p)) && isLongSleeveButtonShirtItem(g)) ||
+          (pinnedItems.some((p) => isLongSleeveButtonShirtItem(p)) && isShortSleeveTeeItem(g)));
+      if (!canComplementTopLayer) continue;
+    }
     finalItems.push(g);
     usedIds.add(g.id);
   }
@@ -1387,6 +1927,30 @@ ${inventoryText}
         } else if (allowSoloThisRound && !noOuterWasRecent) {
           finalItems.splice(outerIdx, 1);
         }
+      }
+    }
+  }
+
+  // Physical Layering Safety Guard (Rule 1.2 & 1.3):
+  // Never allow Track Jacket + Oxford/collared/heavy top collision (unless user explicitly pinned BOTH!)
+  const finalOuter = finalItems.find((i) => i.category === '外套');
+  if (finalOuter && isTrackJacketItem(finalOuter)) {
+    const collidingTopIdx = finalItems.findIndex(
+      (i) =>
+        i.category === '上衣' &&
+        !pinnedItemIds.includes(i.id) &&
+        hasInvalidLayerCollision(finalOuter, i, temp)
+    );
+    if (collidingTopIdx !== -1) {
+      const baseTeePool = effectivePool.filter(
+        (i) => !usedIds.has(i.id) && isBaseLayerTopItem(i)
+      );
+      if (baseTeePool.length > 0) {
+        finalItems[collidingTopIdx] =
+          baseTeePool[Math.floor(Math.random() * baseTeePool.length)];
+      } else {
+        // Wear Track Jacket zipped solo as hero top (Rule 1.3a)
+        finalItems.splice(collidingTopIdx, 1);
       }
     }
   }

@@ -25,18 +25,53 @@ export const VALID_SEASON_MODES = new Set(WARDROBE_SEASON_MODES.map((m) => m.id)
 
 const SHORTS_PATTERN = /短褲|shorts|五分褲|半褲|bermuda|七分褲/i;
 const BASIC_TEE_PATTERN = /(^|\s)(tee|t-shirt|t恤|短袖tee|素tee|圓領tee|白tee|黑tee)(\s|$)|t恤|t-shirt|短袖上衣|短袖/i;
+const SHORT_SLEEVE_TEE_PATTERN =
+  /(^|[\s/／\-\u4e00-\u9fff])(tee|t-shirt|t恤)(?=$|[\s/／\-\u4e00-\u9fff])|短袖\s*tee|圓領短袖|印花短袖|短袖上衣|素色打底|打底衣/i;
+const LONG_SLEEVE_PATTERN = /長袖|long\s*sleeve|l\/s/i;
+const BUTTON_SHIRT_EXCLUDE_PATTERN = /裇衫|襯衫|oxford|牛津|overshirt|polo|開衫|cardigan/i;
 const HEAVY_FALL_WINTER_PATTERN =
   /皮褸|皮革|leather|西裝外套|西裝褸|suit jacket|blazer|大衣|羽絨|棉服|風衣|毛衣|針織|冷衫|knit|sweater|cardigan|pullover|衛衣|hoodie|長袖連帽|運動外套|track jacket/i;
 const ULTRA_LIGHT_OUTER_PATTERN =
   /防曬|亞麻|linen|薄襯衫外套|薄外搭|薄風褸|輕薄外套|mesh|網眼|夏/i;
 
 /**
- * Checks whether a bottom garment is shorts (for 175cm mannequin knee-length proportion).
+ * Checks whether a bottom garment is shorts (for 175cm mannequin knee-length proportion
+ * and 18–26°C transitional "上長下短" candidate inclusion).
  */
 export function isShortsItem(item) {
   if (!item || item.category !== '下身') return false;
-  const text = `${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
   return SHORTS_PATTERN.test(text);
+}
+
+/**
+ * Checks whether a top garment is a short-sleeve Tee / base Tee (allowed in 14–24°C
+ * base-layer candidate pool even when its nominal tempRange is 23–33°C / summer).
+ */
+export function isShortSleeveTeeItem(item) {
+  if (!item || item.category !== '上衣') return false;
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
+  if (HEAVY_FALL_WINTER_PATTERN.test(text)) return false;
+  if (BUTTON_SHIRT_EXCLUDE_PATTERN.test(text)) return false;
+  if (LONG_SLEEVE_PATTERN.test(text)) return false;
+  if (/背心|tank|無袖/i.test(text)) return false;
+  // Strip `t-shirt` before checking generic `shirt` so button-down shirts are excluded
+  const stripped = text.replace(/t-shirt/gi, '');
+  if (/\bshirt\b/i.test(stripped)) return false;
+  return SHORT_SLEEVE_TEE_PATTERN.test(text);
+}
+
+/**
+ * Checks whether a top garment qualifies as an inner Base Layer (短袖 Tee、素色打底衣、薄長袖 Tee).
+ */
+export function isBaseLayerTopItem(item) {
+  if (!item || item.category !== '上衣') return false;
+  if (isShortSleeveTeeItem(item)) return true;
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
+  if (HEAVY_FALL_WINTER_PATTERN.test(text) || BUTTON_SHIRT_EXCLUDE_PATTERN.test(text)) {
+    return false;
+  }
+  return /打底|薄長袖|長袖\s*tee|long\s*sleeve\s*tee|l\/s\s*tee/i.test(text);
 }
 
 /**
