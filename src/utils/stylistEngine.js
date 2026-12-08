@@ -191,6 +191,29 @@ function extractInlineImagePart(dataUrl) {
   };
 }
 
+async function resolveInlineImagePart(imageSource) {
+  const direct = extractInlineImagePart(imageSource);
+  if (direct) return direct;
+
+  if (typeof imageSource === 'string' && /^https?:\/\//i.test(imageSource)) {
+    try {
+      const res = await fetch(imageSource, { mode: 'cors' });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      return extractInlineImagePart(dataUrl);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function clamp01(val, fallback) {
   const n = Number(val);
   if (Number.isNaN(n)) return fallback;
@@ -1402,7 +1425,7 @@ export async function analyzeGarmentAnchorsWithGemini({
   category = '上衣',
 }) {
   if (!apiKey?.trim()) return null;
-  const imgPart = extractInlineImagePart(imageDataUrl);
+  const imgPart = await resolveInlineImagePart(imageDataUrl);
   if (!imgPart) return null;
 
   const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
@@ -1460,9 +1483,9 @@ export async function recognizeGarmentMetadataWithGemini({
   if (!apiKey?.trim()) {
     throw new Error('請先於右側 AI 造型師「API 設定」填寫 Gemini API Key。');
   }
-  const imgPart = extractInlineImagePart(imageDataUrl);
+  const imgPart = await resolveInlineImagePart(imageDataUrl);
   if (!imgPart) {
-    throw new Error('圖片格式無法解析，請重新貼上或上傳圖片。');
+    throw new Error('圖片格式無法解析或受跨網域限制，請重新貼上或上傳圖片。');
   }
 
   const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;

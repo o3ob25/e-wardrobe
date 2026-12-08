@@ -415,6 +415,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           return {
             ...ci,
             mainImage: ci.mainImage || localMatch.mainImage || '',
+            ...(ci.originalImage || localMatch.originalImage
+              ? { originalImage: ci.originalImage || localMatch.originalImage }
+              : {}),
             inspoImages:
               ci.inspoImages?.length > 0
                 ? ci.inspoImages

@@ -276,6 +276,7 @@ export function parseBackupJson(rawText) {
       ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
       productUrl: String(item.productUrl || ''),
       mainImage: String(item.mainImage || ''),
+      ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
       inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
       ...(item.collarAnchor &&
       typeof item.collarAnchor.x === 'number' &&

@@ -124,7 +124,10 @@ export async function migratePayloadImagesToCloud(
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    let nextMain = item.mainImage || '';
+    const origMain = item.mainImage || '';
+    const origOriginal = item.originalImage || '';
+    let nextMain = origMain;
+    let nextOriginal = origOriginal;
 
     if (isBase64ImageDataUrl(nextMain)) {
       onProgress?.(`正在上傳單品圖片 (${i + 1}/${items.length})...`);
@@ -135,6 +138,23 @@ export async function migratePayloadImagesToCloud(
       );
       if (res.uploaded) {
         nextMain = res.url;
+        uploadedCount++;
+        if (origOriginal && origOriginal === origMain) {
+          nextOriginal = res.url;
+        }
+      } else {
+        failedCount++;
+      }
+    }
+
+    if (nextOriginal && isBase64ImageDataUrl(nextOriginal)) {
+      const res = await uploadDataUrlToSupabaseStorage(
+        nextOriginal,
+        `orig-${item.id}`,
+        profileId
+      );
+      if (res.uploaded) {
+        nextOriginal = res.url;
         uploadedCount++;
       } else {
         failedCount++;
@@ -169,6 +189,7 @@ export async function migratePayloadImagesToCloud(
     nextItems.push({
       ...item,
       mainImage: nextMain,
+      ...(nextOriginal ? { originalImage: nextOriginal } : {}),
       inspoImages: nextInspos,
     });
   }

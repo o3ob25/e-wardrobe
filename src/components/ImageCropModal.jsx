@@ -364,8 +364,8 @@ export default function ImageCropModal({
     setApplyingMode(mode);
     try {
       const cropped = await cropImageToDataUrl(imgMeta.img, naturalCropRect, {
-        autoTrim: true,
-        maxSize: 840,
+        autoTrim: mode === 'cropOnly',
+        maxSize: 960,
       });
       await onApplyCrop({
         mode, // 'cropOnly' | 'cropAndRemoveBg'
@@ -706,7 +706,7 @@ export default function ImageCropModal({
               {applyingMode === 'cropAndRemoveBg' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D8B296]" />
               ) : null}
-              <span>✂️ 套用剪裁並重新去背</span>
+              <span>✂️ 套用剪裁並去背</span>
             </button>
           </div>
         </div>

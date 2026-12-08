@@ -30,6 +30,7 @@ import {
 } from '../utils/seasons';
 import { recognizeGarmentMetadataWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
+import ImageCropModal from './ImageCropModal';
 
 const SAMPLE_PASTE =
   '名稱：Musinsa Standard 深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
@@ -55,8 +56,8 @@ export default function AddItemModal({
   const [productUrl, setProductUrl] = useState('');
   const seasonsManuallyEditedRef = useRef(false);
 
-  const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [mainImage, setMainImage] = useState('');
+  const [originalImage, setOriginalImage] = useState('');
   const [collarAnchor, setCollarAnchor] = useState(null);
   const [shoulderWidthRatio, setShoulderWidthRatio] = useState(null);
 
@@ -65,16 +66,12 @@ export default function AddItemModal({
   const [visionLoading, setVisionLoading] = useState(false);
   const [imageNote, setImageNote] = useState('');
   const [imageError, setImageError] = useState('');
+  const [showCropModal, setShowCropModal] = useState(false);
 
   const fileInputRef = useRef(null);
-  const autoRemoveBgRef = useRef(autoRemoveBg);
   const rawImageSourceRef = useRef(null);
   const handledPasteRef = useRef(new WeakSet());
   const processingLockRef = useRef(false);
-
-  useEffect(() => {
-    autoRemoveBgRef.current = autoRemoveBg;
-  }, [autoRemoveBg]);
 
   // Auto-suggest appropriate default seasons while user hasn't manually overridden them
   useEffect(() => {
@@ -94,14 +91,21 @@ export default function AddItemModal({
   }, [name, category, fit, tempRange, tagsText]);
 
   const runVisionAutoFill = useCallback(
-    async (imageDataUrl) => {
-      if (!geminiApiKey?.trim() || !imageDataUrl) return;
+    async (imageSource, { manualTrigger = false } = {}) => {
+      if (!imageSource) return;
+      if (!geminiApiKey?.trim()) {
+        if (manualTrigger) {
+          onNotify('請先於右側「AI 造型師 → API 設定」填寫 Gemini API Key', 'error');
+        }
+        return;
+      }
       setVisionLoading(true);
+      setImageError('');
       try {
         const meta = await recognizeGarmentMetadataWithGemini({
           apiKey: geminiApiKey,
           model: geminiModel,
-          imageDataUrl,
+          imageDataUrl: imageSource,
         });
         if (meta.name) setName(meta.name);
         if (meta.category) setCategory(meta.category);
@@ -114,7 +118,13 @@ export default function AddItemModal({
         setImageNote('✨ Gemini Vision 已自動辨識並填滿單品資料與領口座標！');
         onNotify('✨ Gemini Vision 已自動看圖填表並標記領口座標！');
       } catch (err) {
-        setImageNote(`已去背裁邊（AI 看圖辨識略過：${err?.message || '請檢查 API Key'}）`);
+        const errMsg = err?.message || '請檢查 Gemini API Key 或網路連線';
+        if (manualTrigger) {
+          setImageError(`AI 辨識填表失敗：${errMsg}`);
+          onNotify(`⚠️ AI 辨識填表失敗：${errMsg}`, 'error');
+        } else {
+          setImageNote(`已保留完整原圖（AI 辨識略過：${errMsg}）`);
+        }
       } finally {
         setVisionLoading(false);
       }
@@ -122,107 +132,66 @@ export default function AddItemModal({
     [geminiApiKey, geminiModel, onNotify]
   );
 
-  const uploadCutoutToCloudIfConfigured = useCallback(
-    (dataUrl) => {
-      if (!isSupabaseConfigured || !dataUrl) return;
-      uploadDataUrlToSupabaseStorage(dataUrl, 'new-item', profileId).then((res) => {
-        if (res.uploaded && res.url) {
-          setMainImage(res.url);
-        }
-      });
-    },
-    [profileId]
-  );
-
-  // Unified processing flow for BOTH Paste (onPaste / Ctrl+V) and File Upload
+  // Unified upload/paste flow: always keeps full intact `originalImage` first (no forced auto-cutout)
   const handleProcessBlobOrFile = useCallback(
-    async (fileOrBlob, { forceRemoveBg } = {}) => {
+    async (fileOrBlob) => {
       if (!fileOrBlob || processingLockRef.current) return;
       processingLockRef.current = true;
       rawImageSourceRef.current = fileOrBlob;
 
-      const shouldRemoveBg =
-        typeof forceRemoveBg === 'boolean' ? forceRemoveBg : autoRemoveBgRef.current;
-
       setImageProcessing(true);
       setImageError('');
       setImageNote('');
-      setBgProgressText(shouldRemoveBg ? '去背中... 準備圖片與 AI 去背引擎' : '處理圖片中...');
-
-      // Immediately show instant raw preview while background removal runs
-      if (fileOrBlob instanceof Blob) {
-        try {
-          const previewUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(fileOrBlob);
-          });
-          if (typeof previewUrl === 'string') {
-            setMainImage(previewUrl);
-          }
-        } catch {
-          // ignore preview error; main pipeline will report any real decode error
-        }
-      }
+      setBgProgressText('正在載入完整原圖...');
 
       try {
-        const { dataUrl, bgRemoved, bgError, trimmed } = await processMainGarmentImage(
-          fileOrBlob,
-          {
-            removeBackground: shouldRemoveBg,
-            autoTrim: true,
-            onProgress: (msg) => setBgProgressText(msg),
-          }
-        );
+        const { dataUrl } = await processMainGarmentImage(fileOrBlob, {
+          removeBackground: false,
+          autoTrim: false,
+          maxSize: 960,
+        });
 
+        setOriginalImage(dataUrl);
         setMainImage(dataUrl);
+        setImageNote('🖼️ 已載入完整原圖；如需透明底可點擊下方「✂️ 去背」或「📐 剪裁 / 放大」');
 
-        if (bgError) {
-          const errMsg = `自動去背失敗：${bgError}`;
-          setImageError(errMsg);
-          setImageNote('已暫時保留原圖預覽，可點擊下方「✂️ 重新去背」手動重試');
-          onNotify(`⚠️ ${errMsg}`, 'error');
-        } else if (shouldRemoveBg && bgRemoved) {
-          setImageNote(
-            trimmed
-              ? '✅ AI 已自動去背並轉成透明底 PNG（已裁切透明邊界）'
-              : '✅ AI 已自動去背並轉成透明底 PNG'
-          );
-          onNotify('✂️ 已自動完成 AI 去背並轉成透明底 PNG！');
-        } else {
-          setImageNote(trimmed ? '已保留原圖並完成裁邊' : '已保留原圖');
+        // Upload intact original to Supabase Storage in background if connected
+        if (isSupabaseConfigured) {
+          uploadDataUrlToSupabaseStorage(dataUrl, 'orig-new-item', profileId).then((res) => {
+            if (res.uploaded && res.url) {
+              setOriginalImage((prev) => (prev === dataUrl ? res.url : prev));
+              setMainImage((prev) => (prev === dataUrl ? res.url : prev));
+            }
+          });
         }
 
         // Automatically run Gemini Vision photo-to-form recognition if API Key is configured
         if (geminiApiKey?.trim()) {
-          runVisionAutoFill(dataUrl);
+          runVisionAutoFill(dataUrl, { manualTrigger: false });
         }
-
-        // Upload resulting PNG to Supabase Storage inside this profile's folder if connected
-        uploadCutoutToCloudIfConfigured(dataUrl);
       } catch (err) {
-        const errMsg = err?.message || '未知錯誤，請檢查圖片格式或網路連線';
-        setImageError(`圖片處理／去背失敗：${errMsg}`);
+        const errMsg = err?.message || '未知錯誤，請檢查圖片格式';
+        setImageError(`載入圖片失敗：${errMsg}`);
         setImageNote('');
-        onNotify(`⚠️ 圖片去背失敗：${errMsg}`, 'error');
+        onNotify(`⚠️ 載入圖片失敗：${errMsg}`, 'error');
       } finally {
         processingLockRef.current = false;
         setImageProcessing(false);
         setBgProgressText('');
       }
     },
-    [geminiApiKey, onNotify, runVisionAutoFill, uploadCutoutToCloudIfConfigured]
+    [geminiApiKey, onNotify, profileId, runVisionAutoFill]
   );
 
-  // Manual retry button: "✂️ 重新去背"
+  // On-demand manual background removal button: "✂️ 去背"
+  // Always operates on `originalImage` (or latest cropped original) to avoid cumulative over-cutting
   const handleManualRemoveBg = useCallback(async () => {
-    const source = rawImageSourceRef.current || mainImage;
+    const source = rawImageSourceRef.current || originalImage || mainImage;
     if (!source || processingLockRef.current) return;
     processingLockRef.current = true;
     setImageProcessing(true);
     setImageError('');
-    setBgProgressText('去背中... 重新執行 AI 透明去背');
+    setBgProgressText('去背中... 準備圖片與 AI 去背引擎');
 
     try {
       const { dataUrl, trimmed } = await removeBackgroundWithImgly(source, {
@@ -232,25 +201,119 @@ export default function AddItemModal({
       setMainImage(dataUrl);
       setImageNote(
         trimmed
-          ? '✅ 手動重新去背成功，已輸出透明底 PNG 並裁切白邊'
-          : '✅ 手動重新去背成功，已輸出透明底 PNG'
+          ? '✅ 去背成功，已輸出透明底 PNG（若細節被切走可點「🖼️ 還原原圖」）'
+          : '✅ 去背成功，已輸出透明底 PNG'
       );
-      onNotify('✂️ 重新去背成功，已轉換為透明底 PNG！');
-      uploadCutoutToCloudIfConfigured(dataUrl);
+      onNotify('✂️ 去背完成，已轉換為透明底 PNG！');
+
+      if (isSupabaseConfigured) {
+        uploadDataUrlToSupabaseStorage(dataUrl, 'cutout-new-item', profileId).then((res) => {
+          if (res.uploaded && res.url) {
+            setMainImage((prev) => (prev === dataUrl ? res.url : prev));
+          }
+        });
+      }
     } catch (err) {
-      const errMsg = err?.message || '瀏覽器端去背執行失敗，請稍後再試';
-      setImageError(`重新去背失敗：${errMsg}`);
-      onNotify(`⚠️ 重新去背失敗：${errMsg}`, 'error');
+      const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗，請稍後再試';
+      setImageError(`去背失敗：${errMsg}`);
+      onNotify(`⚠️ 去背失敗：${errMsg}`, 'error');
     } finally {
       processingLockRef.current = false;
       setImageProcessing(false);
       setBgProgressText('');
     }
-  }, [mainImage, onNotify, uploadCutoutToCloudIfConfigured]);
+  }, [mainImage, onNotify, originalImage, profileId]);
+
+  // One-click restore button: "🖼️ 還原原圖"
+  const handleRestoreOriginal = useCallback(() => {
+    if (!originalImage || processingLockRef.current) return;
+    setMainImage(originalImage);
+    setImageError('');
+    setImageNote('🖼️ 已還原為未去背的完整原圖');
+    onNotify('🖼️ 已還原為未去背的完整原圖！');
+  }, [onNotify, originalImage]);
+
+  // Apply crop from ImageCropModal (always updates `originalImage` to the latest cropped original)
+  const handleApplyCrop = useCallback(
+    async ({ mode, dataUrl: croppedDataUrl, blob: croppedBlob, trimmed }) => {
+      setShowCropModal(false);
+      rawImageSourceRef.current = croppedBlob;
+      setOriginalImage(croppedDataUrl);
+      setMainImage(croppedDataUrl);
+      setImageError('');
+
+      if (mode === 'cropOnly') {
+        setImageNote(
+          trimmed
+            ? '📐 已套用剪裁並更新為最新原圖（已自動裁切多餘白邊）'
+            : '📐 已套用剪裁並更新為最新原圖'
+        );
+        onNotify('📐 已套用剪裁並更新為主圖！');
+
+        if (isSupabaseConfigured) {
+          uploadDataUrlToSupabaseStorage(croppedDataUrl, 'orig-cropped-new', profileId).then(
+            (res) => {
+              if (res.uploaded && res.url) {
+                setOriginalImage((prev) => (prev === croppedDataUrl ? res.url : prev));
+                setMainImage((prev) => (prev === croppedDataUrl ? res.url : prev));
+              }
+            }
+          );
+        }
+        return;
+      }
+
+      // mode === 'cropAndRemoveBg' -> keep cropped image as `originalImage`, then remove background
+      if (processingLockRef.current) return;
+      processingLockRef.current = true;
+      setImageProcessing(true);
+      setBgProgressText('去背中... 對剪裁後的圖片執行 AI 透明去背');
+
+      if (isSupabaseConfigured) {
+        uploadDataUrlToSupabaseStorage(croppedDataUrl, 'orig-cropped-new', profileId).then(
+          (res) => {
+            if (res.uploaded && res.url) {
+              setOriginalImage((prev) => (prev === croppedDataUrl ? res.url : prev));
+            }
+          }
+        );
+      }
+
+      try {
+        const bgRes = await removeBackgroundWithImgly(croppedBlob, {
+          autoTrim: true,
+          onProgress: (msg) => setBgProgressText(msg),
+        });
+        setMainImage(bgRes.dataUrl);
+        setImageNote('✅ 已完成剪裁與 AI 去背（透明底 PNG，可隨時按「🖼️ 還原原圖」）');
+        onNotify('✂️ 已完成剪裁並去背為透明底 PNG！');
+
+        if (isSupabaseConfigured) {
+          uploadDataUrlToSupabaseStorage(bgRes.dataUrl, 'cutout-cropped-new', profileId).then(
+            (res) => {
+              if (res.uploaded && res.url) {
+                setMainImage((prev) => (prev === bgRes.dataUrl ? res.url : prev));
+              }
+            }
+          );
+        }
+      } catch (err) {
+        const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗';
+        setImageError(`已套用剪裁，但去背失敗：${errMsg}`);
+        onNotify(`⚠️ 剪裁已套用，但去背失敗：${errMsg}`, 'error');
+      } finally {
+        processingLockRef.current = false;
+        setImageProcessing(false);
+        setBgProgressText('');
+      }
+    },
+    [onNotify, profileId]
+  );
 
   // Unified paste event handler (wired to BOTH dialog onPaste and window paste with deduplication)
   const handlePasteEvent = useCallback(
     (e) => {
+      if (showCropModal) return;
       const nativeEvt = e?.nativeEvent || e;
       if (nativeEvt && handledPasteRef.current.has(nativeEvt)) return;
 
@@ -261,7 +324,7 @@ export default function AddItemModal({
       e.preventDefault();
       handleProcessBlobOrFile(blob);
     },
-    [handleProcessBlobOrFile]
+    [handleProcessBlobOrFile, showCropModal]
   );
 
   // Support Ctrl + V / Cmd + V screenshot paste anywhere while AddItemModal is open
@@ -321,6 +384,7 @@ export default function AddItemModal({
       seasons: seasons.length > 0 ? seasons : inferDefaultSeasons({ name, category, fit, tempRange, tags }),
       productUrl: productUrl.trim(),
       mainImage,
+      ...(originalImage || mainImage ? { originalImage: originalImage || mainImage } : {}),
       inspoImages: [],
       createdAt: Date.now(),
       ...(collarAnchor ? { collarAnchor } : {}),
@@ -450,6 +514,7 @@ export default function AddItemModal({
                         onClick={() => {
                           rawImageSourceRef.current = null;
                           setMainImage('');
+                          setOriginalImage('');
                           setCollarAnchor(null);
                           setShoulderWidthRatio(null);
                           setImageNote('');
@@ -460,6 +525,11 @@ export default function AddItemModal({
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                    )}
+                    {!imageProcessing && (
+                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-white/90 border border-[#E2DFD7] text-[9px] font-mono text-[#52525B]">
+                        {originalImage && mainImage !== originalImage ? '透明底 PNG' : '完整原圖'}
+                      </span>
                     )}
                     {collarAnchor && !imageProcessing && (
                       <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/90 border border-[#9A5B32]/40 text-[9.5px] font-mono text-[#9A5B32]">
@@ -473,7 +543,7 @@ export default function AddItemModal({
                     <GarmentIllustration item={previewItem} className="w-3/4 h-3/4 opacity-90" />
                     <span className="font-mono text-[9.5px] text-[#9A5B32] mt-1 inline-flex items-center gap-1">
                       <ClipboardPaste className="w-3 h-3" />
-                      支援直接按 Ctrl + V 貼圖自動去背
+                      支援直接按 Ctrl + V 貼圖（保留完整原圖）
                     </span>
                   </div>
                 )}
@@ -487,10 +557,10 @@ export default function AddItemModal({
                   >
                     <Loader2 className="w-7 h-7 animate-spin text-[#D8B296]" />
                     <span className="text-xs font-bold tracking-wider">
-                      ✂️ 去背中...
+                      {bgProgressText?.includes('去背') ? '✂️ 去背中...' : '🖼️ 處理圖片中...'}
                     </span>
                     <span className="text-[10.5px] text-[#E4E4E7] leading-snug max-w-[90%]">
-                      {bgProgressText || '正在轉換透明底 PNG，首次載入模型需數秒...'}
+                      {bgProgressText || '正在處理圖片...'}
                     </span>
                   </div>
                 )}
@@ -513,60 +583,77 @@ export default function AddItemModal({
                 onChange={handleImageUpload}
               />
 
-              {/* Primary Upload + Manual Retry Background Removal Buttons */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              {/* Unified Studio Image Controls (Identical across Add & Edit Modals) */}
+              <div className="space-y-1.5">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={imageProcessing || visionLoading}
-                  className="flex-1 py-2 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="w-full py-2 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5 shrink-0" />
                   <span>{mainImage ? '更換主圖' : '上傳 / Ctrl+V'}</span>
                 </button>
 
                 {mainImage && (
-                  <button
-                    type="button"
-                    onClick={handleManualRemoveBg}
-                    disabled={imageProcessing || visionLoading}
-                    title="強制使用瀏覽器 AI 引擎重新去背並轉成透明底 PNG"
-                    className="py-2 px-2.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-                  >
-                    <span>✂️ 重新去背</span>
-                  </button>
-                )}
+                  <>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runVisionAutoFill(originalImage || mainImage, { manualTrigger: true })
+                        }
+                        disabled={imageProcessing || visionLoading}
+                        title="由 Gemini Vision 看圖自動辨識並填入單品資料"
+                        className="py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors whitespace-nowrap"
+                      >
+                        ✨ AI 辨識填表
+                      </button>
 
-                {mainImage && (
-                  <button
-                    type="button"
-                    onClick={() => runVisionAutoFill(mainImage)}
-                    disabled={imageProcessing || visionLoading}
-                    title="由 Gemini Vision 再次看圖辨識並自動填入表單"
-                    className="py-2 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors whitespace-nowrap"
-                  >
-                    ✨ AI 填表
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCropModal(true)}
+                        disabled={imageProcessing || visionLoading}
+                        title="基於最新原圖自由框選單件衣物、縮放微調位置並裁切"
+                        className="py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#18181B]/30 hover:border-[#9A5B32] text-xs font-semibold transition-colors whitespace-nowrap"
+                      >
+                        📐 剪裁 / 放大
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleManualRemoveBg}
+                        disabled={imageProcessing || visionLoading}
+                        title="基於完整原圖以瀏覽器 AI 去背並輸出透明底 PNG"
+                        className="py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                      >
+                        ✂️ 去背
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRestoreOriginal}
+                        disabled={
+                          imageProcessing ||
+                          visionLoading ||
+                          !originalImage ||
+                          mainImage === originalImage
+                        }
+                        title={
+                          !originalImage || mainImage === originalImage
+                            ? '目前顯示的已是未去背原圖'
+                            : '一鍵恢復為未去背的完整原圖'
+                        }
+                        className="py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-semibold transition-colors whitespace-nowrap"
+                      >
+                        🖼️ 還原原圖
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
-
-              {/* Auto Remove Background + Auto-Trim Switch */}
-              <label className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white border border-[#E2DFD7] cursor-pointer">
-                <div>
-                  <p className="text-[11px] font-semibold text-[#18181B]">
-                    AI 自動去背（透明底 PNG）＋ 裁邊
-                  </p>
-                  <p className="text-[10px] text-[#71717A]">
-                    免 API Key，貼上截圖或上傳檔案均會自動去背
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={autoRemoveBg}
-                  onChange={(e) => setAutoRemoveBg(e.target.checked)}
-                  className="accent-[#9A5B32] w-4 h-4 cursor-pointer"
-                />
-              </label>
 
               {imageError && (
                 <div
@@ -726,6 +813,16 @@ export default function AddItemModal({
           </div>
         </form>
       </div>
+
+      {/* Interactive Crop & Zoom Modal (based on originalImage to avoid cumulative over-cutting) */}
+      {showCropModal && (originalImage || mainImage) && (
+        <ImageCropModal
+          imageSource={originalImage || mainImage}
+          itemName={name || '新增單品'}
+          onCancel={() => setShowCropModal(false)}
+          onApplyCrop={handleApplyCrop}
+        />
+      )}
     </div>
   );
 }
