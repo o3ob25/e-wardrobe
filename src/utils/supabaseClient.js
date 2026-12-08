@@ -258,6 +258,8 @@ export async function pushCloudWardrobe(
     trips: migratedPayload.trips,
     canvasItems: migratedPayload.canvasItems,
     wardrobeSortBy: migratedPayload.wardrobeSortBy || 'custom',
+    wardrobeSeasonMode: migratedPayload.wardrobeSeasonMode || 'all',
+    isAcIndoorMode: Boolean(migratedPayload.isAcIndoorMode),
     pinnedItemIds: Array.isArray(migratedPayload.pinnedItemIds)
       ? migratedPayload.pinnedItemIds
       : [],

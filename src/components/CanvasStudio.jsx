@@ -20,7 +20,7 @@ import {
 import GarmentIllustration from './GarmentIllustration';
 import {
   getStandardWidthForCategory,
-  getProportionSlotForCategory,
+  getProportionSlotForGarment,
 } from '../utils/stylistEngine';
 
 function ProportionGuideOverlay() {
@@ -32,6 +32,7 @@ function ProportionGuideOverlay() {
         { top: '18%', cm: '145cm', label: '肩線 SHOULDER' },
         { top: '45%', cm: '105cm', label: '腰線 WAIST', accent: true },
         { top: '55%', cm: '82cm', label: '胯部下擺' },
+        { top: '72%', cm: '50cm', label: '膝線 KNEE' },
         { top: '92%', cm: '10cm', label: '腳踝線' },
         { top: '98.5%', cm: '0cm', label: '落地線' },
       ].map((line) => (
@@ -147,6 +148,9 @@ export default function CanvasStudio({
   pinnedItemIds = [],
   onTogglePinItem,
   onClearPinnedItems,
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  onToggleAcIndoorMode,
   canvasMode,
   onChangeCanvasMode,
   onUpdateCanvasItem,
@@ -461,12 +465,14 @@ export default function CanvasStudio({
                 const isHovered = hoveredUid === ci.uid;
                 const isPinned = pinnedItemIds.includes(garment.id);
                 const scale = ci.scale || 1;
-                const slot = getProportionSlotForCategory(garment.category);
+                const slot = getProportionSlotForGarment(garment);
+                const isShortsSlot = Boolean(slot.isShorts && slot.maxHeightPct);
 
                 return (
                   <div
                     key={ci.uid}
                     data-category={garment.category}
+                    data-shorts={isShortsSlot ? 'true' : undefined}
                     onPointerEnter={() => {
                       hoveredUidRef.current = ci.uid;
                       setHoveredUid(ci.uid);
@@ -486,7 +492,9 @@ export default function CanvasStudio({
                       left: `${ci.x}%`,
                       top: `${ci.y}%`,
                       width: `${Number((slot.widthPct * scale).toFixed(2))}%`,
-                      height: 'auto',
+                      height: isShortsSlot
+                        ? `${Number((slot.maxHeightPct * scale).toFixed(2))}%`
+                        : 'auto',
                       zIndex: ci.zIndex || slot.zIndex,
                       transform: 'translateX(-50%)',
                     }}
@@ -507,18 +515,32 @@ export default function CanvasStudio({
                         📌 必穿
                       </span>
                     )}
-                    <div className="w-full h-auto flex items-start justify-center">
+                    <div
+                      className={
+                        isShortsSlot
+                          ? 'w-full h-full flex items-start justify-center overflow-hidden'
+                          : 'w-full h-auto flex items-start justify-center'
+                      }
+                    >
                       {garment.mainImage ? (
                         <img
                           src={garment.mainImage}
                           alt={garment.name}
                           draggable={false}
-                          className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block"
+                          className={
+                            isShortsSlot
+                              ? 'w-full h-full object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block'
+                              : 'w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block'
+                          }
                         />
                       ) : (
                         <GarmentIllustration
                           item={garment}
-                          className="w-full h-auto drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block"
+                          className={
+                            isShortsSlot
+                              ? 'w-full h-full drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block'
+                              : 'w-full h-auto drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block'
+                          }
                         />
                       )}
                     </div>
@@ -798,7 +820,12 @@ export default function CanvasStudio({
                         {autoOutfitNote.themeLabel}
                       </span>
                     )}
-                    {autoOutfitNote.isSoloLayer && (
+                    {autoOutfitNote.isSummerMode && (
+                      <span className="px-1.5 py-0.5 bg-amber-500/20 border border-amber-300/40 text-amber-100 text-[9.5px] font-semibold">
+                        {autoOutfitNote.isAcIndoorMode ? '☀️❄️ 夏日冷氣房薄外搭' : '☀️ 夏日單穿模式'}
+                      </span>
+                    )}
+                    {autoOutfitNote.isSoloLayer && !autoOutfitNote.isSummerMode && (
                       <span className="px-1.5 py-0.5 bg-white/10 border border-white/20 text-[#E4E4E7] text-[9.5px] font-medium">
                         無外套／單穿層次
                       </span>
@@ -867,7 +894,7 @@ export default function CanvasStudio({
 
       {/* Bottom Studio Action Bar */}
       <div className="px-3 sm:px-4 py-2.5 pb-[calc(4.4rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        {/* Left AI Action Capsule Buttons */}
+        {/* Left AI Action Capsule Buttons + HK Summer AC Toggle */}
         <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none">
           <button
             type="button"
@@ -879,6 +906,32 @@ export default function CanvasStudio({
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D8B296]" />
             )}
             <span>{autoOutfitLoading ? '造型搭配中...' : '✨ 一鍵為我搭配'}</span>
+          </button>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isAcIndoorMode}
+            onClick={onToggleAcIndoorMode}
+            title={
+              seasonMode === 'summer' || (weather?.temp ?? 18) >= 27
+                ? '夏日預設單穿無外套；開啟後將額外建議配搭薄長袖裇衫或輕薄外搭應對室內冷氣'
+                : '開啟後於夏日／≥27°C 穿搭中額外配搭薄長袖裇衫或輕薄外搭'
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-all whitespace-nowrap ${
+              isAcIndoorMode
+                ? 'bg-[#3B4D61] text-white border-[#3B4D61] shadow-sm'
+                : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B] hover:text-[#18181B]'
+            }`}
+          >
+            <span>❄️ 冷氣房／室內多</span>
+            <span
+              className={`font-mono text-[9.5px] px-1 py-0.2 rounded-full ${
+                isAcIndoorMode ? 'bg-white/20 text-white' : 'bg-[#F0EDE6] text-[#71717A]'
+              }`}
+            >
+              {isAcIndoorMode ? 'ON' : 'OFF'}
+            </span>
           </button>
 
           <button

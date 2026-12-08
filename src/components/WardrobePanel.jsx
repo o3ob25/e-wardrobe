@@ -12,6 +12,11 @@ import {
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { WARDROBE_SORT_OPTIONS, sortWardrobeItems } from '../utils/wardrobeSort';
+import {
+  WARDROBE_SEASON_MODES,
+  itemMatchesSeasonMode,
+  formatItemSeasonLabels,
+} from '../utils/seasons';
 import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
 
 export default function WardrobePanel({
@@ -21,6 +26,8 @@ export default function WardrobePanel({
   onTogglePinItem,
   sortBy = 'custom',
   onChangeSortBy,
+  seasonMode = 'all',
+  onChangeSeasonMode,
   onReorderItems,
   onSelectItemDetail,
   onAddToCanvas,
@@ -45,17 +52,31 @@ export default function WardrobePanel({
     return map;
   }, [canvasItems]);
 
+  const seasonModeCounts = useMemo(
+    () => ({
+      all: items.length,
+      summer: items.filter((i) => itemMatchesSeasonMode(i, 'summer')).length,
+      autumn_winter: items.filter((i) => itemMatchesSeasonMode(i, 'autumn_winter')).length,
+    }),
+    [items]
+  );
+
+  const seasonScopedItems = useMemo(
+    () => items.filter((i) => itemMatchesSeasonMode(i, seasonMode)),
+    [items, seasonMode]
+  );
+
   const categoryCounts = useMemo(() => {
-    const counts = { 全部: items.length };
-    for (const item of items) {
+    const counts = { 全部: seasonScopedItems.length };
+    for (const item of seasonScopedItems) {
       counts[item.category] = (counts[item.category] || 0) + 1;
     }
     return counts;
-  }, [items]);
+  }, [seasonScopedItems]);
 
   const sortedItems = useMemo(
-    () => sortWardrobeItems(items, sortBy),
-    [items, sortBy]
+    () => sortWardrobeItems(seasonScopedItems, sortBy),
+    [seasonScopedItems, sortBy]
   );
 
   const filteredItems = useMemo(() => {
@@ -65,7 +86,8 @@ export default function WardrobePanel({
       if (!catMatch) return false;
       if (!q) return true;
       const tagsJoined = (item.tags || []).map((t) => `${t} #${t}`).join(' ');
-      const haystack = `${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined}`.toLowerCase();
+      const seasonJoined = formatItemSeasonLabels(item).join(' ');
+      const haystack = `${item.name} ${item.category} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [sortedItems, activeCategory, searchQuery]);
@@ -160,6 +182,41 @@ export default function WardrobePanel({
             )}
             <span>{autoTrimmingAll ? '整理裁邊中...' : '自動整理舊圖尺寸'}</span>
           </button>
+        </div>
+
+        {/* Seasonal Quick-Switch Bar (全部 / ☀️ 夏天模式 / 🍂 秋冬模式) */}
+        <div
+          role="group"
+          aria-label="衣櫃換季模式快選"
+          className="grid grid-cols-3 gap-1 mb-2 bg-[#EFECE5] p-0.5 border border-[#E2DFD7]"
+        >
+          {WARDROBE_SEASON_MODES.map((m) => {
+            const isActive = seasonMode === m.id;
+            const count = seasonModeCounts[m.id] ?? 0;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onChangeSeasonMode?.(m.id)}
+                className={`px-1.5 py-1 text-[10.5px] font-semibold transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
+                  isActive
+                    ? m.id === 'summer'
+                      ? 'bg-[#9A5B32] text-white shadow-sm'
+                      : 'bg-[#18181B] text-white shadow-sm'
+                    : 'bg-transparent text-[#52525B] hover:bg-white/80 hover:text-[#18181B]'
+                }`}
+              >
+                <span>{m.label}</span>
+                <span
+                  className={`font-mono text-[9.5px] ${
+                    isActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Search Bar */}
@@ -265,13 +322,22 @@ export default function WardrobePanel({
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/60 px-4">
-            <p className="text-xs font-medium text-[#52525B] mb-1">找不到符合條件的衣櫃單品</p>
-            <p className="text-[11px] text-[#71717A] mb-3">試試切換分類或用 AI 文字快速入庫新增單品</p>
+            <p className="text-xs font-medium text-[#52525B] mb-1">
+              {seasonMode === 'summer'
+                ? '目前「☀️ 夏天模式」下找不到符合條件的單品'
+                : seasonMode === 'autumn_winter'
+                ? '目前「🍂 秋冬模式」下找不到符合條件的單品'
+                : '找不到符合條件的衣櫃單品'}
+            </p>
+            <p className="text-[11px] text-[#71717A] mb-3">
+              試試切換季節模式、分類或新增單品
+            </p>
             <button
               type="button"
               onClick={() => {
                 setActiveCategory('全部');
                 setSearchQuery('');
+                if (seasonMode !== 'all') onChangeSeasonMode?.('all');
               }}
               className="px-3 py-1 bg-[#18181B] text-white text-[11px]"
             >
@@ -409,6 +475,16 @@ export default function WardrobePanel({
                             #{item.tags[0]}
                           </span>
                         )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1 flex-wrap">
+                        {formatItemSeasonLabels(item).map((sLabel) => (
+                          <span
+                            key={sLabel}
+                            className="text-[9px] text-[#52525B] bg-[#F6F5F2] border border-[#E2DFD7] px-1 py-0.2 whitespace-nowrap"
+                          >
+                            {sLabel}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>

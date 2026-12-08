@@ -7,6 +7,7 @@ import {
 } from '../data/defaultWardrobe';
 import { ENV_GEMINI_API_KEY } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
+import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './seasons';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -73,7 +74,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
   const isMain = !profileId || profileId === MAIN_PROFILE_ID;
   return {
     version: 1,
-    items: isMain ? ALL_INITIAL_WARDROBE_ITEMS : [],
+    items: isMain ? ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS) : [],
     savedOotds: isMain ? DEFAULT_SAVED_OOTDS : [],
     trips: isMain
       ? DEFAULT_TRIPS
@@ -103,6 +104,8 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     selectedCity: 'hongkong',
     scenarioText: '',
     wardrobeSortBy: 'custom',
+    wardrobeSeasonMode: 'all',
+    isAcIndoorMode: false,
     pinnedItemIds: [],
     dismissedSeedNames: [],
     updatedAt: new Date().toISOString(),
@@ -136,11 +139,12 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       dismissedSeedNames,
       profileId
     );
+    const seasonedItems = ensureItemsHaveSeasons(mergedItems);
 
     const hydrated = {
       ...defaults,
       ...parsed,
-      items: mergedItems,
+      items: seasonedItems,
       savedOotds: Array.isArray(parsed.savedOotds) ? parsed.savedOotds : defaults.savedOotds,
       trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
@@ -160,6 +164,10 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       wardrobeSortBy: VALID_SORT_MODES.includes(parsed.wardrobeSortBy)
         ? parsed.wardrobeSortBy
         : 'custom',
+      wardrobeSeasonMode: VALID_SEASON_MODES.has(parsed.wardrobeSeasonMode)
+        ? parsed.wardrobeSeasonMode
+        : 'all',
+      isAcIndoorMode: Boolean(parsed.isAcIndoorMode),
       pinnedItemIds: Array.isArray(parsed.pinnedItemIds)
         ? parsed.pinnedItemIds.map(String)
         : [],
@@ -222,6 +230,10 @@ export function exportBackupJson(data, profileMeta = null) {
       selectedCity: data.selectedCity,
       scenarioText: data.scenarioText,
       wardrobeSortBy: data.wardrobeSortBy || 'custom',
+      wardrobeSeasonMode: VALID_SEASON_MODES.has(data.wardrobeSeasonMode)
+        ? data.wardrobeSeasonMode
+        : 'all',
+      isAcIndoorMode: Boolean(data.isAcIndoorMode),
       pinnedItemIds: Array.isArray(data.pinnedItemIds) ? data.pinnedItemIds : [],
       dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
         ? data.dismissedSeedNames
@@ -250,29 +262,32 @@ export function parseBackupJson(rawText) {
     throw new Error('JSON 檔案格式不正確，找不到衣櫃單品資料 (items)。');
   }
 
-  const sanitizedItems = source.items.map((item, idx) => ({
-    id: item.id || `imported-${Date.now()}-${idx}`,
-    name: String(item.name || '未命名單品'),
-    category: ['外套', '上衣', '下身', '鞋履', '配件'].includes(item.category)
-      ? item.category
-      : '上衣',
-    color: String(item.color || '未指定'),
-    tempRange: String(item.tempRange || '全年'),
-    fit: String(item.fit || '標準'),
-    tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
-    productUrl: String(item.productUrl || ''),
-    mainImage: String(item.mainImage || ''),
-    inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
-    ...(item.collarAnchor &&
-    typeof item.collarAnchor.x === 'number' &&
-    typeof item.collarAnchor.y === 'number'
-      ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
-      : {}),
-    ...(typeof item.shoulderWidthRatio === 'number'
-      ? { shoulderWidthRatio: item.shoulderWidthRatio }
-      : {}),
-    ...(item.createdAt ? { createdAt: item.createdAt } : {}),
-  }));
+  const sanitizedItems = ensureItemsHaveSeasons(
+    source.items.map((item, idx) => ({
+      id: item.id || `imported-${Date.now()}-${idx}`,
+      name: String(item.name || '未命名單品'),
+      category: ['外套', '上衣', '下身', '鞋履', '配件'].includes(item.category)
+        ? item.category
+        : '上衣',
+      color: String(item.color || '未指定'),
+      tempRange: String(item.tempRange || '全年'),
+      fit: String(item.fit || '標準'),
+      tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+      ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
+      productUrl: String(item.productUrl || ''),
+      mainImage: String(item.mainImage || ''),
+      inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
+      ...(item.collarAnchor &&
+      typeof item.collarAnchor.x === 'number' &&
+      typeof item.collarAnchor.y === 'number'
+        ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
+        : {}),
+      ...(typeof item.shoulderWidthRatio === 'number'
+        ? { shoulderWidthRatio: item.shoulderWidthRatio }
+        : {}),
+      ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+    }))
+  );
 
   return {
     items: sanitizedItems,
@@ -292,6 +307,10 @@ export function parseBackupJson(rawText) {
     wardrobeSortBy: VALID_SORT_MODES.includes(source.wardrobeSortBy)
       ? source.wardrobeSortBy
       : 'custom',
+    wardrobeSeasonMode: VALID_SEASON_MODES.has(source.wardrobeSeasonMode)
+      ? source.wardrobeSeasonMode
+      : 'all',
+    isAcIndoorMode: Boolean(source.isAcIndoorMode),
     pinnedItemIds: Array.isArray(source.pinnedItemIds)
       ? source.pinnedItemIds.map(String)
       : [],

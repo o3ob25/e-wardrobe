@@ -23,6 +23,11 @@ import {
   uploadDataUrlToSupabaseStorage,
 } from '../utils/supabaseClient';
 import { MAIN_PROFILE_ID } from '../utils/profiles';
+import {
+  SEASON_OPTIONS,
+  inferDefaultSeasons,
+  toggleSeasonSelection,
+} from '../utils/seasons';
 import { recognizeGarmentMetadataWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
 
@@ -46,7 +51,9 @@ export default function AddItemModal({
   const [tempRange, setTempRange] = useState('15-24°C');
   const [fit, setFit] = useState('Oversize');
   const [tagsText, setTagsText] = useState('');
+  const [seasons, setSeasons] = useState(['summer', 'spring_autumn']);
   const [productUrl, setProductUrl] = useState('');
+  const seasonsManuallyEditedRef = useRef(false);
 
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [mainImage, setMainImage] = useState('');
@@ -68,6 +75,23 @@ export default function AddItemModal({
   useEffect(() => {
     autoRemoveBgRef.current = autoRemoveBg;
   }, [autoRemoveBg]);
+
+  // Auto-suggest appropriate default seasons while user hasn't manually overridden them
+  useEffect(() => {
+    if (seasonsManuallyEditedRef.current) return;
+    setSeasons(
+      inferDefaultSeasons({
+        name,
+        category,
+        fit,
+        tempRange,
+        tags: tagsText
+          .split(/[,，、/#]+/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+      })
+    );
+  }, [name, category, fit, tempRange, tagsText]);
 
   const runVisionAutoFill = useCallback(
     async (imageDataUrl) => {
@@ -294,6 +318,7 @@ export default function AddItemModal({
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
       tags: tags.length > 0 ? tags : ['韓系日常'],
+      seasons: seasons.length > 0 ? seasons : inferDefaultSeasons({ name, category, fit, tempRange, tags }),
       productUrl: productUrl.trim(),
       mainImage,
       inspoImages: [],
@@ -637,6 +662,34 @@ export default function AddItemModal({
                   placeholder="例：Smart Casual, City Boy, 顯瘦"
                   className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                 />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                  適用季節（可複選）
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {SEASON_OPTIONS.map((opt) => {
+                    const active = seasons.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          seasonsManuallyEditedRef.current = true;
+                          setSeasons((prev) => toggleSeasonSelection(prev, opt.id));
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                          active
+                            ? 'bg-[#18181B] text-white border-[#18181B]'
+                            : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>

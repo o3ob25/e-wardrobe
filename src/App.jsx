@@ -28,6 +28,7 @@ import {
   normalizeProfilesList,
   createProfileObject,
 } from './utils/profiles';
+import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './utils/seasons';
 import { fetchCityWeather, CITIES } from './utils/weather';
 import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
@@ -49,7 +50,7 @@ import {
   generateLocalOutfitRecommendation,
   callGeminiAutoOutfit,
   layoutOutfitItemsOnCanvas,
-  getProportionSlotForCategory,
+  getProportionSlotForGarment,
   recordRecommendationHistory,
 } from './utils/stylistEngine';
 
@@ -244,6 +245,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [wardrobeSortBy, setWardrobeSortBy] = useState(
     initialData.current.wardrobeSortBy || 'custom'
   );
+  const [wardrobeSeasonMode, setWardrobeSeasonMode] = useState(
+    initialData.current.wardrobeSeasonMode || 'all'
+  );
+  const [isAcIndoorMode, setIsAcIndoorMode] = useState(
+    Boolean(initialData.current.isAcIndoorMode)
+  );
   const [pinnedItemIds, setPinnedItemIds] = useState(
     initialData.current.pinnedItemIds || []
   );
@@ -335,6 +342,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         selectedCity,
         scenarioText,
         wardrobeSortBy,
+        wardrobeSeasonMode,
+        isAcIndoorMode,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -355,6 +364,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     selectedCity,
     scenarioText,
     wardrobeSortBy,
+    wardrobeSeasonMode,
+    isAcIndoorMode,
     pinnedItemIds,
     dismissedSeedNames,
     notify,
@@ -372,6 +383,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     selectedCity,
     scenarioText,
     wardrobeSortBy,
+    wardrobeSeasonMode,
+    isAcIndoorMode,
     pinnedItemIds,
     dismissedSeedNames,
   };
@@ -418,11 +431,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         cloudDismissed,
         profileId
       );
+      const seasonedMerged = ensureItemsHaveSeasons(mergedItems);
 
       if (isMainProfile) {
-        if (mergedItems.length > 0) setItems(mergedItems);
+        if (seasonedMerged.length > 0) setItems(seasonedMerged);
       } else {
-        setItems(mergedItems);
+        setItems(seasonedMerged);
       }
       if (Array.isArray(cloudPayload.savedOotds)) setSavedOotds(cloudPayload.savedOotds);
       if (Array.isArray(cloudPayload.trips) && cloudPayload.trips.length > 0) {
@@ -430,6 +444,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       }
       if (Array.isArray(cloudPayload.canvasItems)) setCanvasItems(cloudPayload.canvasItems);
       if (cloudPayload.wardrobeSortBy) setWardrobeSortBy(cloudPayload.wardrobeSortBy);
+      if (VALID_SEASON_MODES.has(cloudPayload.wardrobeSeasonMode)) {
+        setWardrobeSeasonMode(cloudPayload.wardrobeSeasonMode);
+      }
+      if (typeof cloudPayload.isAcIndoorMode === 'boolean') {
+        setIsAcIndoorMode(cloudPayload.isAcIndoorMode);
+      }
       if (Array.isArray(cloudPayload.pinnedItemIds)) {
         setPinnedItemIds(cloudPayload.pinnedItemIds.map(String));
       }
@@ -566,6 +586,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     trips,
     canvasItems,
     wardrobeSortBy,
+    wardrobeSeasonMode,
+    isAcIndoorMode,
     pinnedItemIds,
     selectedCity,
     scenarioText,
@@ -671,6 +693,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         selectedCity,
         scenarioText,
         wardrobeSortBy,
+        wardrobeSeasonMode,
+        isAcIndoorMode,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -693,6 +717,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       setSelectedCity(restored.selectedCity);
       setScenarioText(restored.scenarioText);
       setWardrobeSortBy(restored.wardrobeSortBy || 'custom');
+      setWardrobeSeasonMode(restored.wardrobeSeasonMode || 'all');
+      setIsAcIndoorMode(Boolean(restored.isAcIndoorMode));
       setPinnedItemIds(restored.pinnedItemIds || []);
       setDismissedSeedNames(restored.dismissedSeedNames || []);
       notify(`已成功還原衣櫃備份（${restored.items.length} 件單品）！`);
@@ -842,7 +868,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     let zIndex = maxZ + 1;
 
     if (canvasMode === 'proportion') {
-      const slot = getProportionSlotForCategory(garment.category);
+      const slot = getProportionSlotForGarment(garment);
       const sameCatCount = canvasItems.filter(
         (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
       ).length;
@@ -910,7 +936,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         if (ci.uid !== uid) return ci;
         if (canvasMode === 'proportion') {
           const g = items.find((i) => i.id === ci.itemId);
-          const slot = getProportionSlotForCategory(g?.category);
+          const slot = getProportionSlotForGarment(g);
           return {
             ...ci,
             scale: 1.0,
@@ -1084,6 +1110,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             canvasMode,
             pinnedItemIds,
             recentHistory: currentHistory,
+            seasonMode: wardrobeSeasonMode,
+            isAcIndoorMode,
           });
           setCanvasItems(geminiResult.canvasItems);
           commitHistory(geminiResult);
@@ -1094,10 +1122,14 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             modelName: geminiResult.modelName,
             themeLabel: geminiResult.themeLabel,
             isSoloLayer: geminiResult.isSoloLayer,
+            isSummerMode: geminiResult.isSummerMode,
+            isAcIndoorMode: geminiResult.isAcIndoorMode,
           });
           notify(
             pinnedItemIds.length > 0
               ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
+              : geminiResult.isSummerMode
+              ? `☀️ Gemini 已依香港夏日${geminiResult.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
               : geminiResult.themeLabel
               ? `✨ Gemini 已切換【${geminiResult.themeLabel}】風格完成搭配！`
               : `✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`
@@ -1115,6 +1147,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         canvasMode,
         pinnedItemIds,
         recentHistory: currentHistory,
+        seasonMode: wardrobeSeasonMode,
+        isAcIndoorMode,
       });
       setCanvasItems(localResult.canvasItems);
       commitHistory(localResult);
@@ -1124,10 +1158,14 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         source: 'local',
         themeLabel: localResult.themeLabel,
         isSoloLayer: localResult.isSoloLayer,
+        isSummerMode: localResult.isSummerMode,
+        isAcIndoorMode: localResult.isAcIndoorMode,
       });
       notify(
         pinnedItemIds.length > 0
           ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
+          : localResult.isSummerMode
+          ? `☀️ 已套用香港夏日${localResult.isAcIndoorMode ? '＋❄️ 冷氣房薄外搭' : '清爽單穿'}搭配！`
           : localResult.themeLabel
           ? `✨ 已切換【${localResult.themeLabel}】${
               localResult.isSoloLayer ? '（單穿層次）' : ''
@@ -1249,6 +1287,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onTogglePinItem={handleTogglePinItem}
             sortBy={wardrobeSortBy}
             onChangeSortBy={setWardrobeSortBy}
+            seasonMode={wardrobeSeasonMode}
+            onChangeSeasonMode={setWardrobeSeasonMode}
             onReorderItems={handleReorderItems}
             onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
             onAddToCanvas={handleAddToCanvas}
@@ -1271,6 +1311,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             pinnedItemIds={pinnedItemIds}
             onTogglePinItem={handleTogglePinItem}
             onClearPinnedItems={handleClearPinnedItems}
+            seasonMode={wardrobeSeasonMode}
+            isAcIndoorMode={isAcIndoorMode}
+            onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
             canvasMode={canvasMode}
             onChangeCanvasMode={handleChangeCanvasMode}
             onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1307,6 +1350,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               canvasItems={canvasItems}
               pinnedItemIds={pinnedItemIds}
               recentHistory={recentRecommendations}
+              seasonMode={wardrobeSeasonMode}
+              isAcIndoorMode={isAcIndoorMode}
+              onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}
@@ -1342,6 +1388,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onTogglePinItem={handleTogglePinItem}
               sortBy={wardrobeSortBy}
               onChangeSortBy={setWardrobeSortBy}
+              seasonMode={wardrobeSeasonMode}
+              onChangeSeasonMode={setWardrobeSeasonMode}
               onReorderItems={handleReorderItems}
               onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
               onAddToCanvas={handleAddToCanvas}
@@ -1360,6 +1408,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               pinnedItemIds={pinnedItemIds}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
+              seasonMode={wardrobeSeasonMode}
+              isAcIndoorMode={isAcIndoorMode}
+              onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
               canvasMode={canvasMode}
               onChangeCanvasMode={handleChangeCanvasMode}
               onUpdateCanvasItem={handleUpdateCanvasItem}
@@ -1391,6 +1442,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               canvasItems={canvasItems}
               pinnedItemIds={pinnedItemIds}
               recentHistory={recentRecommendations}
+              seasonMode={wardrobeSeasonMode}
+              isAcIndoorMode={isAcIndoorMode}
+              onToggleAcIndoorMode={() => setIsAcIndoorMode((v) => !v)}
               onTogglePinItem={handleTogglePinItem}
               onClearPinnedItems={handleClearPinnedItems}
               weather={effectiveWeather}

@@ -38,6 +38,9 @@ export default function AiStylistPanel({
   canvasItems,
   pinnedItemIds = [],
   recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  onToggleAcIndoorMode,
   onTogglePinItem,
   onClearPinnedItems,
   weather,
@@ -189,6 +192,8 @@ export default function AiStylistPanel({
       canvasItems,
       pinnedItemIds,
       recentHistory,
+      seasonMode,
+      isAcIndoorMode,
       userQuestion: chatInput.trim(),
     });
 
@@ -246,6 +251,8 @@ export default function AiStylistPanel({
         canvasItems,
         pinnedItemIds,
         recentHistory,
+        seasonMode,
+        isAcIndoorMode,
         userMessage: question,
         chatHistory: messages.filter((m) => m.id !== 'welcome'),
       });
@@ -568,6 +575,45 @@ export default function AiStylistPanel({
                 <Plus className="w-3 h-3" />
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* 1.2 Hong Kong Summer & AC Indoor Mode Toggle Card */}
+        <div className="bg-white border border-[#E2DFD7] p-3 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-[#18181B] flex items-center gap-1.5">
+                <span>❄️ 冷氣房／室內多</span>
+                {(seasonMode === 'summer' || (weather?.temp ?? 18) >= 27) && (
+                  <span className="px-1.5 py-0.2 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[9px] font-semibold text-[#7C4421]">
+                    ☀️ 夏日規則生效中
+                  </span>
+                )}
+              </p>
+              <p className="text-[10px] text-[#71717A] leading-snug mt-0.5">
+                {isAcIndoorMode
+                  ? '已開啟：夏日／≥27°C 會額外配搭薄長袖裇衫或輕薄外搭擋冷氣'
+                  : '關閉中：夏日／≥27°C 預設單穿（T 恤／短袖），著重版型、紮衫與鞋袋配搭'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isAcIndoorMode}
+              aria-label="切換冷氣房／室內多模式"
+              onClick={onToggleAcIndoorMode}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                isAcIndoorMode
+                  ? 'bg-[#3B4D61] border-[#3B4D61]'
+                  : 'bg-[#E2DFD7] border-[#D8D4CB]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                  isAcIndoorMode ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
           </div>
         </div>
 

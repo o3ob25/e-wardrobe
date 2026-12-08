@@ -409,6 +409,36 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     );
   }
 
+  // 7.5 Wide Bermuda Shorts (knee-length silhouette when name/tags include 短褲 / shorts)
+  if (
+    category === '下身' &&
+    /短褲|shorts|五分褲|半褲|bermuda/.test(`${nameLower} ${(item?.tags || []).join(' ').toLowerCase()}`)
+  ) {
+    return (
+      <svg viewBox="38 21 104 94" fill="none" className={className} aria-label={item?.name}>
+        {/* Wide knee-length editorial shorts */}
+        <path
+          d="M55 24 L125 24 L138 111 L97 111 L90 74 L83 111 L42 111 Z"
+          fill={palette.fill}
+          fillOpacity="0.28"
+          stroke={palette.stroke}
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+        {/* Waistband & fly */}
+        <line x1="54" y1="36" x2="126" y2="36" stroke={palette.stroke} strokeWidth="1.5" />
+        <line x1="90" y1="36" x2="90" y2="70" stroke={palette.stroke} strokeWidth="1.35" />
+        {/* Side pockets & subtle pleats */}
+        <path d="M54 44 L61 66" stroke={palette.stroke} strokeWidth="1.25" strokeOpacity="0.7" />
+        <path d="M126 44 L119 66" stroke={palette.stroke} strokeWidth="1.25" strokeOpacity="0.7" />
+        <path d="M68 36 L65 56 M112 36 L115 56" stroke={palette.stroke} strokeWidth="1.2" strokeLinecap="round" strokeOpacity="0.65" />
+        {/* Hem stitch */}
+        <line x1="43" y1="104" x2="84" y2="104" stroke={palette.stroke} strokeWidth="1.1" strokeOpacity="0.45" />
+        <line x1="96" y1="104" x2="137" y2="104" stroke={palette.stroke} strokeWidth="1.1" strokeOpacity="0.45" />
+      </svg>
+    );
+  }
+
   // 8. Pleated / Plaid Check / Wide-leg Trousers (Default Bottoms)
   if (category === '下身') {
     const isPleated = /風琴|打褶|雙褶|單褶|pleat|two-tuck|slacks/.test(nameLower);

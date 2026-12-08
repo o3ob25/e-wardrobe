@@ -25,6 +25,11 @@ import {
   uploadDataUrlToSupabaseStorage,
 } from '../utils/supabaseClient';
 import { MAIN_PROFILE_ID } from '../utils/profiles';
+import {
+  SEASON_OPTIONS,
+  ensureItemSeasons,
+  toggleSeasonSelection,
+} from '../utils/seasons';
 import { analyzeGarmentAnchorsWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
@@ -47,6 +52,7 @@ export default function ItemDetailModal({
   const [tempRange, setTempRange] = useState(item.tempRange || '');
   const [fit, setFit] = useState(item.fit || '');
   const [tagsText, setTagsText] = useState((item.tags || []).join(', '));
+  const [seasons, setSeasons] = useState(() => ensureItemSeasons(item).seasons);
   const [productUrl, setProductUrl] = useState(item.productUrl || '');
   const [mainImage, setMainImage] = useState(item.mainImage || '');
   const [inspoImages, setInspoImages] = useState(item.inspoImages || []);
@@ -376,6 +382,7 @@ export default function ItemDetailModal({
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
       tags,
+      seasons,
       productUrl: productUrl.trim(),
       mainImage,
       inspoImages,
@@ -686,6 +693,33 @@ export default function ItemDetailModal({
                   onChange={(e) => setTagsText(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                 />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                  適用季節（可複選）
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {SEASON_OPTIONS.map((opt) => {
+                    const active = seasons.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setSeasons((prev) => toggleSeasonSelection(prev, opt.id))
+                        }
+                        className={`px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                          active
+                            ? 'bg-[#18181B] text-white border-[#18181B]'
+                            : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
