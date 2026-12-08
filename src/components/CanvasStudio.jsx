@@ -21,6 +21,12 @@ import {
   getStandardWidthForCategory,
   getProportionSlotForGarment,
 } from '../utils/stylistEngine';
+import {
+  MOBILE_BREAKPOINT_PX,
+  computeCanvasResponsiveMetrics,
+  computeRenderedGarmentStyle,
+  computeMobileImageMaxHeight,
+} from '../utils/responsiveCanvas';
 
 function ProportionGuideOverlay() {
   return (
@@ -171,23 +177,116 @@ export default function CanvasStudio({
   const canvasRef = useRef(null);
   const proportionStageRef = useRef(null);
   const dragStateRef = useRef(null);
+  const pinchStateRef = useRef(null);
   const hoveredUidRef = useRef(null);
+  const selectedUidRef = useRef(null);
+  const lastTouchedUidRef = useRef(null);
   const canvasItemsRef = useRef(canvasItems);
   const onUpdateRef = useRef(onUpdateCanvasItem);
 
   const [selectedUid, setSelectedUid] = useState(null);
   const [hoveredUid, setHoveredUid] = useState(null);
   const [draggingUid, setDraggingUid] = useState(null);
+  const [pinchingUid, setPinchingUid] = useState(null);
+
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     canvasItemsRef.current = canvasItems;
   }, [canvasItems]);
 
   useEffect(() => {
+    selectedUidRef.current = selectedUid;
+  }, [selectedUid]);
+
+  useEffect(() => {
     onUpdateRef.current = onUpdateCanvasItem;
   }, [onUpdateCanvasItem]);
 
-  // Non-passive wheel listener on the canvas so hovering over any garment + scrolling smoothly scales 0.4x - 3.0x
+  // Track viewport width + canvas container dimensions via ResizeObserver (supports iPhone Safari & Standalone Web App)
+  useEffect(() => {
+    const updateViewport = () => {
+      if (typeof window !== 'undefined') {
+        setViewportWidth(window.innerWidth);
+      }
+    };
+    const measureCanvas = () => {
+      const el = canvasRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        setCanvasSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+      }
+    };
+
+    updateViewport();
+    measureCanvas();
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          if (width > 0 && height > 0) {
+            const w = Math.round(width);
+            const h = Math.round(height);
+            setCanvasSize((prev) =>
+              prev.width === w && prev.height === h ? prev : { width: w, height: h }
+            );
+          }
+        }
+      });
+      ro.observe(canvasRef.current);
+    }
+
+    const handleResize = () => {
+      updateViewport();
+      measureCanvas();
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    window.visualViewport?.addEventListener('resize', handleResize);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+      window.visualViewport?.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  // Re-measure canvas whenever layout mode or item count changes (e.g. IG 平鋪 <-> 29CM or 一鍵搭配)
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      setCanvasSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    }
+  }, [canvasMode, canvasItems.length, pinnedItemIds.length]);
+
+  const isMobileViewport = viewportWidth < MOBILE_BREAKPOINT_PX;
+
+  const responsiveMetrics = React.useMemo(
+    () =>
+      computeCanvasResponsiveMetrics({
+        viewportWidth,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+        canvasMode,
+        itemCount: canvasItems.length,
+      }),
+    [viewportWidth, canvasSize.width, canvasSize.height, canvasMode, canvasItems.length]
+  );
+
+  // Non-passive wheel listener on desktop (hover + scroll to scale 40%–300%)
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
@@ -212,6 +311,109 @@ export default function CanvasStudio({
     return () => el.removeEventListener('wheel', handleNativeWheel);
   }, []);
 
+  // Non-passive touch listeners for mobile Pinch-to-Zoom & preventing accidental iOS Safari page scrolling/zooming
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+
+    const getUidFromNode = (node) => {
+      if (!node || typeof node.closest !== 'function') return null;
+      return node.closest('[data-canvas-uid]')?.getAttribute('data-canvas-uid') || null;
+    };
+
+    const isInsideUiOverlay = (node) =>
+      Boolean(node && typeof node.closest === 'function' && node.closest('[data-canvas-ui="true"]'));
+
+    const handleTouchStart = (e) => {
+      if (isInsideUiOverlay(e.target)) return;
+
+      if (e.touches.length === 1) {
+        const touchedUid = getUidFromNode(e.touches[0].target);
+        if (touchedUid) {
+          lastTouchedUidRef.current = touchedUid;
+        }
+        return;
+      }
+
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        // Cancel single-finger drag cleanly before entering 2-finger pinch-to-zoom
+        dragStateRef.current = null;
+        setDraggingUid(null);
+
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const startDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        if (startDist < 8) return;
+
+        const targetUid =
+          getUidFromNode(t0.target) ||
+          getUidFromNode(t1.target) ||
+          selectedUidRef.current ||
+          lastTouchedUidRef.current;
+        if (!targetUid) return;
+
+        const entry = canvasItemsRef.current.find((ci) => ci.uid === targetUid);
+        if (!entry) return;
+
+        setSelectedUid(entry.uid);
+        setPinchingUid(entry.uid);
+        pinchStateRef.current = {
+          uid: entry.uid,
+          startDist,
+          startScale: entry.scale || 1,
+        };
+      }
+    };
+
+    const handleTouchMove = (e) => {
+      if (isInsideUiOverlay(e.target) && !pinchStateRef.current && !dragStateRef.current) return;
+
+      if (e.touches.length >= 2 && pinchStateRef.current) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const currDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        if (currDist <= 0 || pinchStateRef.current.startDist <= 0) return;
+
+        const ratio = currDist / pinchStateRef.current.startDist;
+        const nextScale = Math.max(
+          0.4,
+          Math.min(3.0, Number((pinchStateRef.current.startScale * ratio).toFixed(2)))
+        );
+        onUpdateRef.current(pinchStateRef.current.uid, { scale: nextScale });
+        return;
+      }
+
+      // Prevent vertical page scroll / iOS rubber-band bounce while dragging a garment inside the canvas
+      if (dragStateRef.current || e.touches.length >= 2) {
+        e.preventDefault();
+      }
+    };
+
+    const handleTouchEndOrCancel = (e) => {
+      if (e.touches.length < 2 && pinchStateRef.current) {
+        pinchStateRef.current = null;
+        setPinchingUid(null);
+        // Prevent remaining finger from snapping the garment unexpectedly after pinch ends
+        dragStateRef.current = null;
+        setDraggingUid(null);
+      }
+    };
+
+    el.addEventListener('touchstart', handleTouchStart, { passive: false });
+    el.addEventListener('touchmove', handleTouchMove, { passive: false });
+    el.addEventListener('touchend', handleTouchEndOrCancel, { passive: true });
+    el.addEventListener('touchcancel', handleTouchEndOrCancel, { passive: true });
+
+    return () => {
+      el.removeEventListener('touchstart', handleTouchStart);
+      el.removeEventListener('touchmove', handleTouchMove);
+      el.removeEventListener('touchend', handleTouchEndOrCancel);
+      el.removeEventListener('touchcancel', handleTouchEndOrCancel);
+    };
+  }, []);
+
   const itemMap = React.useMemo(() => {
     const m = {};
     for (const item of items) m[item.id] = item;
@@ -231,7 +433,11 @@ export default function CanvasStudio({
 
   const handlePointerDown = (e, ci) => {
     e.stopPropagation();
+    if (pinchStateRef.current) return;
+    if (e.pointerType === 'touch' && !e.isPrimary) return;
+
     setSelectedUid(ci.uid);
+    lastTouchedUidRef.current = ci.uid;
     setDraggingUid(ci.uid);
 
     const activeContainer =
@@ -242,22 +448,29 @@ export default function CanvasStudio({
     if (!rect) return;
 
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    const useMobileProjection = canvasMode !== 'proportion' && responsiveMetrics.isMobile;
     dragStateRef.current = {
       uid: ci.uid,
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       originX: ci.x,
       originY: ci.y,
       width: rect.width,
       height: rect.height,
+      coordScaleX: useMobileProjection ? responsiveMetrics.coordScaleX : 1,
+      coordScaleY: useMobileProjection ? responsiveMetrics.coordScaleY : 1,
     };
   };
 
   const handlePointerMove = (e) => {
+    if (pinchStateRef.current) return;
     const drag = dragStateRef.current;
     if (!drag) return;
-    const dxPct = ((e.clientX - drag.startX) / drag.width) * 100;
-    const dyPct = ((e.clientY - drag.startY) / drag.height) * 100;
+    if (drag.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+
+    const dxPct = (((e.clientX - drag.startX) / drag.width) * 100) / (drag.coordScaleX || 1);
+    const dyPct = (((e.clientY - drag.startY) / drag.height) * 100) / (drag.coordScaleY || 1);
     const minY = canvasMode === 'proportion' ? 0 : 5;
     const nextX = Math.max(5, Math.min(95, drag.originX + dxPct));
     const nextY = Math.max(minY, Math.min(95, drag.originY + dyPct));
@@ -371,7 +584,7 @@ export default function CanvasStudio({
         {/* Canvas Hint & Proportion Align Strip */}
         {canvasItems.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
-            <span className="font-mono text-[9.5px] text-[#71717A] hidden sm:inline">
+            <span className="font-mono text-[9.5px] text-[#71717A] hidden md:inline">
               提示：懸停衣物捲動滾輪可縮放 40%–300%
             </span>
             <div className="flex flex-wrap items-center gap-1.5 ml-auto">
@@ -399,8 +612,11 @@ export default function CanvasStudio({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          style={canvasMode === 'proportion' ? { containerType: 'size' } : undefined}
-          className={`relative flex-1 w-full border border-[#DCD8CF] shadow-editorial overflow-hidden select-none transition-all ${
+          style={{
+            ...(canvasMode === 'proportion' ? { containerType: 'size' } : {}),
+            WebkitTouchCallout: 'none',
+          }}
+          className={`relative flex-1 w-full border border-[#DCD8CF] shadow-editorial overflow-hidden select-none touch-none transition-all ${
             canvasMode === 'proportion'
               ? 'studio-proportion-grid flex items-center justify-center'
               : 'studio-flatlay-grid'
@@ -414,7 +630,9 @@ export default function CanvasStudio({
             {weather?.cityName || '香港'} · {weather?.temp ?? 18}°C / {weather?.humidity ?? 70}%
           </div>
           <div className="pointer-events-none absolute bottom-2 left-3 z-20 font-mono text-[9px] tracking-[0.14em] text-[#C2BEB5]">
-            29CM 造型畫布 · 拖拉移位或滾輪縮放
+            {isMobileViewport
+              ? '29CM 造型畫布 · 觸控拖拉或雙指縮放'
+              : '29CM 造型畫布 · 拖拉移位或滾輪縮放'}
           </div>
 
           {/* Empty Canvas Editorial Prompt */}
@@ -465,6 +683,7 @@ export default function CanvasStudio({
                 return (
                   <div
                     key={ci.uid}
+                    data-canvas-uid={ci.uid}
                     data-category={garment.category}
                     data-shorts={isShortsSlot ? 'true' : undefined}
                     onPointerEnter={() => {
@@ -573,10 +792,21 @@ export default function CanvasStudio({
               const isPinned = pinnedItemIds.includes(garment.id);
               const scale = ci.scale || 1;
               const stdWidth = getStandardWidthForCategory(garment.category);
+              const garmentStyle = computeRenderedGarmentStyle({
+                stdWidth,
+                scale,
+                x: ci.x,
+                y: ci.y,
+                rotation: ci.rotation,
+                zIndex: ci.zIndex,
+                metrics: responsiveMetrics,
+              });
+              const mobileImgMaxHeight = computeMobileImageMaxHeight(scale, responsiveMetrics);
 
               return (
                 <div
                   key={ci.uid}
+                  data-canvas-uid={ci.uid}
                   data-category={garment.category}
                   onPointerEnter={() => {
                     hoveredUidRef.current = ci.uid;
@@ -593,15 +823,9 @@ export default function CanvasStudio({
                     e.stopPropagation();
                     setSelectedUid(ci.uid);
                   }}
-                  style={{
-                    left: `${ci.x}%`,
-                    top: `${ci.y}%`,
-                    width: `${Math.round(stdWidth * scale)}px`,
-                    zIndex: ci.zIndex || 1,
-                    transform: `translate(-50%, -50%) rotate(${ci.rotation || 0}deg)`,
-                  }}
+                  style={garmentStyle}
                   className={`absolute touch-none cursor-grab active:cursor-grabbing group ${
-                    draggingUid === ci.uid
+                    draggingUid === ci.uid || pinchingUid === ci.uid
                       ? 'transition-none'
                       : 'transition-[left,top,width,transform,box-shadow] duration-300 ease-out'
                   } ${
@@ -619,12 +843,22 @@ export default function CanvasStudio({
                       📌 必穿
                     </span>
                   )}
-                  <div className="w-full h-auto flex items-center justify-center">
+                  <div
+                    style={
+                      mobileImgMaxHeight
+                        ? { '--mobile-item-max-h': mobileImgMaxHeight }
+                        : undefined
+                    }
+                    className={`w-full h-auto flex items-center justify-center ${
+                      mobileImgMaxHeight ? '[&>svg]:max-h-[var(--mobile-item-max-h)]' : ''
+                    }`}
+                  >
                     {garment.mainImage ? (
                       <img
                         src={garment.mainImage}
                         alt={garment.name}
                         draggable={false}
+                        style={mobileImgMaxHeight ? { maxHeight: mobileImgMaxHeight } : undefined}
                         className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none"
                       />
                     ) : (
@@ -666,6 +900,7 @@ export default function CanvasStudio({
           {/* Selected Item Floating Control Bar */}
           {selectedEntry && selectedGarment && (
             <div
+              data-canvas-ui="true"
               onClick={(e) => e.stopPropagation()}
               className="absolute top-9 inset-x-3 mx-auto w-fit max-w-[95%] z-40 bg-[#18181B] text-white px-2.5 py-1.5 shadow-float flex flex-wrap items-center justify-center gap-1 animate-editorial-in"
             >
@@ -778,6 +1013,7 @@ export default function CanvasStudio({
           {/* Auto-Outfit Curated Styling Reason & Tips Floating Overlay Card */}
           {autoOutfitNote && isOutfitNoteOpen && (
             <div
+              data-canvas-ui="true"
               onClick={(e) => e.stopPropagation()}
               className="absolute bottom-3 inset-x-3 sm:inset-x-4 z-30 bg-[#18181B]/95 backdrop-blur-sm text-white p-3 border border-[#9A5B32]/50 shadow-float animate-editorial-in"
             >

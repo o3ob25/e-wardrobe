@@ -4,10 +4,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '0.20.0',
+    stage: 'Beta',
+    date: '2026-12-09 00:40',
+    commit: '最新',
+    title: '優化手機版及 iPhone 主畫面書籤模式的穿搭畫布等比例縮放與雙指觸控縮放',
+    changes: [
+      '完整保留電腦版（闊度 ≥ 768px）原有畫布尺寸、單品大小、座標比例與視覺效果，零改動原有排版。',
+      '為手機版（闊度 < 768px，含 iPhone Safari 及加至主畫面 Standalone Web App 模式）加入 ResizeObserver 動態比例計算，自動等比例縮小「IG 平鋪」與「29CM 雜誌拼貼」內各單品尺寸及安全邊距座標，切換排版或一鍵搭配時即時重算，徹底解決單品過大與裁邊問題。',
+      '手機版畫布新增單指拖拉移位與雙指捏合縮放（Pinch-to-Zoom）觸控手勢並防止誤觸頁面捲動，左下角提示於手機版改顯示「觸控拖拉或雙指縮放」，電腦版維持「拖拉移位或滾輪縮放」。',
+    ],
+  },
+  {
     version: '0.19.0',
     stage: 'Beta',
     date: '2026-12-09 00:30',
-    commit: '最新',
+    commit: 'a89b8a3',
     title: '新增「Smart Casual」風格開關、日常街頭混搭演算法與 0.x.x Beta 版本制式',
     changes: [
       '於穿搭畫布上方「IG 平鋪／29CM」排版切換按鈕正下方新增「👔 Smart Casual」膠囊形風格開關（預設關閉為日常出街模式；開啟呈實心高亮，關閉呈低調線框）。',
