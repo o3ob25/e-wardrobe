@@ -584,14 +584,12 @@ export default function App() {
       .filter(Boolean);
     if (selectedGarments.length === 0) return;
 
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-
     if (nextMode === 'editorialOffset') {
       setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'editorialOffset'));
       notify('已切換至「29CM 錯位平鋪」，內搭與外套自動斜向錯開 35% 展現層次！');
     } else if (nextMode === 'proportion') {
-      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion', { isMobile }));
-      notify('已切換至「175cm 比例參考線」，單品已依百分比刻度對齊人台與圖層順序！');
+      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
+      notify('已切換至「175cm 比例參考線」，採用統一 3:4 人台座標系統！');
     } else if (prevMode === 'proportion' && nextMode === 'flatlay') {
       setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'flatlay'));
     }
@@ -601,14 +599,13 @@ export default function App() {
   const handleAddToCanvas = (garment) => {
     const maxZ = canvasItems.reduce((m, c) => Math.max(m, c.zIndex || 1), 1);
     const offset = (canvasItems.length % 5) * 4;
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
     let x = 50 + (offset - 8);
     let y = 50 + (offset - 8);
     let zIndex = maxZ + 1;
 
     if (canvasMode === 'proportion') {
-      const slot = getProportionSlotForCategory(garment.category, isMobile);
+      const slot = getProportionSlotForCategory(garment.category);
       const sameCatCount = canvasItems.filter(
         (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
       ).length;
@@ -669,15 +666,14 @@ export default function App() {
     );
   };
 
-  // Reset single item to its standard category width (1.0x) and center (or exact 175cm slot in proportion mode)
+  // Reset single item to its standard category width (1.0x) and center (or unified 3:4 175cm slot in proportion mode)
   const handleResetCanvasItem = (uid) => {
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     setCanvasItems((prev) =>
       prev.map((ci) => {
         if (ci.uid !== uid) return ci;
         if (canvasMode === 'proportion') {
           const g = items.find((i) => i.id === ci.itemId);
-          const slot = getProportionSlotForCategory(g?.category, isMobile);
+          const slot = getProportionSlotForCategory(g?.category);
           return {
             ...ci,
             scale: 1.0,
@@ -814,13 +810,8 @@ export default function App() {
       .map((ci) => items.find((i) => i.id === ci.itemId))
       .filter(Boolean);
     if (!selectedGarments.length) return;
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion', { isMobile }));
-    notify(
-      isMobile
-        ? '已依手機版 175cm 人台輪廓對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5）'
-        : '已依 175cm 百分比刻度對齊人台（圖層：鞋履 1 → 下身 2 → 上衣 3 → 外套 4 → 配件 5）'
-    );
+    setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
+    notify('已依統一 3:4 人台寬度比例對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5 → 配件 6）');
   };
 
   // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)

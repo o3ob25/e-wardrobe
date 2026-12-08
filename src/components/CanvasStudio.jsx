@@ -26,22 +26,22 @@ import {
 function ProportionGuideOverlay() {
   return (
     <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
-      {/* Exact linear 175cm (0%) -> 0cm (100%) measurement hairlines */}
+      {/* Unified 3:4 175cm measurement hairlines (identical on Desktop & Mobile) */}
       {[
-        { top: '0.8%', cm: '175cm', label: '頭頂基準 0%' },
-        { top: '17%', cm: '145cm', label: '肩線 SHOULDER · 上衣/外套頂端' },
-        { top: '40%', cm: '105cm', label: '腰線 WAIST · 下身褲頭對齊線', accent: true },
-        { top: '53%', cm: '82cm', label: '胯部 / 上衣下擺參考 HEM' },
-        { top: '93%', cm: '10cm', label: '腳踝 / 褲腳停靠線 ANKLE' },
-        { top: '98.5%', cm: '0cm', label: '鞋底落地線 FLOOR' },
+        { top: '1.5%', cm: '175cm', label: '頭頂' },
+        { top: '18%', cm: '145cm', label: '肩線 SHOULDER' },
+        { top: '45%', cm: '105cm', label: '腰線 WAIST', accent: true },
+        { top: '55%', cm: '82cm', label: '胯部下擺' },
+        { top: '92%', cm: '10cm', label: '腳踝線' },
+        { top: '98.5%', cm: '0cm', label: '落地線' },
       ].map((line) => (
         <div
           key={line.cm}
           style={{ top: line.top }}
-          className="absolute inset-x-2.5 sm:inset-x-4 flex items-center -translate-y-1/2"
+          className="absolute inset-x-1.5 sm:inset-x-2.5 flex items-center -translate-y-1/2"
         >
           <span
-            className={`font-mono text-[8.5px] sm:text-[9.5px] pr-1.5 shrink-0 bg-white/75 ${
+            className={`font-mono text-[8px] sm:text-[9px] pr-1 shrink-0 bg-white/80 ${
               line.accent ? 'text-[#9A5B32] font-semibold' : 'text-[#A1A1AA]'
             }`}
           >
@@ -53,7 +53,7 @@ function ProportionGuideOverlay() {
             }`}
           />
           <span
-            className={`font-mono text-[8.5px] pl-1.5 shrink-0 hidden sm:inline bg-white/75 ${
+            className={`font-mono text-[8px] pl-1 shrink-0 hidden sm:inline bg-white/80 ${
               line.accent ? 'text-[#9A5B32] font-medium' : 'text-[#A1A1AA]'
             }`}
           >
@@ -62,48 +62,49 @@ function ProportionGuideOverlay() {
         </div>
       ))}
 
-      {/* 175cm Male Silhouette locked mathematically to 0% (175cm) -> 100% (0cm):
-          Head top y=5 (1%), Shoulders y=85 (17%), Waist y=200 (40%),
-          Hip/Crotch y=265 (53%), Ankles y=465 (93%), Floor y=492 (98.4%) */}
+      {/* Native 3:4 (300x400) 175cm Male Silhouette locked directly to the 3:4 stage:
+          Head top y=6 (1.5%), Shoulders y=72 (18%, span x=66..234 = 56% width),
+          Waist y=180 (45%, span x=90..210), Hip y=220 (55%, span x=81..219 = 46% width),
+          Ankles y=368 (92%), Floor y=392 (98%) */}
       <svg
-        viewBox="0 0 320 500"
+        viewBox="0 0 300 400"
         fill="none"
-        className="absolute inset-y-0 left-1/2 -translate-x-1/2 h-full w-auto max-w-[92%] opacity-85"
+        className="w-full h-full opacity-90"
         aria-hidden="true"
       >
         {/* Center Axis */}
         <line
-          x1="160"
+          x1="150"
           y1="4"
-          x2="160"
-          y2="494"
+          x2="150"
+          y2="394"
           stroke="#18181B"
           strokeOpacity="0.08"
           strokeWidth="1"
           strokeDasharray="3 4"
         />
-        {/* Head (y = 6..62) */}
+        {/* Head */}
         <ellipse
-          cx="160"
-          cy="34"
-          rx="20"
-          ry="26"
+          cx="150"
+          cy="30"
+          rx="18"
+          ry="22"
           fill="#18181B"
           fillOpacity="0.036"
           stroke="#18181B"
           strokeOpacity="0.22"
           strokeWidth="1.25"
         />
-        {/* Neck (y = 60..80) */}
+        {/* Neck */}
         <path
-          d="M149 59 L147 80 M171 59 L173 80"
+          d="M140 51 L138 68 M160 51 L162 68"
           stroke="#18181B"
           strokeOpacity="0.22"
           strokeWidth="1.25"
         />
-        {/* Relaxed XL Shoulders (y=85 = 17%), Waist (y=200 = 40%), Hip (y=265 = 53%), Ankle (y=465 = 93%), Sole (y=492 = 98.4%) */}
+        {/* Relaxed 56% Shoulder / 46% Wide-Leg Silhouette */}
         <path
-          d="M147 80 L88 86 C75 89 70 100 67 118 L52 246 C50 258 59 263 66 258 L83 190 L93 136 L96 200 L86 265 L72 465 L64 492 L114 492 L120 465 L152 276 L160 265 L168 276 L200 465 L206 492 L256 492 L248 465 L234 265 L224 200 L227 136 L237 190 L254 258 C261 263 270 258 268 246 L253 118 C250 100 245 89 232 86 L173 80"
+          d="M138 68 L82 74 C70 77 65 88 62 104 L48 206 C46 216 55 220 62 216 L77 162 L87 118 L90 180 L81 220 L70 368 L62 392 L110 392 L116 368 L143 228 L150 220 L157 228 L184 368 L190 392 L238 392 L230 368 L219 220 L210 180 L213 118 L223 162 L238 216 C245 220 254 216 252 206 L238 104 C235 88 230 77 218 74 L162 68"
           fill="#18181B"
           fillOpacity="0.032"
           stroke="#18181B"
@@ -111,25 +112,25 @@ function ProportionGuideOverlay() {
           strokeWidth="1.3"
           strokeLinejoin="round"
         />
-        {/* Shoulder Calibration Marker at y=85 (17% = 145cm) */}
+        {/* 56% Shoulder Span Calibration Marker at y=72 (18%) */}
         <path
-          d="M72 80 L72 90 M248 80 L248 90 M72 85 L248 85"
+          d="M66 67 L66 77 M234 67 L234 77 M66 72 L234 72"
           stroke="#9A5B32"
-          strokeOpacity="0.34"
+          strokeOpacity="0.35"
           strokeWidth="1.15"
           strokeDasharray="3 3"
         />
-        {/* Waist Calibration Marker at y=200 (40% = 105cm) */}
+        {/* Waist Calibration Marker at y=180 (45%) */}
         <path
-          d="M96 200 L224 200"
+          d="M90 180 L210 180"
           stroke="#9A5B32"
           strokeOpacity="0.52"
           strokeWidth="1.35"
           strokeDasharray="3 3"
         />
-        {/* Ankle Hem Calibration Marker at y=465 (93% = 10cm) */}
+        {/* Ankle Hem Calibration Marker at y=368 (92%) */}
         <path
-          d="M72 465 L120 465 M200 465 L248 465"
+          d="M70 368 L116 368 M184 368 L230 368"
           stroke="#18181B"
           strokeOpacity="0.25"
           strokeWidth="1.15"
@@ -166,6 +167,7 @@ export default function CanvasStudio({
   weather,
 }) {
   const canvasRef = useRef(null);
+  const proportionStageRef = useRef(null);
   const dragStateRef = useRef(null);
   const hoveredUidRef = useRef(null);
   const canvasItemsRef = useRef(canvasItems);
@@ -173,18 +175,6 @@ export default function CanvasStudio({
 
   const [selectedUid, setSelectedUid] = useState(null);
   const [hoveredUid, setHoveredUid] = useState(null);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const sync = () => setIsMobileViewport(mq.matches);
-    sync();
-    mq.addEventListener?.('change', sync);
-    return () => mq.removeEventListener?.('change', sync);
-  }, []);
 
   useEffect(() => {
     canvasItemsRef.current = canvasItems;
@@ -253,7 +243,11 @@ export default function CanvasStudio({
     e.stopPropagation();
     setSelectedUid(ci.uid);
 
-    const rect = canvasRef.current?.getBoundingClientRect();
+    const activeContainer =
+      canvasMode === 'proportion' && proportionStageRef.current
+        ? proportionStageRef.current
+        : canvasRef.current;
+    const rect = activeContainer?.getBoundingClientRect();
     if (!rect) return;
 
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -407,27 +401,27 @@ export default function CanvasStudio({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          style={canvasMode === 'proportion' ? { containerType: 'size' } : undefined}
           className={`relative flex-1 w-full border border-[#DCD8CF] shadow-editorial overflow-hidden select-none transition-all ${
-            canvasMode === 'proportion' ? 'studio-proportion-grid' : 'studio-flatlay-grid'
+            canvasMode === 'proportion'
+              ? 'studio-proportion-grid flex items-center justify-center'
+              : 'studio-flatlay-grid'
           }`}
         >
           {/* Magazine Registration Marks & Editorial Colophon */}
-          <div className="pointer-events-none absolute top-2.5 left-3 flex items-center gap-2 font-mono text-[9px] tracking-[0.18em] text-[#A1A1AA] uppercase">
+          <div className="pointer-events-none absolute top-2.5 left-3 z-20 flex items-center gap-2 font-mono text-[9px] tracking-[0.18em] text-[#A1A1AA] uppercase">
             <span>+ E-WARDROBE // {modeLabelMap[canvasMode] || 'FLAT-LAY'}</span>
           </div>
-          <div className="pointer-events-none absolute top-2.5 right-3 font-mono text-[9px] tracking-[0.16em] text-[#A1A1AA] uppercase">
+          <div className="pointer-events-none absolute top-2.5 right-3 z-20 font-mono text-[9px] tracking-[0.16em] text-[#A1A1AA] uppercase">
             {weather?.cityName || 'HK'} · {weather?.temp ?? 18}°C / {weather?.humidity ?? 70}%
           </div>
-          <div className="pointer-events-none absolute bottom-2 left-3 font-mono text-[9px] tracking-[0.2em] text-[#C2BEB5] uppercase">
+          <div className="pointer-events-none absolute bottom-2 left-3 z-20 font-mono text-[9px] tracking-[0.2em] text-[#C2BEB5] uppercase">
             29CM EDITORIAL STUDIO · DRAG OR SCROLL TO SCALE
           </div>
 
-          {/* 175cm Male Proportion Guide Silhouette (82% Height) */}
-          {canvasMode === 'proportion' && <ProportionGuideOverlay />}
-
           {/* Empty Canvas Editorial Prompt */}
           {canvasItems.length === 0 && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
               <div className="border border-dashed border-[#D4CFC5] bg-white/85 px-6 py-5 max-w-xs">
                 <p className="font-mono text-[10px] tracking-[0.2em] text-[#9A5B32] uppercase mb-1.5">
                   EMPTY LOOKBOOK CANVAS
@@ -442,110 +436,173 @@ export default function CanvasStudio({
             </div>
           )}
 
-          {/* Placed Draggable Garment Items:
-              - In `proportion` (175cm) mode:
-                * Desktop (>= 768px): unchanged percentage height locked to 175cm->0cm scale
-                * Mobile (< 768px): tailored width% + height% aligned to narrow portrait mannequin
-              - In `flatlay` / `editorialOffset` mode: standardized category widths (240/250/130/110px) */}
-          {canvasItems.map((ci) => {
-            const garment = itemMap[ci.itemId];
-            if (!garment) return null;
-            const isSelected = selectedUid === ci.uid;
-            const isHovered = hoveredUid === ci.uid;
-            const isPinned = pinnedItemIds.includes(garment.id);
-            const isProportion = canvasMode === 'proportion';
+          {/* Render Stage:
+              - In `proportion` (175cm) mode: centered fixed 3:4 aspect-ratio container holding BOTH
+                the 175cm ruler + mannequin SVG AND all garment layers (width-driven, height: auto)
+                so Desktop & Mobile share 100% identical coordinates!
+              - In `flatlay` / `editorialOffset` mode: full canvas with standardized category pixel widths */}
+          {canvasMode === 'proportion' ? (
+            <div
+              ref={proportionStageRef}
+              data-proportion-stage="3/4"
+              style={{
+                aspectRatio: '3 / 4',
+                width: 'min(100cqw, calc(100cqh * 0.75))',
+                height: 'min(100cqh, calc(100cqw * 4 / 3))',
+              }}
+              className="relative shrink-0 bg-white/55 border-x border-[#E2DFD7]/70 overflow-hidden"
+            >
+              <ProportionGuideOverlay />
 
-            const scale = ci.scale || 1;
-            const proportionSlot = getProportionSlotForCategory(
-              garment.category,
-              isMobileViewport
-            );
-            const hasMobileBoxWidth =
-              isProportion && isMobileViewport && typeof proportionSlot.widthPct === 'number';
-            const stdWidth = getStandardWidthForCategory(garment.category);
+              {canvasItems.map((ci) => {
+                const garment = itemMap[ci.itemId];
+                if (!garment) return null;
+                const isSelected = selectedUid === ci.uid;
+                const isHovered = hoveredUid === ci.uid;
+                const isPinned = pinnedItemIds.includes(garment.id);
+                const scale = ci.scale || 1;
+                const slot = getProportionSlotForCategory(garment.category);
 
-            const itemStyle = isProportion
-              ? {
-                  left: `${ci.x}%`,
-                  top: `${ci.y}%`,
-                  ...(hasMobileBoxWidth
-                    ? {
-                        width: `${Number((proportionSlot.widthPct * scale).toFixed(2))}%`,
-                        height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
-                        maxWidth: '94%',
+                return (
+                  <div
+                    key={ci.uid}
+                    data-category={garment.category}
+                    onPointerEnter={() => {
+                      hoveredUidRef.current = ci.uid;
+                      setHoveredUid(ci.uid);
+                    }}
+                    onPointerLeave={() => {
+                      if (hoveredUidRef.current === ci.uid) {
+                        hoveredUidRef.current = null;
                       }
-                    : {
-                        height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
-                        maxWidth: '90%',
-                      }),
-                  zIndex: ci.zIndex || proportionSlot.zIndex,
-                  transform: 'translateX(-50%)',
-                }
-              : {
-                  left: `${ci.x}%`,
-                  top: `${ci.y}%`,
-                  width: `${Math.round(stdWidth * scale)}px`,
-                  zIndex: ci.zIndex || 1,
-                  transform: 'translate(-50%, -50%)',
-                };
+                      setHoveredUid((prev) => (prev === ci.uid ? null : prev));
+                    }}
+                    onPointerDown={(e) => handlePointerDown(e, ci)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedUid(ci.uid);
+                    }}
+                    style={{
+                      left: `${ci.x}%`,
+                      top: `${ci.y}%`,
+                      width: `${Number((slot.widthPct * scale).toFixed(2))}%`,
+                      height: 'auto',
+                      zIndex: ci.zIndex || slot.zIndex,
+                      transform: 'translateX(-50%)',
+                    }}
+                    className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
+                      ci.translucent ? 'opacity-75' : 'opacity-100'
+                    } ${
+                      isSelected
+                        ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
+                        : isPinned
+                        ? 'ring-2 ring-[#9A5B32]/85 ring-offset-1 ring-offset-transparent'
+                        : isHovered
+                        ? 'ring-1 ring-[#9A5B32]/55'
+                        : ''
+                    }`}
+                  >
+                    {isPinned && (
+                      <span className="pointer-events-none absolute -top-2.5 left-0 z-10 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[9px] font-semibold whitespace-nowrap shadow-sm">
+                        📌 必穿
+                      </span>
+                    )}
+                    <div className="w-full h-auto flex items-start justify-center">
+                      {garment.mainImage ? (
+                        <img
+                          src={garment.mainImage}
+                          alt={garment.name}
+                          draggable={false}
+                          className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block"
+                        />
+                      ) : (
+                        <GarmentIllustration
+                          item={garment}
+                          className="w-full h-auto drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block"
+                        />
+                      )}
+                    </div>
 
-            return (
-              <div
-                key={ci.uid}
-                data-category={garment.category}
-                onPointerEnter={() => {
-                  hoveredUidRef.current = ci.uid;
-                  setHoveredUid(ci.uid);
-                }}
-                onPointerLeave={() => {
-                  if (hoveredUidRef.current === ci.uid) {
-                    hoveredUidRef.current = null;
-                  }
-                  setHoveredUid((prev) => (prev === ci.uid ? null : prev));
-                }}
-                onPointerDown={(e) => handlePointerDown(e, ci)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedUid(ci.uid);
-                }}
-                style={itemStyle}
-                className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
-                  isProportion ? 'flex items-start justify-center' : ''
-                } ${ci.translucent ? 'opacity-75' : 'opacity-100'} ${
-                  isSelected
-                    ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
-                    : isPinned
-                    ? 'ring-2 ring-[#9A5B32]/85 ring-offset-1 ring-offset-transparent'
-                    : isHovered
-                    ? 'ring-1 ring-[#9A5B32]/55'
-                    : ''
-                }`}
-              >
-                {/* Pinned Must-Wear Corner Tag */}
-                {isPinned && (
-                  <span className="pointer-events-none absolute -top-2.5 left-0 z-10 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[9px] font-semibold whitespace-nowrap shadow-sm">
-                    📌 必穿
-                  </span>
-                )}
-                {isProportion ? (
-                  garment.mainImage ? (
-                    <img
-                      src={garment.mainImage}
-                      alt={garment.name}
-                      draggable={false}
-                      className={`${
-                        hasMobileBoxWidth ? 'w-full h-full' : 'h-full w-auto max-w-full'
-                      } object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block`}
-                    />
-                  ) : (
-                    <GarmentIllustration
-                      item={garment}
-                      className={`${
-                        hasMobileBoxWidth ? 'w-full h-full' : 'h-full w-auto max-w-full'
-                      } drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block`}
-                    />
-                  )
-                ) : (
+                    {isSelected && garment.collarAnchor && (
+                      <span
+                        title={`領口錨點 (${Math.round(garment.collarAnchor.x * 100)}%, ${Math.round(
+                          garment.collarAnchor.y * 100
+                        )}%)`}
+                        style={{
+                          left: `${garment.collarAnchor.x * 100}%`,
+                          top: `${garment.collarAnchor.y * 100}%`,
+                        }}
+                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#9A5B32] ring-2 ring-white shadow"
+                      />
+                    )}
+
+                    <div
+                      className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] text-white transition-opacity pointer-events-none ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
+                      }`}
+                    >
+                      {garment.name.length > 18 ? `${garment.name.slice(0, 18)}…` : garment.name}
+                      <span className="ml-1 font-mono text-[#D8B296]">
+                        {Math.round(scale * 100)}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            canvasItems.map((ci) => {
+              const garment = itemMap[ci.itemId];
+              if (!garment) return null;
+              const isSelected = selectedUid === ci.uid;
+              const isHovered = hoveredUid === ci.uid;
+              const isPinned = pinnedItemIds.includes(garment.id);
+              const scale = ci.scale || 1;
+              const stdWidth = getStandardWidthForCategory(garment.category);
+
+              return (
+                <div
+                  key={ci.uid}
+                  data-category={garment.category}
+                  onPointerEnter={() => {
+                    hoveredUidRef.current = ci.uid;
+                    setHoveredUid(ci.uid);
+                  }}
+                  onPointerLeave={() => {
+                    if (hoveredUidRef.current === ci.uid) {
+                      hoveredUidRef.current = null;
+                    }
+                    setHoveredUid((prev) => (prev === ci.uid ? null : prev));
+                  }}
+                  onPointerDown={(e) => handlePointerDown(e, ci)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedUid(ci.uid);
+                  }}
+                  style={{
+                    left: `${ci.x}%`,
+                    top: `${ci.y}%`,
+                    width: `${Math.round(stdWidth * scale)}px`,
+                    zIndex: ci.zIndex || 1,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                  className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
+                    ci.translucent ? 'opacity-75' : 'opacity-100'
+                  } ${
+                    isSelected
+                      ? 'ring-2 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
+                      : isPinned
+                      ? 'ring-2 ring-[#9A5B32]/85 ring-offset-1 ring-offset-transparent'
+                      : isHovered
+                      ? 'ring-1 ring-[#9A5B32]/55'
+                      : ''
+                  }`}
+                >
+                  {isPinned && (
+                    <span className="pointer-events-none absolute -top-2.5 left-0 z-10 px-1.5 py-0.5 bg-[#9A5B32] text-white text-[9px] font-semibold whitespace-nowrap shadow-sm">
+                      📌 必穿
+                    </span>
+                  )}
                   <div className="w-full h-auto flex items-center justify-center">
                     {garment.mainImage ? (
                       <img
@@ -561,36 +618,34 @@ export default function CanvasStudio({
                       />
                     )}
                   </div>
-                )}
 
-                {/* Optional collarAnchor target dot shown only when selected */}
-                {isSelected && garment.collarAnchor && (
-                  <span
-                    title={`領口錨點 (${Math.round(garment.collarAnchor.x * 100)}%, ${Math.round(
-                      garment.collarAnchor.y * 100
-                    )}%)`}
-                    style={{
-                      left: `${garment.collarAnchor.x * 100}%`,
-                      top: `${garment.collarAnchor.y * 100}%`,
-                    }}
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#9A5B32] ring-2 ring-white shadow"
-                  />
-                )}
+                  {isSelected && garment.collarAnchor && (
+                    <span
+                      title={`領口錨點 (${Math.round(garment.collarAnchor.x * 100)}%, ${Math.round(
+                        garment.collarAnchor.y * 100
+                      )}%)`}
+                      style={{
+                        left: `${garment.collarAnchor.x * 100}%`,
+                        top: `${garment.collarAnchor.y * 100}%`,
+                      }}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#9A5B32] ring-2 ring-white shadow"
+                    />
+                  )}
 
-                {/* Subtle editorial item caption shown on hover or selection */}
-                <div
-                  className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] text-white transition-opacity pointer-events-none ${
-                    isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
-                  }`}
-                >
-                  {garment.name.length > 18 ? `${garment.name.slice(0, 18)}…` : garment.name}
-                  <span className="ml-1 font-mono text-[#D8B296]">
-                    {Math.round((ci.scale || 1) * 100)}%
-                  </span>
+                  <div
+                    className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] text-white transition-opacity pointer-events-none ${
+                      isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
+                    }`}
+                  >
+                    {garment.name.length > 18 ? `${garment.name.slice(0, 18)}…` : garment.name}
+                    <span className="ml-1 font-mono text-[#D8B296]">
+                      {Math.round(scale * 100)}%
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
 
           {/* Selected Item Floating Control Bar */}
           {selectedEntry && selectedGarment && (
