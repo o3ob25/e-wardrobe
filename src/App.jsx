@@ -37,6 +37,7 @@ import {
   generateLocalOutfitRecommendation,
   callGeminiAutoOutfit,
   layoutOutfitItemsOnCanvas,
+  getProportionSlotForCategory,
 } from './utils/stylistEngine';
 
 export default function App() {
@@ -538,17 +539,25 @@ export default function App() {
     }
   };
 
-  // Switch canvas mode; when entering 29CM Editorial Offset, auto-arrange into diagonal offset
+  // Switch canvas mode; auto-arranges when entering 29CM Offset, 175cm Proportion, or returning from Proportion to Flat-lay
   const handleChangeCanvasMode = (nextMode) => {
+    const prevMode = canvasMode;
     setCanvasMode(nextMode);
-    if (nextMode === 'editorialOffset' && canvasItems.length > 0) {
-      const selectedGarments = canvasItems
-        .map((ci) => items.find((i) => i.id === ci.itemId))
-        .filter(Boolean);
-      if (selectedGarments.length > 0) {
-        setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'editorialOffset'));
-        notify('已切換至「29CM 錯位平鋪」，內搭與外套自動斜向錯開 35% 展現層次！');
-      }
+    if (canvasItems.length === 0) return;
+
+    const selectedGarments = canvasItems
+      .map((ci) => items.find((i) => i.id === ci.itemId))
+      .filter(Boolean);
+    if (selectedGarments.length === 0) return;
+
+    if (nextMode === 'editorialOffset') {
+      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'editorialOffset'));
+      notify('已切換至「29CM 錯位平鋪」，內搭與外套自動斜向錯開 35% 展現層次！');
+    } else if (nextMode === 'proportion') {
+      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
+      notify('已切換至「175cm 比例參考線」，單品已依百分比刻度對齊人台與圖層順序！');
+    } else if (prevMode === 'proportion' && nextMode === 'flatlay') {
+      setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'flatlay'));
     }
   };
 
@@ -559,24 +568,16 @@ export default function App() {
 
     let x = 50 + (offset - 8);
     let y = 50 + (offset - 8);
+    let zIndex = maxZ + 1;
 
     if (canvasMode === 'proportion') {
-      if (garment.category === '外套') {
-        x = 46;
-        y = 36;
-      } else if (garment.category === '上衣') {
-        x = 51;
-        y = 34;
-      } else if (garment.category === '下身') {
-        x = 50;
-        y = 66;
-      } else if (garment.category === '鞋履') {
-        x = 50;
-        y = 89;
-      } else {
-        x = 78;
-        y = 22;
-      }
+      const slot = getProportionSlotForCategory(garment.category);
+      const sameCatCount = canvasItems.filter(
+        (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
+      ).length;
+      x = garment.category === '配件' ? slot.x : slot.x + sameCatCount * 3;
+      y = garment.category === '配件' ? Math.min(74, slot.y + sameCatCount * 20) : slot.y;
+      zIndex = slot.zIndex;
     } else if (canvasMode === 'editorialOffset') {
       if (garment.category === '上衣') {
         x = 30;
@@ -619,24 +620,43 @@ export default function App() {
       x,
       y,
       scale: 1.0,
-      zIndex: maxZ + 1,
+      zIndex,
       translucent: false,
     };
 
     setCanvasItems((prev) => [...prev, entry]);
-    notify(`已將「${garment.name}」加入畫布（標準分類尺寸）`);
+    notify(
+      canvasMode === 'proportion'
+        ? `已將「${garment.name}」對齊加入 175cm 人台刻度`
+        : `已將「${garment.name}」加入畫布（標準分類尺寸）`
+    );
   };
 
-  // Reset single item to its standard category width (1.0x) and center of canvas
+  // Reset single item to its standard category width (1.0x) and center (or exact 175cm slot in proportion mode)
   const handleResetCanvasItem = (uid) => {
     setCanvasItems((prev) =>
-      prev.map((ci) =>
-        ci.uid === uid
-          ? { ...ci, scale: 1.0, x: 50, y: 50, translucent: false }
-          : ci
-      )
+      prev.map((ci) => {
+        if (ci.uid !== uid) return ci;
+        if (canvasMode === 'proportion') {
+          const g = items.find((i) => i.id === ci.itemId);
+          const slot = getProportionSlotForCategory(g?.category);
+          return {
+            ...ci,
+            scale: 1.0,
+            x: slot.x,
+            y: slot.y,
+            zIndex: slot.zIndex,
+            translucent: false,
+          };
+        }
+        return { ...ci, scale: 1.0, x: 50, y: 50, translucent: false };
+      })
     );
-    notify('已重設為該分類標準寬度（100%）與畫布中央位置');
+    notify(
+      canvasMode === 'proportion'
+        ? '已重設回 175cm 對應刻度與預設圖層順序'
+        : '已重設為該分類標準寬度（100%）與畫布中央位置'
+    );
   };
 
   // Toggle 75% translucent x-ray preview on outerwear items
@@ -757,7 +777,7 @@ export default function App() {
       .filter(Boolean);
     if (!selectedGarments.length) return;
     setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
-    notify('已對齊至 175cm 人台肩線、腰線與褲長位置');
+    notify('已依 175cm 百分比刻度對齊人台（圖層：鞋履 1 → 下身 2 → 上衣 3 → 外套 4 → 配件 5）');
   };
 
   // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)

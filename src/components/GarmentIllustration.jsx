@@ -60,7 +60,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 1. Leather Jacket (Standard Error Vintage Brown)
   if (category === '外套' && /皮|leather|vintage|biker/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="15 27 150 132" fill="none" className={className} aria-label={item?.name}>
         {/* Relaxed XL silhouette body & sleeves */}
         <path
           d="M54 36 L34 48 L18 118 L38 124 L50 74 L48 156 L132 156 L130 74 L142 124 L162 118 L146 48 L126 36 L106 30 L90 42 L74 30 Z"
@@ -97,7 +97,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 2. Track / Sport Jacket (Adidas)
   if (category === '外套' && /運動|adidas|track|sport|風褸/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="15 23 150 134" fill="none" className={className} aria-label={item?.name}>
         {/* Stand collar */}
         <path
           d="M74 26 L106 26 L108 42 L72 42 Z"
@@ -136,7 +136,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 3. Generic Outerwear / Coat / Blazer
   if (category === '外套') {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="17 27 146 140" fill="none" className={className} aria-label={item?.name}>
         <path
           d="M66 30 L34 46 L20 124 L40 128 L52 78 L48 164 L132 164 L128 78 L140 128 L160 124 L146 46 L114 30 L90 48 Z"
           fill={palette.fill}
@@ -158,7 +158,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 4. Ombre Check Hooded Shirt (with hood)
   if (category === '上衣' && /連帽|hood|ombre/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="15 11 150 158" fill="none" className={className} aria-label={item?.name}>
         <defs>
           <linearGradient id={`ombre-${item?.id || 'chk'}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#18181B" stopOpacity="0.22" />
@@ -204,7 +204,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 4b. Vintage Oversized Check Shirt (Collared, no hood — e.g. STANDARDERROR Check Shirt)
   if (category === '上衣' && /格仔|check|plaid/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="15 27 150 139" fill="none" className={className} aria-label={item?.name}>
         <path
           d="M70 30 L34 46 L18 122 L38 126 L52 76 L50 156 Q90 166 130 156 L128 76 L142 126 L162 122 L146 46 L110 30 L90 42 Z"
           fill={palette.fill}
@@ -241,7 +241,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 4c. Layered Cropped Knit Pullover (假兩件短版針織 — ALYSS Denim Layered)
   if (category === '上衣' && /假兩件|layered|cropped|短版/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="17 31 146 135" fill="none" className={className} aria-label={item?.name}>
         {/* Inner layered dark shirt hem peeking cleanly below cropped knit */}
         <path
           d="M54 134 L126 134 L128 158 Q90 166 52 158 Z"
@@ -276,7 +276,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     const isHenryNeck = /亨利|henry|henley/.test(nameLower);
     const isCable = /麻花|cable/.test(nameLower);
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="17 21 146 138" fill="none" className={className} aria-label={item?.name}>
         {/* Relaxed knit sweater body */}
         <path
           d={
@@ -343,7 +343,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 6. Oxford Shirt & Default Tops
   if (category === '上衣') {
     return (
-      <svg viewBox="0 0 180 190" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="15 27 150 139" fill="none" className={className} aria-label={item?.name}>
         {/* Crisp Oversized Oxford Shirt */}
         <path
           d="M70 30 L34 46 L18 122 L38 126 L52 76 L50 156 Q90 166 130 156 L128 76 L142 126 L162 122 L146 46 L110 30 L90 42 Z"
@@ -381,7 +381,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 7. Wide-leg Jeans
   if (category === '下身' && /牛仔|丹寧|jean|denim/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 195" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="37 21 106 156" fill="none" className={className} aria-label={item?.name}>
         {/* Wide-leg Denim silhouette */}
         <path
           d="M54 24 L126 24 L140 174 L98 174 L90 80 L82 174 L40 174 Z"
@@ -414,7 +414,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     const isPleated = /風琴|打褶|雙褶|單褶|pleat|two-tuck|slacks/.test(nameLower);
     const isPlaid = /格仔|plaid|check/.test(nameLower);
     return (
-      <svg viewBox="0 0 180 195" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="38 21 104 156" fill="none" className={className} aria-label={item?.name}>
         {/* Wide architectural trousers */}
         <path
           d="M55 24 L125 24 L139 174 L97 174 L90 78 L83 174 L41 174 Z"
@@ -468,7 +468,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   if (category === '鞋履') {
     const isDrMartens = /martens|黃線|皮鞋|厚底|derby/.test(nameLower);
     return (
-      <svg viewBox="0 0 180 140" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="26 41 132 72" fill="none" className={className} aria-label={item?.name}>
         {/* Back shoe subtle silhouette */}
         <path
           d="M36 52 L54 44 L78 58 L114 66 C126 69 130 78 128 84 L32 84 Z"
@@ -521,7 +521,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 10. AirPods Max Over-Ear Headphones
   if (category === '配件' && /airpods|頭戴|headphone/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 175" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="30 23 120 126" fill="none" className={className} aria-label={item?.name}>
         {/* Mesh Canopy Headband */}
         <path
           d="M44 96 C44 42 66 26 90 26 C114 26 136 42 136 96"
@@ -594,7 +594,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
   // 11. Classic Wired Earphones
   if (category === '配件' && /有線|耳機|earphone|earbud/.test(nameLower)) {
     return (
-      <svg viewBox="0 0 180 175" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="51 29 78 139" fill="none" className={className} aria-label={item?.name}>
         {/* Left & right classic white earbuds */}
         <path
           d="M54 38 C54 31 63 29 68 35 C71 39 69 47 64 49 L62 66 L56 66 L56 48 C54 45 54 41 54 38 Z"
@@ -638,7 +638,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
     const bladeHalf = isNarrow ? 10 : 16;
     const neckHalf = isNarrow ? 5 : 6.5;
     return (
-      <svg viewBox="0 0 180 185" fill="none" className={className} aria-label={item?.name}>
+      <svg viewBox="68 17 44 154" fill="none" className={className} aria-label={item?.name}>
         {/* Windsor knot */}
         <path
           d={`M${90 - neckHalf - 5} 20 L${90 + neckHalf + 5} 20 L${90 + neckHalf} 40 L${90 - neckHalf} 40 Z`}
@@ -673,7 +673,7 @@ export default function GarmentIllustration({ item, className = 'w-full h-full' 
 
   // 12. Generic Editorial Accessory (Minimal Tote / Crossbody)
   return (
-    <svg viewBox="0 0 180 175" fill="none" className={className} aria-label={item?.name}>
+    <svg viewBox="41 36 98 115" fill="none" className={className} aria-label={item?.name}>
       <path
         d="M66 66 C66 36 114 36 114 66"
         stroke={palette.stroke}

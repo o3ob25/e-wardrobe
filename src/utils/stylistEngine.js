@@ -17,6 +17,23 @@ export function getStandardWidthForCategory(category) {
   return CATEGORY_STANDARD_WIDTHS[category] || 220;
 }
 
+/**
+ * Exact 175cm Proportion Reference Line coordinates (canvas-relative percentages):
+ * Canvas top = 175cm (0%), bottom = 0cm (100%).
+ * Z-index strictly enforces: 鞋履 (1) -> 下身 (2) -> 上衣 (3) -> 外套 (4) -> 配件 (5).
+ */
+export const PROPORTION_CATEGORY_SLOTS = {
+  鞋履: { x: 50, y: 86, heightPct: 12, zIndex: 1 },
+  下身: { x: 50, y: 40, heightPct: 53, zIndex: 2 },
+  上衣: { x: 50, y: 17, heightPct: 36, zIndex: 3 },
+  外套: { x: 50, y: 17, heightPct: 36, zIndex: 4 },
+  配件: { x: 72, y: 42, heightPct: 18, zIndex: 5 },
+};
+
+export function getProportionSlotForCategory(category) {
+  return PROPORTION_CATEGORY_SLOTS[category] || PROPORTION_CATEGORY_SLOTS['上衣'];
+}
+
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
 
@@ -262,59 +279,65 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
   } else if (canvasMode === 'proportion') {
-    // Align directly onto the enlarged 82% 175cm body proportion silhouette
-    byCategory['上衣'].forEach((item, idx) => {
+    // 175cm Proportion Reference Line (0% = 175cm, 100% = 0cm)
+    // Strict Z-Index layering: 鞋履 (1) -> 下身 (2) -> 上衣 (3) -> 外套 (4) -> 配件 (5)
+    byCategory['鞋履'].forEach((item, idx) => {
+      const slot = PROPORTION_CATEGORY_SLOTS['鞋履'];
       placed.push({
-        uid: `auto-${now}-top-${idx}`,
+        uid: `auto-${now}-shoe-${idx}`,
         itemId: item.id,
-        x: 50 + idx * 3,
-        y: 34,
+        x: slot.x + idx * 6,
+        y: slot.y,
         scale: 1.0,
-        zIndex: 2 + idx,
-        translucent: false,
-      });
-    });
-    byCategory['外套'].forEach((item, idx) => {
-      placed.push({
-        uid: `auto-${now}-out-${idx}`,
-        itemId: item.id,
-        x: 50 - (byCategory['上衣'].length ? 4 : 0),
-        y: 36,
-        scale: 1.08,
-        zIndex: 4 + idx,
+        zIndex: slot.zIndex,
         translucent: false,
       });
     });
     byCategory['下身'].forEach((item, idx) => {
+      const slot = PROPORTION_CATEGORY_SLOTS['下身'];
       placed.push({
         uid: `auto-${now}-bot-${idx}`,
         itemId: item.id,
-        x: 50,
-        y: 66,
-        scale: 1.06,
-        zIndex: 3,
+        x: slot.x + idx * 3,
+        y: slot.y,
+        scale: 1.0,
+        zIndex: slot.zIndex,
         translucent: false,
       });
     });
-    byCategory['鞋履'].forEach((item, idx) => {
+    byCategory['上衣'].forEach((item, idx) => {
+      const slot = PROPORTION_CATEGORY_SLOTS['上衣'];
       placed.push({
-        uid: `auto-${now}-shoe-${idx}`,
+        uid: `auto-${now}-top-${idx}`,
         itemId: item.id,
-        x: 50,
-        y: 89,
+        x: slot.x + idx * 3,
+        y: slot.y,
         scale: 1.0,
-        zIndex: 5,
+        zIndex: slot.zIndex,
+        translucent: false,
+      });
+    });
+    byCategory['外套'].forEach((item, idx) => {
+      const slot = PROPORTION_CATEGORY_SLOTS['外套'];
+      placed.push({
+        uid: `auto-${now}-out-${idx}`,
+        itemId: item.id,
+        x: slot.x + idx * 3,
+        y: slot.y,
+        scale: 1.0,
+        zIndex: slot.zIndex,
         translucent: false,
       });
     });
     byCategory['配件'].forEach((item, idx) => {
+      const slot = PROPORTION_CATEGORY_SLOTS['配件'];
       placed.push({
         uid: `auto-${now}-acc-${idx}`,
         itemId: item.id,
-        x: 79,
-        y: 20 + idx * 18,
+        x: slot.x,
+        y: Math.min(74, slot.y + idx * 20),
         scale: 1.0,
-        zIndex: 6 + idx,
+        zIndex: slot.zIndex,
         translucent: false,
       });
     });

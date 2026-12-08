@@ -18,26 +18,30 @@ import {
   Eye,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
-import { getStandardWidthForCategory } from '../utils/stylistEngine';
+import {
+  getStandardWidthForCategory,
+  getProportionSlotForCategory,
+} from '../utils/stylistEngine';
 
 function ProportionGuideOverlay() {
   return (
     <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
-      {/* Horizontal Measurement Guide Hairlines synced to 82% height silhouette */}
+      {/* Exact linear 175cm (0%) -> 0cm (100%) measurement hairlines */}
       {[
-        { top: '9%', cm: '175cm', label: '頭頂基準' },
-        { top: '24%', cm: '145cm', label: '肩線 SHOULDER · XL 寬鬆肩位' },
-        { top: '48%', cm: '105cm', label: '腰線 WAIST · 3:7 黃金比例', accent: true },
-        { top: '59%', cm: '82cm', label: '下擺 / 褲襠線 HEM' },
-        { top: '91%', cm: '0cm', label: '鞋底落地線 FLOOR' },
+        { top: '0.8%', cm: '175cm', label: '頭頂基準 0%' },
+        { top: '17%', cm: '145cm', label: '肩線 SHOULDER · 上衣/外套頂端' },
+        { top: '40%', cm: '105cm', label: '腰線 WAIST · 下身褲頭對齊線', accent: true },
+        { top: '53%', cm: '82cm', label: '胯部 / 上衣下擺參考 HEM' },
+        { top: '93%', cm: '10cm', label: '腳踝 / 褲腳停靠線 ANKLE' },
+        { top: '98.5%', cm: '0cm', label: '鞋底落地線 FLOOR' },
       ].map((line) => (
         <div
           key={line.cm}
           style={{ top: line.top }}
-          className="absolute inset-x-3 sm:inset-x-5 flex items-center"
+          className="absolute inset-x-2.5 sm:inset-x-4 flex items-center -translate-y-1/2"
         >
           <span
-            className={`font-mono text-[9px] sm:text-[10px] pr-2 shrink-0 ${
+            className={`font-mono text-[8.5px] sm:text-[9.5px] pr-1.5 shrink-0 bg-white/75 ${
               line.accent ? 'text-[#9A5B32] font-semibold' : 'text-[#A1A1AA]'
             }`}
           >
@@ -45,11 +49,11 @@ function ProportionGuideOverlay() {
           </span>
           <div
             className={`flex-1 border-t border-dashed ${
-              line.accent ? 'border-[#9A5B32]/45' : 'border-[#18181B]/15'
+              line.accent ? 'border-[#9A5B32]/50' : 'border-[#18181B]/15'
             }`}
           />
           <span
-            className={`font-mono text-[9px] pl-2 shrink-0 hidden sm:inline ${
+            className={`font-mono text-[8.5px] pl-1.5 shrink-0 hidden sm:inline bg-white/75 ${
               line.accent ? 'text-[#9A5B32] font-medium' : 'text-[#A1A1AA]'
             }`}
           >
@@ -58,75 +62,77 @@ function ProportionGuideOverlay() {
         </div>
       ))}
 
-      {/* Enlarged 82% Height Architectural 175cm Male Silhouette (Wider XL Shoulders & Wide-Leg Trousers) */}
+      {/* 175cm Male Silhouette locked mathematically to 0% (175cm) -> 100% (0cm):
+          Head top y=5 (1%), Shoulders y=85 (17%), Waist y=200 (40%),
+          Hip/Crotch y=265 (53%), Ankles y=465 (93%), Floor y=492 (98.4%) */}
       <svg
         viewBox="0 0 320 500"
         fill="none"
-        className="absolute inset-0 m-auto h-[82%] w-auto opacity-90"
+        className="absolute inset-y-0 left-1/2 -translate-x-1/2 h-full w-auto max-w-[92%] opacity-85"
         aria-hidden="true"
       >
         {/* Center Axis */}
         <line
           x1="160"
-          y1="8"
+          y1="4"
           x2="160"
-          y2="492"
+          y2="494"
           stroke="#18181B"
           strokeOpacity="0.08"
           strokeWidth="1"
           strokeDasharray="3 4"
         />
-        {/* Head */}
+        {/* Head (y = 6..62) */}
         <ellipse
           cx="160"
-          cy="40"
+          cy="34"
           rx="20"
-          ry="25"
-          fill="#18181B"
-          fillOpacity="0.038"
-          stroke="#18181B"
-          strokeOpacity="0.24"
-          strokeWidth="1.3"
-        />
-        {/* Neck */}
-        <path
-          d="M149 64 L147 82 M171 64 L173 82"
-          stroke="#18181B"
-          strokeOpacity="0.24"
-          strokeWidth="1.3"
-        />
-        {/* Relaxed Wide Shoulders (XL Oversize) + Wide-Leg Trouser Silhouette */}
-        <path
-          d="M147 82 L88 94 C74 98 69 109 66 126 L50 242 C48 254 57 260 64 255 L82 192 L92 142 L95 236 L84 282 L70 462 L62 486 L112 486 L119 462 L152 292 L160 282 L168 292 L201 462 L208 486 L258 486 L250 462 L236 282 L225 236 L228 142 L238 192 L256 255 C263 260 272 254 270 242 L254 126 C251 109 246 98 232 94 L173 82"
+          ry="26"
           fill="#18181B"
           fillOpacity="0.036"
           stroke="#18181B"
-          strokeOpacity="0.24"
-          strokeWidth="1.35"
+          strokeOpacity="0.22"
+          strokeWidth="1.25"
+        />
+        {/* Neck (y = 60..80) */}
+        <path
+          d="M149 59 L147 80 M171 59 L173 80"
+          stroke="#18181B"
+          strokeOpacity="0.22"
+          strokeWidth="1.25"
+        />
+        {/* Relaxed XL Shoulders (y=85 = 17%), Waist (y=200 = 40%), Hip (y=265 = 53%), Ankle (y=465 = 93%), Sole (y=492 = 98.4%) */}
+        <path
+          d="M147 80 L88 86 C75 89 70 100 67 118 L52 246 C50 258 59 263 66 258 L83 190 L93 136 L96 200 L86 265 L72 465 L64 492 L114 492 L120 465 L152 276 L160 265 L168 276 L200 465 L206 492 L256 492 L248 465 L234 265 L224 200 L227 136 L237 190 L254 258 C261 263 270 258 268 246 L253 118 C250 100 245 89 232 86 L173 80"
+          fill="#18181B"
+          fillOpacity="0.032"
+          stroke="#18181B"
+          strokeOpacity="0.22"
+          strokeWidth="1.3"
           strokeLinejoin="round"
         />
-        {/* Broad XL Shoulder Width Calibration Marks */}
+        {/* Shoulder Calibration Marker at y=85 (17% = 145cm) */}
         <path
-          d="M72 90 L72 102 M248 90 L248 102 M72 96 L248 96"
+          d="M72 80 L72 90 M248 80 L248 90 M72 85 L248 85"
           stroke="#9A5B32"
           strokeOpacity="0.34"
           strokeWidth="1.15"
           strokeDasharray="3 3"
         />
-        {/* Waist 3:7 Ratio Guide */}
+        {/* Waist Calibration Marker at y=200 (40% = 105cm) */}
         <path
-          d="M95 232 L225 232"
+          d="M96 200 L224 200"
           stroke="#9A5B32"
-          strokeOpacity="0.48"
-          strokeWidth="1.3"
+          strokeOpacity="0.52"
+          strokeWidth="1.35"
           strokeDasharray="3 3"
         />
-        {/* Wide-leg Trouser Hem Width Reference */}
+        {/* Ankle Hem Calibration Marker at y=465 (93% = 10cm) */}
         <path
-          d="M70 462 L119 462 M201 462 L250 462"
+          d="M72 465 L120 465 M200 465 L248 465"
           stroke="#18181B"
-          strokeOpacity="0.22"
-          strokeWidth="1.1"
+          strokeOpacity="0.25"
+          strokeWidth="1.15"
           strokeDasharray="2 3"
         />
       </svg>
@@ -244,8 +250,9 @@ export default function CanvasStudio({
     if (!drag) return;
     const dxPct = ((e.clientX - drag.startX) / drag.width) * 100;
     const dyPct = ((e.clientY - drag.startY) / drag.height) * 100;
+    const minY = canvasMode === 'proportion' ? 0 : 5;
     const nextX = Math.max(5, Math.min(95, drag.originX + dxPct));
-    const nextY = Math.max(5, Math.min(95, drag.originY + dyPct));
+    const nextY = Math.max(minY, Math.min(95, drag.originY + dyPct));
     onUpdateCanvasItem(drag.uid, { x: nextX, y: nextY });
   };
 
@@ -412,19 +419,41 @@ export default function CanvasStudio({
             </div>
           )}
 
-          {/* Placed Draggable Garment Items (Standardized Category Widths, Height Auto, 0.4x–3.0x Zoom) */}
+          {/* Placed Draggable Garment Items:
+              - In `proportion` (175cm) mode: percentage height & top-edge anchoring locked to 175cm->0cm scale
+              - In `flatlay` / `editorialOffset` mode: standardized category widths (240/250/130/110px) */}
           {canvasItems.map((ci) => {
             const garment = itemMap[ci.itemId];
             if (!garment) return null;
             const isSelected = selectedUid === ci.uid;
             const isHovered = hoveredUid === ci.uid;
+            const isProportion = canvasMode === 'proportion';
 
+            const scale = ci.scale || 1;
+            const proportionSlot = getProportionSlotForCategory(garment.category);
             const stdWidth = getStandardWidthForCategory(garment.category);
-            const renderedWidth = Math.round(stdWidth * (ci.scale || 1));
+
+            const itemStyle = isProportion
+              ? {
+                  left: `${ci.x}%`,
+                  top: `${ci.y}%`,
+                  height: `${Number((proportionSlot.heightPct * scale).toFixed(2))}%`,
+                  maxWidth: '90%',
+                  zIndex: ci.zIndex || proportionSlot.zIndex,
+                  transform: 'translateX(-50%)',
+                }
+              : {
+                  left: `${ci.x}%`,
+                  top: `${ci.y}%`,
+                  width: `${Math.round(stdWidth * scale)}px`,
+                  zIndex: ci.zIndex || 1,
+                  transform: 'translate(-50%, -50%)',
+                };
 
             return (
               <div
                 key={ci.uid}
+                data-category={garment.category}
                 onPointerEnter={() => {
                   hoveredUidRef.current = ci.uid;
                   setHoveredUid(ci.uid);
@@ -440,16 +469,10 @@ export default function CanvasStudio({
                   e.stopPropagation();
                   setSelectedUid(ci.uid);
                 }}
-                style={{
-                  left: `${ci.x}%`,
-                  top: `${ci.y}%`,
-                  width: `${renderedWidth}px`,
-                  zIndex: ci.zIndex || 1,
-                  transform: 'translate(-50%, -50%)',
-                }}
+                style={itemStyle}
                 className={`absolute touch-none cursor-grab active:cursor-grabbing group transition-[box-shadow,opacity] ${
-                  ci.translucent ? 'opacity-75' : 'opacity-100'
-                } ${
+                  isProportion ? 'flex items-start justify-center' : ''
+                } ${ci.translucent ? 'opacity-75' : 'opacity-100'} ${
                   isSelected
                     ? 'ring-1 ring-[#18181B] ring-offset-2 ring-offset-transparent bg-white/30'
                     : isHovered
@@ -457,21 +480,37 @@ export default function CanvasStudio({
                     : ''
                 }`}
               >
-                <div className="w-full h-auto flex items-center justify-center">
-                  {garment.mainImage ? (
+                {isProportion ? (
+                  garment.mainImage ? (
                     <img
                       src={garment.mainImage}
                       alt={garment.name}
                       draggable={false}
-                      className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none"
+                      className="h-full w-auto max-w-full object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block"
                     />
                   ) : (
                     <GarmentIllustration
                       item={garment}
-                      className="w-full h-auto drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none"
+                      className="h-full w-auto max-w-full drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none block"
                     />
-                  )}
-                </div>
+                  )
+                ) : (
+                  <div className="w-full h-auto flex items-center justify-center">
+                    {garment.mainImage ? (
+                      <img
+                        src={garment.mainImage}
+                        alt={garment.name}
+                        draggable={false}
+                        className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none"
+                      />
+                    ) : (
+                      <GarmentIllustration
+                        item={garment}
+                        className="w-full h-auto drop-shadow-[0_6px_12px_rgba(24,24,27,0.08)] pointer-events-none"
+                      />
+                    )}
+                  </div>
+                )}
 
                 {/* Optional collarAnchor target dot shown only when selected */}
                 {isSelected && garment.collarAnchor && (
