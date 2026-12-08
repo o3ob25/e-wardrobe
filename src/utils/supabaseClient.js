@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { MAIN_PROFILE_ID, normalizeProfilesList } from './profiles';
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -6,7 +7,8 @@ export const ENV_APP_PASSWORD = (import.meta.env.VITE_APP_PASSWORD || '').trim()
 export const ENV_GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
 
 export const SYNC_TABLE = 'wardrobe_sync';
-export const SYNC_ROW_ID = 'samuel_main_wardrobe';
+export const SYNC_ROW_ID = MAIN_PROFILE_ID;
+export const PROFILES_REGISTRY_ROW_ID = 'e_wardrobe_profiles_registry';
 export const STORAGE_BUCKET = 'wardrobe-images';
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
@@ -46,28 +48,34 @@ function dataUrlToBlob(dataUrl) {
 }
 
 function sanitizeSegment(str) {
-  return String(str || 'img')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || 'item';
+  return (
+    String(str || 'img')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'item'
+  );
 }
 
 /**
- * Uploads a Base64 PNG/WebP/JPEG data URL to Supabase Storage bucket `wardrobe-images`
- * and returns its Public URL. Gracefully falls back to the original dataUrl if offline
- * or if Supabase is not configured.
+ * Uploads a Base64 PNG/WebP/JPEG data URL to Supabase Storage bucket `wardrobe-images`,
+ * isolated strictly inside the profile's folder (`${profileId}/...`).
  */
-export async function uploadDataUrlToSupabaseStorage(dataUrl, pathPrefix = 'garment') {
+export async function uploadDataUrlToSupabaseStorage(
+  dataUrl,
+  pathPrefix = 'garment',
+  profileId = MAIN_PROFILE_ID
+) {
   if (!isSupabaseConfigured || !supabase || !isBase64ImageDataUrl(dataUrl)) {
     return { url: dataUrl, uploaded: false };
   }
 
   try {
     const { blob, mimeType, ext } = dataUrlToBlob(dataUrl);
+    const folder = sanitizeSegment(profileId || MAIN_PROFILE_ID);
     const safePrefix = sanitizeSegment(pathPrefix);
     const rand = Math.random().toString(36).slice(2, 7);
-    const filePath = `${SYNC_ROW_ID}/${safePrefix}-${Date.now()}-${rand}.${ext}`;
+    const filePath = `${folder}/${safePrefix}-${Date.now()}-${rand}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from(STORAGE_BUCKET)
@@ -97,11 +105,13 @@ export async function uploadDataUrlToSupabaseStorage(dataUrl, pathPrefix = 'garm
 }
 
 /**
- * Promotes any remaining Base64 images in items (`mainImage`, `inspoImages`)
- * and savedOotds (`coverImage`) to Supabase Storage Public URLs so `wardrobe_sync`
- * stays lightweight and fast across desktop and iPhone.
+ * Promotes any remaining Base64 images in items & OOTD covers to Supabase Storage
+ * inside the active profile's folder (`wardrobe-images/${profileId}/...`).
  */
-export async function migratePayloadImagesToCloud(payload, onProgress) {
+export async function migratePayloadImagesToCloud(
+  payload,
+  { profileId = MAIN_PROFILE_ID, onProgress } = {}
+) {
   if (!isSupabaseConfigured || !supabase || !payload) {
     return { migratedPayload: payload, uploadedCount: 0, failedCount: 0 };
   }
@@ -118,7 +128,11 @@ export async function migratePayloadImagesToCloud(payload, onProgress) {
 
     if (isBase64ImageDataUrl(nextMain)) {
       onProgress?.(`正在上傳單品圖片 (${i + 1}/${items.length})...`);
-      const res = await uploadDataUrlToSupabaseStorage(nextMain, `main-${item.id}`);
+      const res = await uploadDataUrlToSupabaseStorage(
+        nextMain,
+        `main-${item.id}`,
+        profileId
+      );
       if (res.uploaded) {
         nextMain = res.url;
         uploadedCount++;
@@ -133,7 +147,11 @@ export async function migratePayloadImagesToCloud(payload, onProgress) {
       for (let j = 0; j < nextInspos.length; j++) {
         const src = nextInspos[j];
         if (isBase64ImageDataUrl(src)) {
-          const res = await uploadDataUrlToSupabaseStorage(src, `inspo-${item.id}-${j}`);
+          const res = await uploadDataUrlToSupabaseStorage(
+            src,
+            `inspo-${item.id}-${j}`,
+            profileId
+          );
           if (res.uploaded) {
             updatedInspos.push(res.url);
             uploadedCount++;
@@ -162,8 +180,12 @@ export async function migratePayloadImagesToCloud(payload, onProgress) {
     const ootd = savedOotds[i];
     let nextCover = ootd.coverImage || '';
     if (isBase64ImageDataUrl(nextCover)) {
-      onProgress?.(`正在上傳 OOTD 封面圖...`);
-      const res = await uploadDataUrlToSupabaseStorage(nextCover, `cover-${ootd.id}`);
+      onProgress?.('正在上傳 OOTD 封面圖...');
+      const res = await uploadDataUrlToSupabaseStorage(
+        nextCover,
+        `cover-${ootd.id}`,
+        profileId
+      );
       if (res.uploaded) {
         nextCover = res.url;
         uploadedCount++;
@@ -186,17 +208,18 @@ export async function migratePayloadImagesToCloud(payload, onProgress) {
 }
 
 /**
- * Reads the synced wardrobe state from Supabase table `wardrobe_sync` (`id = 'samuel_main_wardrobe'`).
+ * Reads the synced wardrobe state for a specific Profile ID from `wardrobe_sync`.
  */
-export async function fetchCloudWardrobe() {
+export async function fetchCloudWardrobe(profileId = MAIN_PROFILE_ID) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('尚未設定 Supabase 環境變數（VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY）。');
   }
 
+  const rowId = profileId || MAIN_PROFILE_ID;
   const { data, error } = await supabase
     .from(SYNC_TABLE)
     .select('id, payload, updated_at')
-    .eq('id', SYNC_ROW_ID)
+    .eq('id', rowId)
     .maybeSingle();
 
   if (error) {
@@ -211,19 +234,23 @@ export async function fetchCloudWardrobe() {
 }
 
 /**
- * Uploads any Base64 images to Storage and upserts the clean wardrobe state to Supabase.
+ * Uploads any Base64 images to Storage (in the profile's folder) and upserts the
+ * profile's independent wardrobe row to `wardrobe_sync`.
  */
-export async function pushCloudWardrobe(payload, { onProgress } = {}) {
+export async function pushCloudWardrobe(
+  payload,
+  { profileId = MAIN_PROFILE_ID, onProgress } = {}
+) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('尚未設定 Supabase 環境變數（VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY）。');
   }
 
+  const rowId = profileId || MAIN_PROFILE_ID;
   const { migratedPayload, uploadedCount, failedCount } =
-    await migratePayloadImagesToCloud(payload, onProgress);
+    await migratePayloadImagesToCloud(payload, { profileId: rowId, onProgress });
 
   const nowIso = new Date().toISOString();
 
-  // Keep payload focused & clean (avoid overwriting env keys)
   const cloudPayload = {
     version: 1,
     items: migratedPayload.items,
@@ -247,7 +274,7 @@ export async function pushCloudWardrobe(payload, { onProgress } = {}) {
     .from(SYNC_TABLE)
     .upsert(
       {
-        id: SYNC_ROW_ID,
+        id: rowId,
         payload: cloudPayload,
         updated_at: nowIso,
       },
@@ -269,4 +296,80 @@ export async function pushCloudWardrobe(payload, { onProgress } = {}) {
     failedCount,
     updatedAt: nowIso,
   };
+}
+
+/**
+ * Deletes a custom profile's cloud row from `wardrobe_sync` (never deletes `samuel_main_wardrobe`).
+ */
+export async function deleteCloudWardrobe(profileId) {
+  if (
+    !isSupabaseConfigured ||
+    !supabase ||
+    !profileId ||
+    profileId === MAIN_PROFILE_ID
+  ) {
+    return;
+  }
+  try {
+    await supabase.from(SYNC_TABLE).delete().eq('id', profileId);
+  } catch (err) {
+    console.warn('[Supabase] Failed to delete custom profile row:', err?.message);
+  }
+}
+
+/**
+ * Reads shared multi-profile registry from Supabase so Desktop & iPhone see the same user list.
+ */
+export async function fetchCloudProfiles() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, profiles: null };
+  }
+  try {
+    const { data, error } = await supabase
+      .from(SYNC_TABLE)
+      .select('id, payload, updated_at')
+      .eq('id', PROFILES_REGISTRY_ROW_ID)
+      .maybeSingle();
+
+    if (error) {
+      return { ok: false, profiles: null, error: error.message };
+    }
+    if (data?.payload?.profiles && Array.isArray(data.payload.profiles)) {
+      return {
+        ok: true,
+        profiles: normalizeProfilesList(data.payload.profiles),
+        updatedAt: data.updated_at,
+      };
+    }
+    return { ok: true, profiles: null };
+  } catch (err) {
+    return { ok: false, profiles: null, error: err?.message };
+  }
+}
+
+/**
+ * Syncs the profile directory list to Supabase (`e_wardrobe_profiles_registry`).
+ */
+export async function pushCloudProfiles(profiles) {
+  if (!isSupabaseConfigured || !supabase) return { ok: false };
+  try {
+    const normalized = normalizeProfilesList(profiles);
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase
+      .from(SYNC_TABLE)
+      .upsert(
+        {
+          id: PROFILES_REGISTRY_ROW_ID,
+          payload: { profiles: normalized, updatedAt: nowIso },
+          updated_at: nowIso,
+        },
+        { onConflict: 'id' }
+      );
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message };
+  }
 }

@@ -21,9 +21,11 @@ import {
   isSupabaseConfigured,
   uploadDataUrlToSupabaseStorage,
 } from '../utils/supabaseClient';
+import { MAIN_PROFILE_ID } from '../utils/profiles';
 import { analyzeGarmentAnchorsWithGemini } from '../utils/stylistEngine';
 
 export default function BatchPasteWallModal({
+  profileId = MAIN_PROFILE_ID,
   items,
   sortBy = 'custom',
   onChangeSortBy,
@@ -84,7 +86,7 @@ export default function BatchPasteWallModal({
         let finalImageUrl = processed.dataUrl;
         onPatchItem(itemId, { mainImage: finalImageUrl });
 
-        // Upload cutout to Supabase Storage `wardrobe-images` if connected
+        // Upload cutout to Supabase Storage `wardrobe-images/${profileId}/` if connected
         if (isSupabaseConfigured) {
           setCardStatus((prev) => ({
             ...prev,
@@ -92,7 +94,8 @@ export default function BatchPasteWallModal({
           }));
           const uploaded = await uploadDataUrlToSupabaseStorage(
             processed.dataUrl,
-            `main-${itemId}`
+            `main-${itemId}`,
+            profileId
           );
           if (uploaded.uploaded && uploaded.url) {
             finalImageUrl = uploaded.url;
@@ -161,7 +164,7 @@ export default function BatchPasteWallModal({
         onNotify(`圖片處理失敗：${err?.message || '請重試'}`, 'error');
       }
     },
-    [geminiApiKey, geminiModel, onPatchItem, onNotify]
+    [geminiApiKey, geminiModel, onPatchItem, onNotify, profileId]
   );
 
   // Global Ctrl+V listener while Batch Paste Wall is open

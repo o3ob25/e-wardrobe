@@ -1,6 +1,8 @@
 -- =========================================================
--- E-WARDROBE — Supabase Database & Storage Setup SQL
--- Run this once in your Supabase Dashboard -> SQL Editor
+-- E-WARDROBE — Supabase Multi-Profile Database & Storage SQL
+-- Run this in Supabase Dashboard -> SQL Editor to enable
+-- multi-profile sync (`samuel_main_wardrobe`, `e_wardrobe_profiles_registry`,
+-- and all custom `profile_*` wardrobes + isolated image folders).
 -- =========================================================
 
 -- 1. Create or upgrade `wardrobe_sync` table
@@ -10,43 +12,70 @@ create table if not exists public.wardrobe_sync (
   updated_at timestamptz not null default now()
 );
 
--- Ensure columns exist even if the table was created earlier
 alter table public.wardrobe_sync
   add column if not exists payload jsonb not null default '{}'::jsonb;
 alter table public.wardrobe_sync
   add column if not exists updated_at timestamptz not null default now();
 
--- Grant role privileges so Supabase Publishable/Anon key can read & sync
+-- Grant role privileges so Publishable/Anon key can read, sync & delete custom profiles
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on public.wardrobe_sync to anon, authenticated;
+grant select, insert, update, delete on public.wardrobe_sync to anon, authenticated;
 
 -- Enable Row Level Security (RLS)
 alter table public.wardrobe_sync enable row level security;
 
--- Allow anon client (protected by VITE_APP_PASSWORD lock screen) to access `samuel_main_wardrobe`
+-- Drop old single-profile policies if present
 drop policy if exists "Allow anon read samuel_main_wardrobe" on public.wardrobe_sync;
-create policy "Allow anon read samuel_main_wardrobe"
+drop policy if exists "Allow anon insert samuel_main_wardrobe" on public.wardrobe_sync;
+drop policy if exists "Allow anon update samuel_main_wardrobe" on public.wardrobe_sync;
+
+-- Multi-profile policies (Main wardrobe + Profiles registry + Custom `profile_*` rows)
+drop policy if exists "Allow anon read e_wardrobe profiles" on public.wardrobe_sync;
+create policy "Allow anon read e_wardrobe profiles"
   on public.wardrobe_sync
   for select
   to anon, authenticated
-  using (id = 'samuel_main_wardrobe');
+  using (
+    id = 'samuel_main_wardrobe'
+    or id = 'e_wardrobe_profiles_registry'
+    or id like 'profile_%'
+  );
 
-drop policy if exists "Allow anon insert samuel_main_wardrobe" on public.wardrobe_sync;
-create policy "Allow anon insert samuel_main_wardrobe"
+drop policy if exists "Allow anon insert e_wardrobe profiles" on public.wardrobe_sync;
+create policy "Allow anon insert e_wardrobe profiles"
   on public.wardrobe_sync
   for insert
   to anon, authenticated
-  with check (id = 'samuel_main_wardrobe');
+  with check (
+    id = 'samuel_main_wardrobe'
+    or id = 'e_wardrobe_profiles_registry'
+    or id like 'profile_%'
+  );
 
-drop policy if exists "Allow anon update samuel_main_wardrobe" on public.wardrobe_sync;
-create policy "Allow anon update samuel_main_wardrobe"
+drop policy if exists "Allow anon update e_wardrobe profiles" on public.wardrobe_sync;
+create policy "Allow anon update e_wardrobe profiles"
   on public.wardrobe_sync
   for update
   to anon, authenticated
-  using (id = 'samuel_main_wardrobe')
-  with check (id = 'samuel_main_wardrobe');
+  using (
+    id = 'samuel_main_wardrobe'
+    or id = 'e_wardrobe_profiles_registry'
+    or id like 'profile_%'
+  )
+  with check (
+    id = 'samuel_main_wardrobe'
+    or id = 'e_wardrobe_profiles_registry'
+    or id like 'profile_%'
+  );
 
--- 2. Ensure public Storage bucket `wardrobe-images` and upload/read policies
+drop policy if exists "Allow anon delete custom profiles" on public.wardrobe_sync;
+create policy "Allow anon delete custom profiles"
+  on public.wardrobe_sync
+  for delete
+  to anon, authenticated
+  using (id like 'profile_%');
+
+-- 2. Ensure public Storage bucket `wardrobe-images` (subfolders per Profile ID)
 insert into storage.buckets (id, name, public)
 values ('wardrobe-images', 'wardrobe-images', true)
 on conflict (id) do update set public = true;

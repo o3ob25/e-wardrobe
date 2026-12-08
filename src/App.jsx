@@ -11,6 +11,7 @@ import SaveOotdModal from './components/SaveOotdModal';
 import BatchPasteWallModal from './components/BatchPasteWallModal';
 import AiCompositeModal from './components/AiCompositeModal';
 import PasswordLockScreen from './components/PasswordLockScreen';
+import ProfileSelectorScreen from './components/ProfileSelectorScreen';
 import CloudSettingsModal from './components/CloudSettingsModal';
 import {
   loadAppData,
@@ -18,7 +19,15 @@ import {
   exportBackupJson,
   parseBackupJson,
   mergeNewPurchaseItems,
+  deleteProfileLocalData,
 } from './utils/storage';
+import {
+  MAIN_PROFILE_ID,
+  loadLocalProfiles,
+  saveLocalProfiles,
+  normalizeProfilesList,
+  createProfileObject,
+} from './utils/profiles';
 import { fetchCityWeather, CITIES } from './utils/weather';
 import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
@@ -26,6 +35,9 @@ import {
   isSupabaseConfigured,
   fetchCloudWardrobe,
   pushCloudWardrobe,
+  deleteCloudWardrobe,
+  fetchCloudProfiles,
+  pushCloudProfiles,
   uploadDataUrlToSupabaseStorage,
 } from './utils/supabaseClient';
 import {
@@ -41,12 +53,182 @@ import {
 } from './utils/stylistEngine';
 
 export default function App() {
-  const initialData = useRef(null);
-  if (!initialData.current) {
-    initialData.current = loadAppData();
+  const [unlocked, setUnlocked] = useState(() => isAppUnlocked());
+  const [profiles, setProfiles] = useState(() => loadLocalProfiles());
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [activeProfileId, setActiveProfileId] = useState(null);
+
+  const [selectorToast, setSelectorToast] = useState(null);
+  const selectorToastTimerRef = useRef(null);
+
+  const notifySelector = useCallback((message, type = 'info') => {
+    setSelectorToast({ message, type });
+    if (selectorToastTimerRef.current) clearTimeout(selectorToastTimerRef.current);
+    selectorToastTimerRef.current = setTimeout(() => setSelectorToast(null), 3400);
+  }, []);
+
+  // Sync multi-profile directory with Supabase after unlocking
+  useEffect(() => {
+    if (!unlocked || !isSupabaseConfigured) return;
+
+    let cancelled = false;
+    (async () => {
+      setProfilesLoading(true);
+      try {
+        const res = await fetchCloudProfiles();
+        if (cancelled) return;
+        if (res.ok && Array.isArray(res.profiles)) {
+          const normalized = normalizeProfilesList(res.profiles);
+          setProfiles(normalized);
+          saveLocalProfiles(normalized);
+        } else if (res.ok && res.profiles === null) {
+          // Initialize cloud directory from local profile list silently
+          const localList = loadLocalProfiles();
+          pushCloudProfiles(localList).catch(() => {});
+        }
+      } finally {
+        if (!cancelled) setProfilesLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [unlocked]);
+
+  const handleCreateProfile = useCallback(
+    async ({ name, avatarColor }) => {
+      const created = createProfileObject(name, avatarColor);
+      const nextList = normalizeProfilesList([...loadLocalProfiles(), created]);
+      saveLocalProfiles(nextList);
+      setProfiles(nextList);
+      notifySelector(`✨ 已建立「${created.name}」獨立衣櫃，點擊頭像即可進入！`);
+
+      if (isSupabaseConfigured) {
+        const res = await pushCloudProfiles(nextList);
+        if (!res.ok && res.error) {
+          console.warn('[Profiles] Cloud profile sync skipped:', res.error);
+        }
+      }
+    },
+    [notifySelector]
+  );
+
+  const handleRenameProfile = useCallback(
+    async (profileId, { name, avatarColor }) => {
+      const trimmed = String(name || '').trim();
+      if (!trimmed) return;
+      const nextList = normalizeProfilesList(
+        loadLocalProfiles().map((p) =>
+          p.id === profileId
+            ? { ...p, name: trimmed, avatarColor: avatarColor || p.avatarColor }
+            : p
+        )
+      );
+      saveLocalProfiles(nextList);
+      setProfiles(nextList);
+      notifySelector(`已更新「${trimmed}」使用者資料`);
+
+      if (isSupabaseConfigured) {
+        pushCloudProfiles(nextList).catch(() => {});
+      }
+    },
+    [notifySelector]
+  );
+
+  const handleDeleteProfile = useCallback(
+    async (profileId) => {
+      if (!profileId || profileId === MAIN_PROFILE_ID) return;
+      const currentList = loadLocalProfiles();
+      const target = currentList.find((p) => p.id === profileId);
+      const deletedName = target?.name || '使用者';
+      const nextList = normalizeProfilesList(
+        currentList.filter((p) => p.id !== profileId)
+      );
+      saveLocalProfiles(nextList);
+      setProfiles(nextList);
+
+      deleteProfileLocalData(profileId);
+      setActiveProfileId((curr) => (curr === profileId ? null : curr));
+      notifySelector(`已刪除「${deletedName}」的獨立衣櫃（Samuel 主衣櫃不受影響）`);
+
+      if (isSupabaseConfigured) {
+        await deleteCloudWardrobe(profileId);
+        pushCloudProfiles(nextList).catch(() => {});
+      }
+    },
+    [notifySelector]
+  );
+
+  const handleLockNow = useCallback(() => {
+    lockAppNow();
+    setActiveProfileId(null);
+    setUnlocked(false);
+  }, []);
+
+  // Step 1 Gate: Minimalist 29CM Password Lock Screen
+  if (!unlocked) {
+    const passInfo = getActivePasswordSource();
+    return (
+      <PasswordLockScreen
+        passwordSource={passInfo.source}
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
   }
 
-  // Persistent state stored under localStorage key `e_wardrobe_data_v1`
+  const activeProfile = profiles.find((p) => p.id === activeProfileId) || null;
+
+  // Step 2 Gate: Netflix-style Multi-Profile Selector Screen
+  if (!activeProfile) {
+    return (
+      <>
+        <ProfileSelectorScreen
+          profiles={profiles}
+          profilesLoading={profilesLoading}
+          onSelectProfile={(id) => setActiveProfileId(id)}
+          onCreateProfile={handleCreateProfile}
+          onRenameProfile={handleRenameProfile}
+          onDeleteProfile={handleDeleteProfile}
+          onLockNow={handleLockNow}
+        />
+        {selectorToast && (
+          <div
+            role="status"
+            className={`fixed bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border animate-editorial-in max-w-[92vw] text-center ${
+              selectorToast.type === 'error'
+                ? 'bg-red-700 text-white border-red-900'
+                : 'bg-[#18181B] text-white border-[#9A5B32]/60'
+            }`}
+          >
+            {selectorToast.message}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // Step 3: Isolated Wardrobe Studio keyed strictly by activeProfile.id
+  return (
+    <WardrobeStudio
+      key={activeProfile.id}
+      profile={activeProfile}
+      onSwitchProfile={() => setActiveProfileId(null)}
+      onLockNow={handleLockNow}
+    />
+  );
+}
+
+function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
+  const profileId = profile.id;
+  const isMainProfile = profileId === MAIN_PROFILE_ID;
+
+  const initialData = useRef(null);
+  if (!initialData.current) {
+    initialData.current = loadAppData(profileId);
+  }
+
+  // Persistent state stored strictly under this profile's localStorage key
   const [items, setItems] = useState(initialData.current.items);
   const [savedOotds, setSavedOotds] = useState(initialData.current.savedOotds);
   const [trips, setTrips] = useState(initialData.current.trips);
@@ -69,7 +251,6 @@ export default function App() {
   );
 
   // Studio UI states
-  const [unlocked, setUnlocked] = useState(() => isAppUnlocked());
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
   const [mobileTab, setMobileTab] = useState('wardrobe'); // 'wardrobe' | 'studio' | 'ai'
   const [canvasMode, setCanvasMode] = useState('flatlay'); // 'flatlay' | 'editorialOffset' | 'proportion'
@@ -83,10 +264,21 @@ export default function App() {
   const [syncProgressText, setSyncProgressText] = useState('');
   const [showCloudSettingsModal, setShowCloudSettingsModal] = useState(false);
 
+  const isMountedRef = useRef(true);
   const cloudHydratedRef = useRef(false);
   const skipNextAutoSyncRef = useRef(false);
   const debounceSyncTimerRef = useRef(null);
   const latestPayloadRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (debounceSyncTimerRef.current) {
+        clearTimeout(debounceSyncTimerRef.current);
+      }
+    };
+  }, []);
 
   // Live weather state
   const [liveWeather, setLiveWeather] = useState(() => {
@@ -127,26 +319,30 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Automatically persist everything to `e_wardrobe_data_v1`
+  // Automatically persist everything to this profile's isolated localStorage key
   useEffect(() => {
-    const res = saveAppData({
-      items,
-      savedOotds,
-      trips,
-      canvasItems,
-      geminiApiKey,
-      geminiModel,
-      fetchedGeminiModels,
-      selectedCity,
-      scenarioText,
-      wardrobeSortBy,
-      pinnedItemIds,
-      dismissedSeedNames,
-    });
+    const res = saveAppData(
+      {
+        items,
+        savedOotds,
+        trips,
+        canvasItems,
+        geminiApiKey,
+        geminiModel,
+        fetchedGeminiModels,
+        selectedCity,
+        scenarioText,
+        wardrobeSortBy,
+        pinnedItemIds,
+        dismissedSeedNames,
+      },
+      profileId
+    );
     if (!res.ok && res.error) {
       notify(res.error, 'error');
     }
   }, [
+    profileId,
     items,
     savedOotds,
     trips,
@@ -217,10 +413,15 @@ export default function App() {
 
       const { items: mergedItems } = mergeNewPurchaseItems(
         cloudItems,
-        cloudDismissed
+        cloudDismissed,
+        profileId
       );
 
-      if (mergedItems.length > 0) setItems(mergedItems);
+      if (isMainProfile) {
+        if (mergedItems.length > 0) setItems(mergedItems);
+      } else {
+        setItems(mergedItems);
+      }
       if (Array.isArray(cloudPayload.savedOotds)) setSavedOotds(cloudPayload.savedOotds);
       if (Array.isArray(cloudPayload.trips) && cloudPayload.trips.length > 0) {
         setTrips(cloudPayload.trips);
@@ -244,10 +445,10 @@ export default function App() {
       }
       setDismissedSeedNames(cloudDismissed);
     },
-    []
+    [isMainProfile, profileId]
   );
 
-  // Push current payload to Supabase (migrating Base64 images to Storage bucket `wardrobe-images`)
+  // Push current payload to Supabase (migrating Base64 images to Storage bucket `wardrobe-images/${profileId}/`)
   const performCloudPush = useCallback(
     async ({ silent = false, showProgress = false } = {}) => {
       if (!isSupabaseConfigured) return;
@@ -255,8 +456,11 @@ export default function App() {
       setSyncError('');
       try {
         const res = await pushCloudWardrobe(latestPayloadRef.current, {
+          profileId,
           onProgress: showProgress ? (msg) => setSyncProgressText(msg) : undefined,
         });
+
+        if (!isMountedRef.current) return;
 
         // If any Base64 images were promoted to Supabase Storage Public URLs, update local state cleanly
         if (res.uploadedCount > 0 && res.migratedPayload) {
@@ -271,11 +475,12 @@ export default function App() {
         if (!silent) {
           notify(
             res.uploadedCount > 0
-              ? `☁️ 已同步至雲端並上傳 ${res.uploadedCount} 張圖片至 Storage！`
-              : '☁️ 本機資料已成功同步覆蓋至 Supabase 雲端！'
+              ? `☁️ 已同步「${profile.name}」至雲端並上傳 ${res.uploadedCount} 張圖片至專屬資料夾！`
+              : `☁️ 「${profile.name}」本機資料已成功同步覆蓋至 Supabase 雲端！`
           );
         }
       } catch (err) {
+        if (!isMountedRef.current) return;
         const msg = err?.message || '雲端同步失敗，請檢查 Supabase 連線與 RLS 權限';
         setSyncStatus('error');
         setSyncError(msg);
@@ -283,19 +488,19 @@ export default function App() {
         if (!silent) notify(`⚠️ ${msg}`, 'error');
       }
     },
-    [notify]
+    [notify, profile.name, profileId]
   );
 
-  // Initial Cloud Pull / Auto-Initialize after unlocking
+  // Initial Cloud Pull / Auto-Initialize for the active profile
   useEffect(() => {
-    if (!unlocked || !isSupabaseConfigured || cloudHydratedRef.current) return;
+    if (!isSupabaseConfigured || cloudHydratedRef.current) return;
 
     let cancelled = false;
     (async () => {
       setSyncStatus('syncing');
       setSyncError('');
       try {
-        const cloud = await fetchCloudWardrobe();
+        const cloud = await fetchCloudWardrobe(profileId);
         if (cancelled) return;
 
         if (cloud.exists && cloud.payload) {
@@ -303,15 +508,19 @@ export default function App() {
           setSyncStatus('synced');
           setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
           cloudHydratedRef.current = true;
-          notify('☁️ 已從 Supabase 雲端同步最新衣櫃資料');
-        } else {
+          notify(`☁️ 已從 Supabase 雲端同步「${profile.name}」最新衣櫃資料`);
+        } else if (isMainProfile || (latestPayloadRef.current?.items?.length || 0) > 0) {
           // Cloud is empty -> auto-initialize cloud with local data + images
           cloudHydratedRef.current = true;
           setSyncProgressText('首次連線：正在將本機衣櫃與圖片初始化上傳至雲端...');
           await performCloudPush({ silent: true, showProgress: true });
           if (!cancelled) {
-            notify('☁️ 雲端尚無資料，已自動將本機衣櫃與圖片初始化上傳至 Supabase！');
+            notify(`☁️ 雲端尚無資料，已自動將「${profile.name}」衣櫃初始化上傳至 Supabase！`);
           }
+        } else {
+          // Brand new empty custom profile -> ready cleanly without overwriting anything
+          cloudHydratedRef.current = true;
+          setSyncStatus('synced');
         }
       } catch (err) {
         if (cancelled) return;
@@ -324,11 +533,11 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [unlocked, applyCloudPayloadToState, performCloudPush, notify]);
+  }, [isMainProfile, profile.name, profileId, applyCloudPayloadToState, performCloudPush, notify]);
 
-  // Debounced (1 second) automatic push to Supabase whenever wardrobe state changes
+  // Debounced (1 second) automatic push to Supabase whenever this profile's state changes
   useEffect(() => {
-    if (!unlocked || !isSupabaseConfigured || !cloudHydratedRef.current) return;
+    if (!isSupabaseConfigured || !cloudHydratedRef.current) return;
 
     if (skipNextAutoSyncRef.current) {
       skipNextAutoSyncRef.current = false;
@@ -350,7 +559,6 @@ export default function App() {
       }
     };
   }, [
-    unlocked,
     items,
     savedOotds,
     trips,
@@ -365,6 +573,27 @@ export default function App() {
     performCloudPush,
   ]);
 
+  // Flush any pending debounced cloud write cleanly to this profile's own row before leaving studio
+  const flushPendingSyncIfNeeded = () => {
+    if (debounceSyncTimerRef.current) {
+      clearTimeout(debounceSyncTimerRef.current);
+      debounceSyncTimerRef.current = null;
+      if (isSupabaseConfigured && cloudHydratedRef.current) {
+        pushCloudWardrobe(latestPayloadRef.current, { profileId }).catch(() => {});
+      }
+    }
+  };
+
+  const handleSwitchProfileSafe = () => {
+    flushPendingSyncIfNeeded();
+    onSwitchProfile();
+  };
+
+  const handleLockNowSafe = () => {
+    flushPendingSyncIfNeeded();
+    onLockNow();
+  };
+
   // Manual Safety Button 1: Force upload local data & images to overwrite cloud
   const handleForceUploadCloud = async () => {
     await performCloudPush({ silent: false, showProgress: true });
@@ -377,12 +606,14 @@ export default function App() {
     setSyncError('');
     setSyncProgressText('正在從 Supabase 雲端拉取最新資料...');
     try {
-      const cloud = await fetchCloudWardrobe();
+      const cloud = await fetchCloudWardrobe(profileId);
       if (cloud.exists && cloud.payload) {
         applyCloudPayloadToState(cloud.payload);
         setSyncStatus('synced');
         setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
-        notify(`⬇️ 已從雲端重新拉取最新衣櫃（${cloud.payload.items?.length || 0} 件單品）！`);
+        notify(
+          `⬇️ 已從雲端重新拉取「${profile.name}」最新衣櫃（${cloud.payload.items?.length || 0} 件單品）！`
+        );
       } else {
         setSyncStatus('synced');
         notify('雲端目前沒有資料，請先點擊「強制上傳覆蓋雲端」初始化', 'error');
@@ -400,10 +631,10 @@ export default function App() {
   // Notify cleanly once if new seed items were auto-appended into existing localStorage
   useEffect(() => {
     const count = initialData.current?._newlySeededCount || 0;
-    if (count > 0 && unlocked) {
+    if (count > 0) {
       notify(`✨ 已自動為衣櫃追加 ${count} 件新單品（完整保留原有圖片與設定）！`);
     }
-  }, [notify, unlocked]);
+  }, [notify]);
 
   // Fetch real-time Open-Meteo weather when city changes
   const refreshWeather = useCallback(async (cityId) => {
@@ -426,21 +657,24 @@ export default function App() {
 
   // JSON Backup & Restore
   const handleExportJson = () => {
-    exportBackupJson({
-      items,
-      savedOotds,
-      trips,
-      canvasItems,
-      geminiApiKey,
-      geminiModel,
-      fetchedGeminiModels,
-      selectedCity,
-      scenarioText,
-      wardrobeSortBy,
-      pinnedItemIds,
-      dismissedSeedNames,
-    });
-    notify(`已下載完整 JSON 備份檔（包含 ${items.length} 件單品與所有設定）`);
+    exportBackupJson(
+      {
+        items,
+        savedOotds,
+        trips,
+        canvasItems,
+        geminiApiKey,
+        geminiModel,
+        fetchedGeminiModels,
+        selectedCity,
+        scenarioText,
+        wardrobeSortBy,
+        pinnedItemIds,
+        dismissedSeedNames,
+      },
+      profile
+    );
+    notify(`已下載「${profile.name}」完整 JSON 備份檔（包含 ${items.length} 件單品與所有設定）`);
   };
 
   const handleImportJsonFile = async (file) => {
@@ -546,7 +780,8 @@ export default function App() {
             if (isSupabaseConfigured) {
               const up = await uploadDataUrlToSupabaseStorage(
                 res.dataUrl,
-                `trimmed-${item.id}`
+                `trimmed-${item.id}`,
+                profileId
               );
               if (up.uploaded && up.url) finalUrl = up.url;
             }
@@ -915,7 +1150,11 @@ export default function App() {
   const handleSaveAsOotdCover = async ({ coverImage, targetOotdId, newOotdName, tempNote }) => {
     let finalCover = coverImage;
     if (isSupabaseConfigured) {
-      const up = await uploadDataUrlToSupabaseStorage(coverImage, 'ootd-cover');
+      const up = await uploadDataUrlToSupabaseStorage(
+        coverImage,
+        'ootd-cover',
+        profileId
+      );
       if (up.uploaded && up.url) finalCover = up.url;
     }
 
@@ -946,21 +1185,12 @@ export default function App() {
     .map((ci) => items.find((i) => i.id === ci.itemId))
     .filter(Boolean);
 
-  // Render minimalist 29CM Lock Screen when password protection is enabled and locked
-  if (!unlocked) {
-    const passInfo = getActivePasswordSource();
-    return (
-      <PasswordLockScreen
-        passwordSource={passInfo.source}
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
-  }
-
   return (
     <div className="w-full h-[100dvh] flex flex-col bg-[#F6F5F2] text-[#18181B] overflow-hidden">
       {/* Top Editorial Navigation Bar */}
       <TopNav
+        activeProfile={profile}
+        onSwitchProfile={handleSwitchProfileSafe}
         weather={effectiveWeather}
         weatherLoading={weatherLoading}
         selectedCity={selectedCity}
@@ -1167,6 +1397,7 @@ export default function App() {
       {/* Modals */}
       {showAddModal && (
         <AddItemModal
+          profileId={profileId}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
           onClose={() => setShowAddModal(false)}
@@ -1177,6 +1408,7 @@ export default function App() {
 
       {activeDetailItem && (
         <ItemDetailModal
+          profileId={profileId}
           item={activeDetailItem}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
@@ -1190,6 +1422,7 @@ export default function App() {
 
       {showBatchPasteModal && (
         <BatchPasteWallModal
+          profileId={profileId}
           items={items}
           sortBy={wardrobeSortBy}
           onChangeSortBy={setWardrobeSortBy}
@@ -1240,6 +1473,7 @@ export default function App() {
 
       {showCloudSettingsModal && (
         <CloudSettingsModal
+          activeProfile={profile}
           items={items}
           syncStatus={syncStatus}
           lastSyncedAt={lastSyncedAt}
@@ -1247,10 +1481,7 @@ export default function App() {
           syncProgressText={syncProgressText}
           onForceUploadCloud={handleForceUploadCloud}
           onForcePullCloud={handleForcePullCloud}
-          onLockNow={() => {
-            lockAppNow();
-            setUnlocked(false);
-          }}
+          onLockNow={handleLockNowSafe}
           onClose={() => setShowCloudSettingsModal(false)}
           onNotify={notify}
         />

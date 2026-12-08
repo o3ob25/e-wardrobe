@@ -6,17 +6,42 @@ import {
   INITIAL_CANVAS_ITEMS,
 } from '../data/defaultWardrobe';
 import { ENV_GEMINI_API_KEY } from './supabaseClient';
+import { MAIN_PROFILE_ID } from './profiles';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 
 const VALID_SORT_MODES = ['custom', 'layer', 'newest', 'oldest', 'color', 'brand'];
 
+export function getStorageKeyForProfile(profileId = MAIN_PROFILE_ID) {
+  if (!profileId || profileId === MAIN_PROFILE_ID) {
+    return STORAGE_KEY;
+  }
+  return `${STORAGE_KEY}_${profileId}`;
+}
+
+export function deleteProfileLocalData(profileId) {
+  if (!profileId || profileId === MAIN_PROFILE_ID) return;
+  try {
+    localStorage.removeItem(getStorageKeyForProfile(profileId));
+  } catch {
+    // ignore
+  }
+}
+
 /**
  * Non-destructively appends any missing items from AUTO_APPEND_WARDROBE_ITEMS
  * (matched by normalized name) without modifying or overwriting existing items.
+ * Only applies to the primary `samuel_main_wardrobe` profile.
  */
-export function mergeNewPurchaseItems(existingItems, dismissedSeedNames = []) {
+export function mergeNewPurchaseItems(
+  existingItems,
+  dismissedSeedNames = [],
+  profileId = MAIN_PROFILE_ID
+) {
+  if (profileId !== MAIN_PROFILE_ID) {
+    return { items: existingItems || [], addedCount: 0 };
+  }
   const existingNames = new Set(
     existingItems.map((it) => String(it.name || '').trim().toLowerCase())
   );
@@ -44,13 +69,34 @@ export function mergeNewPurchaseItems(existingItems, dismissedSeedNames = []) {
   };
 }
 
-export function getDefaultAppData() {
+export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
+  const isMain = !profileId || profileId === MAIN_PROFILE_ID;
   return {
     version: 1,
-    items: ALL_INITIAL_WARDROBE_ITEMS,
-    savedOotds: DEFAULT_SAVED_OOTDS,
-    trips: DEFAULT_TRIPS,
-    canvasItems: INITIAL_CANVAS_ITEMS,
+    items: isMain ? ALL_INITIAL_WARDROBE_ITEMS : [],
+    savedOotds: isMain ? DEFAULT_SAVED_OOTDS : [],
+    trips: isMain
+      ? DEFAULT_TRIPS
+      : [
+          {
+            id: `trip-${Date.now()}`,
+            name: '我的旅行執篋清單',
+            destination: '自由行',
+            startDate: new Date().toISOString().slice(0, 10),
+            days: [
+              {
+                id: 'day-1',
+                dayNumber: 1,
+                dateLabel: 'Day 1',
+                title: '第 1 日行程穿搭',
+                ootdId: '',
+                extraItemIds: [],
+              },
+            ],
+            packedItemIds: [],
+          },
+        ],
+    canvasItems: isMain ? INITIAL_CANVAS_ITEMS : [],
     geminiApiKey: ENV_GEMINI_API_KEY || '',
     geminiModel: DEFAULT_GEMINI_MODEL,
     fetchedGeminiModels: [],
@@ -63,28 +109,32 @@ export function getDefaultAppData() {
   };
 }
 
-export function loadAppData() {
+export function loadAppData(profileId = MAIN_PROFILE_ID) {
+  const key = getStorageKeyForProfile(profileId);
+  const isMain = !profileId || profileId === MAIN_PROFILE_ID;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) {
-      const defaults = getDefaultAppData();
-      saveAppData(defaults);
+      const defaults = getDefaultAppData(profileId);
+      saveAppData(defaults, profileId);
       return { ...defaults, _newlySeededCount: 0 };
     }
     const parsed = JSON.parse(raw);
-    const defaults = getDefaultAppData();
+    const defaults = getDefaultAppData(profileId);
 
-    const baseItems =
-      Array.isArray(parsed.items) && parsed.items.length > 0
-        ? parsed.items
-        : defaults.items;
+    const baseItems = Array.isArray(parsed.items)
+      ? isMain && parsed.items.length === 0
+        ? defaults.items
+        : parsed.items
+      : defaults.items;
     const dismissedSeedNames = Array.isArray(parsed.dismissedSeedNames)
       ? parsed.dismissedSeedNames
       : [];
 
     const { items: mergedItems, addedCount } = mergeNewPurchaseItems(
       baseItems,
-      dismissedSeedNames
+      dismissedSeedNames,
+      profileId
     );
 
     const hydrated = {
@@ -116,26 +166,26 @@ export function loadAppData() {
       dismissedSeedNames,
     };
 
-    // Immediately persist if new Musinsa items were merged so localStorage stays up-to-date
     if (addedCount > 0) {
-      saveAppData(hydrated);
+      saveAppData(hydrated, profileId);
     }
 
     return { ...hydrated, _newlySeededCount: addedCount };
   } catch (err) {
     console.warn('[E-WARDROBE] Failed to read localStorage, falling back to defaults:', err);
-    return { ...getDefaultAppData(), _newlySeededCount: 0 };
+    return { ...getDefaultAppData(profileId), _newlySeededCount: 0 };
   }
 }
 
-export function saveAppData(data) {
+export function saveAppData(data, profileId = MAIN_PROFILE_ID) {
+  const key = getStorageKeyForProfile(profileId);
   try {
     const payload = {
       ...data,
       version: 1,
       updatedAt: new Date().toISOString(),
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(key, JSON.stringify(payload));
     return { ok: true };
   } catch (err) {
     console.error('[E-WARDROBE] Failed to save to localStorage:', err);
@@ -149,10 +199,14 @@ export function saveAppData(data) {
   }
 }
 
-export function exportBackupJson(data) {
+export function exportBackupJson(data, profileMeta = null) {
+  const profileId = profileMeta?.id || MAIN_PROFILE_ID;
+  const profileName = profileMeta?.name || 'Samuel';
   const payload = {
     app: 'E-WARDROBE',
-    storageKey: STORAGE_KEY,
+    profileId,
+    profileName,
+    storageKey: getStorageKeyForProfile(profileId),
     exportedAt: new Date().toISOString(),
     version: 1,
     data: {
@@ -178,9 +232,10 @@ export function exportBackupJson(data) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const dateStr = new Date().toISOString().slice(0, 10);
+  const safeSlug = profileName.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '').slice(0, 16) || 'wardrobe';
   const a = document.createElement('a');
   a.href = url;
-  a.download = `e-wardrobe-backup-${dateStr}.json`;
+  a.download = `e-wardrobe-${safeSlug}-${dateStr}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

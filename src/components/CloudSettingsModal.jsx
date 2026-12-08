@@ -16,9 +16,9 @@ import {
   isSupabaseConfigured,
   isBase64ImageDataUrl,
   SYNC_TABLE,
-  SYNC_ROW_ID,
   STORAGE_BUCKET,
 } from '../utils/supabaseClient';
+import { DEFAULT_MAIN_PROFILE } from '../utils/profiles';
 import {
   getActivePasswordSource,
   getLocalConfiguredPassword,
@@ -26,6 +26,7 @@ import {
 } from '../utils/authLock';
 
 export default function CloudSettingsModal({
+  activeProfile = DEFAULT_MAIN_PROFILE,
   items,
   syncStatus,
   lastSyncedAt,
@@ -127,10 +128,11 @@ export default function CloudSettingsModal({
                 <Cloud className="w-4 h-4 text-[#9A5B32]" />
                 <div>
                   <h4 className="text-xs font-bold text-[#18181B]">
-                    Supabase 雲端資料庫 ＋ 圖片儲存
+                    Supabase 雲端資料庫 ＋ 圖片儲存（{activeProfile.name}
+                    {activeProfile.isMain ? '・主衣櫃' : '・獨立衣櫃'}）
                   </h4>
-                  <p className="font-mono text-[10px] text-[#71717A] mt-0.5">
-                    TABLE: {SYNC_TABLE} ({SYNC_ROW_ID}) · BUCKET: {STORAGE_BUCKET}
+                  <p className="font-mono text-[10px] text-[#71717A] mt-0.5 break-all">
+                    ROW: {SYNC_TABLE}/{activeProfile.id} · FOLDER: {STORAGE_BUCKET}/{activeProfile.id}/
                   </p>
                 </div>
               </div>
@@ -189,7 +191,15 @@ export default function CloudSettingsModal({
             {syncError && (
               <div className="flex items-start gap-2 px-3 py-2 bg-red-50 border border-red-200 text-[11px] text-red-700">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{syncError}</span>
+                <div className="space-y-1">
+                  <p>{syncError}</p>
+                  {!activeProfile.isMain && (
+                    <p className="text-[10px] text-red-600/90">
+                      提示：若為新建獨立衣櫃遇權限拒絕，請於 Supabase SQL Editor 重新執行最新{' '}
+                      <code className="px-1 bg-white border border-red-200">supabase/schema.sql</code> 以開啟多使用者 RLS 權限。
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 

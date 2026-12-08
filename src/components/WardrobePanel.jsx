@@ -245,7 +245,25 @@ export default function WardrobePanel({
 
       {/* 2-Column Garment Card Grid */}
       <div className="flex-1 overflow-y-auto p-3.5 pb-[calc(5.2rem+env(safe-area-inset-bottom))] md:pb-5">
-        {filteredItems.length === 0 ? (
+        {items.length === 0 ? (
+          <div className="h-52 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/70 px-5">
+            <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9A5B32] uppercase mb-1">
+              NEW ARCHIVE
+            </p>
+            <p className="text-xs font-bold text-[#18181B] mb-1">這個獨立衣櫃目前還沒有單品</p>
+            <p className="text-[11px] text-[#71717A] mb-3.5 leading-relaxed">
+              支援 Ctrl + V 貼圖自動去背、Gemini Vision 看圖填表，或用 AI 文字快速入庫
+            </p>
+            <button
+              type="button"
+              onClick={onOpenAddItem}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>新增第一件單品</span>
+            </button>
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/60 px-4">
             <p className="text-xs font-medium text-[#52525B] mb-1">找不到符合條件的衣櫃單品</p>
             <p className="text-[11px] text-[#71717A] mb-3">試試切換分類或用 AI 文字快速入庫新增單品</p>

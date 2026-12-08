@@ -10,11 +10,15 @@ import {
   PanelRightOpen,
   RefreshCw,
   Lock,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { isSupabaseConfigured } from '../utils/supabaseClient';
 import { getActivePasswordSource } from '../utils/authLock';
+import { DEFAULT_MAIN_PROFILE, getProfileMonogram } from '../utils/profiles';
 
 export default function TopNav({
+  activeProfile = DEFAULT_MAIN_PROFILE,
+  onSwitchProfile,
   weather,
   weatherLoading,
   selectedCity,
@@ -32,6 +36,8 @@ export default function TopNav({
 }) {
   const fileInputRef = useRef(null);
   const hasLock = getActivePasswordSource().required;
+  const profileMonogram = getProfileMonogram(activeProfile?.name);
+  const profileColor = activeProfile?.avatarColor || '#18181B';
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -147,6 +153,31 @@ export default function TopNav({
             {renderSyncBadgeContent(false)}
             {hasLock && <Lock className="w-3 h-3 opacity-70 shrink-0" />}
           </button>
+
+          {/* Desktop Netflix-style Profile Switcher Button */}
+          {onSwitchProfile && (
+            <button
+              type="button"
+              onClick={onSwitchProfile}
+              title={`目前衣櫃：${activeProfile?.name || 'Samuel'}${
+                activeProfile?.isMain ? '（主衣櫃）' : '（獨立衣櫃）'
+              } — 點擊切換使用者`}
+              className="hidden md:inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-[11px] font-medium text-[#18181B] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span
+                className="w-5 h-5 flex items-center justify-center text-white font-serif text-[11px] font-bold shrink-0"
+                style={{ backgroundColor: profileColor }}
+              >
+                {profileMonogram}
+              </span>
+              <span className="font-semibold max-w-[90px] truncate">
+                {activeProfile?.name || 'Samuel'}
+              </span>
+              <span className="text-[#D8D4CB]">|</span>
+              <ArrowLeftRight className="w-3 h-3 text-[#9A5B32] shrink-0" />
+              <span className="text-[#52525B]">切換使用者</span>
+            </button>
+          )}
         </div>
 
         {/* Right: Desktop Full Actions (flex-wrap safe on narrow screens) */}
@@ -244,19 +275,40 @@ export default function TopNav({
         </div>
       </div>
 
-      {/* Mobile Secondary Bar for Prominent JSON Backup/Restore */}
-      <div className="flex md:hidden items-center justify-between px-3 py-1.5 bg-[#EFECE5]/80 border-t border-[#E2DFD7] text-[11px]">
-        <span className="font-mono text-[10px] tracking-[0.12em] text-[#71717A] uppercase">
-          ARCHIVE · {itemCount} 件單品
-        </span>
-        <div className="flex items-center gap-2">
+      {/* Mobile Secondary Bar: Profile Switcher + JSON Backup/Restore */}
+      <div className="flex md:hidden items-center justify-between gap-2 px-3 py-1.5 bg-[#EFECE5]/80 border-t border-[#E2DFD7] text-[11px]">
+        {onSwitchProfile ? (
+          <button
+            type="button"
+            onClick={onSwitchProfile}
+            aria-label="切換使用者"
+            className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] font-medium min-w-0 max-w-[58%]"
+          >
+            <span
+              className="w-4 h-4 flex items-center justify-center text-white font-serif text-[10px] font-bold shrink-0"
+              style={{ backgroundColor: profileColor }}
+            >
+              {profileMonogram}
+            </span>
+            <span className="font-semibold truncate">{activeProfile?.name || 'Samuel'}</span>
+            <span className="text-[10px] text-[#9A5B32] font-semibold inline-flex items-center gap-0.5 shrink-0">
+              <ArrowLeftRight className="w-2.5 h-2.5" />
+              切換使用者
+            </span>
+          </button>
+        ) : (
+          <span className="font-mono text-[10px] tracking-[0.12em] text-[#71717A] uppercase">
+            ARCHIVE · {itemCount} 件單品
+          </span>
+        )}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onExportJson}
             className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] text-[#18181B] font-medium"
           >
             <Download className="w-3 h-3 text-[#9A5B32]" />
-            <span>匯出 JSON</span>
+            <span>匯出</span>
           </button>
           <button
             type="button"
@@ -264,7 +316,7 @@ export default function TopNav({
             className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] text-[#18181B] font-medium"
           >
             <Upload className="w-3 h-3 text-[#9A5B32]" />
-            <span>匯入還原</span>
+            <span>還原</span>
           </button>
         </div>
       </div>

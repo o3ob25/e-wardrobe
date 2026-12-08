@@ -20,6 +20,7 @@ import {
   isSupabaseConfigured,
   uploadDataUrlToSupabaseStorage,
 } from '../utils/supabaseClient';
+import { MAIN_PROFILE_ID } from '../utils/profiles';
 import { recognizeGarmentMetadataWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
 
@@ -27,6 +28,7 @@ const SAMPLE_PASTE =
   '名稱：Musinsa Standard 深炭灰羊毛大衣 | 分類：外套 | 顏色：深炭灰 | 適溫：5-14°C | 版型：Oversize | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
 
 export default function AddItemModal({
+  profileId = MAIN_PROFILE_ID,
   geminiApiKey,
   geminiModel,
   onClose,
@@ -119,9 +121,9 @@ export default function AddItemModal({
           runVisionAutoFill(dataUrl);
         }
 
-        // If Supabase is connected, upload cutout image in background to Storage bucket `wardrobe-images`
+        // If Supabase is connected, upload cutout image in background to Storage bucket `wardrobe-images/${profileId}/`
         if (isSupabaseConfigured) {
-          uploadDataUrlToSupabaseStorage(dataUrl, 'new-item').then((res) => {
+          uploadDataUrlToSupabaseStorage(dataUrl, 'new-item', profileId).then((res) => {
             if (res.uploaded && res.url) {
               setMainImage(res.url);
             }
@@ -133,7 +135,7 @@ export default function AddItemModal({
         setImageProcessing(false);
       }
     },
-    [geminiApiKey, runVisionAutoFill]
+    [geminiApiKey, profileId, runVisionAutoFill]
   );
 
   // Support Ctrl + V screenshot paste directly inside AddItemModal!

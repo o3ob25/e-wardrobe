@@ -22,10 +22,12 @@ import {
   isSupabaseConfigured,
   uploadDataUrlToSupabaseStorage,
 } from '../utils/supabaseClient';
+import { MAIN_PROFILE_ID } from '../utils/profiles';
 import { analyzeGarmentAnchorsWithGemini } from '../utils/stylistEngine';
 import GarmentIllustration from './GarmentIllustration';
 
 export default function ItemDetailModal({
+  profileId = MAIN_PROFILE_ID,
   item,
   geminiApiKey,
   geminiModel,
@@ -86,9 +88,9 @@ export default function ItemDetailModal({
             : '主圖已更新並壓縮保存'
         );
 
-        // Background upload to Supabase Storage if connected
+        // Background upload to Supabase Storage inside profile's own folder if connected
         if (isSupabaseConfigured) {
-          uploadDataUrlToSupabaseStorage(dataUrl, `main-${item.id}`).then((res) => {
+          uploadDataUrlToSupabaseStorage(dataUrl, `main-${item.id}`, profileId).then((res) => {
             if (res.uploaded && res.url) {
               setMainImage(res.url);
             }
@@ -117,7 +119,7 @@ export default function ItemDetailModal({
         setProcessingMain(false);
       }
     },
-    [geminiApiKey, geminiModel, onNotify]
+    [geminiApiKey, geminiModel, item.id, onNotify, profileId]
   );
 
   // Allow Ctrl+V directly inside ItemDetailModal to replace main garment photo
