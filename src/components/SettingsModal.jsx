@@ -9,6 +9,7 @@ import {
   Loader2,
   Zap,
   RefreshCw,
+  KeyRound,
 } from 'lucide-react';
 import {
   CHANGELOG_ENTRIES,
@@ -20,7 +21,10 @@ export default function SettingsModal({
   itemCount = 0,
   photoCount = 0,
   profileName = 'Samuel',
+  hasGeminiApiKey = false,
+  geminiModel = 'gemini-2.5-flash',
   autoTrimmingAll = false,
+  onOpenApiSettings,
   onAutoTrimOldImages,
   onOpenBatchPaste,
   onExportJson,
@@ -90,12 +94,55 @@ export default function SettingsModal({
 
         {/* Scrollable Body */}
         <div className="overflow-y-auto p-5 space-y-5">
-          {/* Section 1: 圖片維護 */}
+          {/* Section 1: API 設定 (Synced with AI Stylist Panel) */}
+          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#9A5B32] shrink-0" />
+                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">1. 🔑 API 設定</h4>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 border ${
+                  hasGeminiApiKey
+                    ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                    : 'bg-[#FAF9F6] border-[#E2DFD7] text-[#71717A]'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    hasGeminiApiKey ? 'bg-emerald-500' : 'bg-[#A1A1AA]'
+                  }`}
+                />
+                <span>{hasGeminiApiKey ? `已設定 · ${geminiModel}` : '尚未設定 API Key'}</span>
+              </span>
+            </div>
+
+            <div className="bg-[#FAF9F6] border border-[#E2DFD7] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#18181B]">Google AI Studio API Key</p>
+                <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
+                  設定或更換 Google AI Studio API Key 及偏好模型（與 AI 造型顧問內的 API 設定互通）。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onOpenApiSettings?.();
+                }}
+                className="sm:w-auto w-full py-2 px-4 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>🔑 API 設定</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Section 2: 圖片維護 */}
           <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ImageIcon className="w-4 h-4 text-[#9A5B32] shrink-0" />
-                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">1. 圖片維護</h4>
+                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">2. 圖片維護</h4>
               </div>
               <span className="font-mono text-[10px] text-[#71717A]">
                 目前實拍圖：{photoCount}／{itemCount} 件
@@ -153,7 +200,7 @@ export default function SettingsModal({
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  2. 資料備份與還原
+                  3. 資料備份與還原
                 </h4>
               </div>
               <span className="text-[10.5px] text-[#71717A]">
@@ -204,7 +251,7 @@ export default function SettingsModal({
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  3. 更新日誌（Changelog）
+                  4. 更新日誌（Changelog）
                 </h4>
               </div>
               <span className="font-mono text-[10px] text-[#71717A]">

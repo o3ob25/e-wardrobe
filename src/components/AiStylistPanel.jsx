@@ -59,6 +59,7 @@ export default function AiStylistPanel({
   onSaveGeminiModel,
   fetchedGeminiModels = [],
   onSaveFetchedGeminiModels,
+  onOpenApiSettings,
   onOpenCloudSettings,
   onNotify,
 }) {
@@ -290,7 +291,13 @@ export default function AiStylistPanel({
 
         <button
           type="button"
-          onClick={() => setShowSettings((v) => !v)}
+          onClick={() => {
+            if (onOpenApiSettings) {
+              onOpenApiSettings();
+            } else {
+              setShowSettings((v) => !v);
+            }
+          }}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium border transition-colors ${
             showSettings
               ? 'bg-[#18181B] text-white border-[#18181B]'

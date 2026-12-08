@@ -183,7 +183,7 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="開啟設定（圖片維護、JSON 資料備份與還原、更新日誌）"
+            title="開啟設定（API 設定、圖片維護、JSON 資料備份與還原、更新日誌）"
             className="inline-flex items-center gap-1 px-3 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <span>⚙️ 設定</span>

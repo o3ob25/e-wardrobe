@@ -14,6 +14,7 @@ import PasswordLockScreen from './components/PasswordLockScreen';
 import ProfileSelectorScreen from './components/ProfileSelectorScreen';
 import CloudSettingsModal from './components/CloudSettingsModal';
 import SettingsModal from './components/SettingsModal';
+import ApiSettingsModal from './components/ApiSettingsModal';
 import {
   loadAppData,
   saveAppData,
@@ -328,6 +329,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [showBatchPasteModal, setShowBatchPasteModal] = useState(false);
   const [showAiCompositeModal, setShowAiCompositeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showApiSettingsModal, setShowApiSettingsModal] = useState(false);
   const [autoTrimmingAll, setAutoTrimmingAll] = useState(false);
 
   // Editorial Toast
@@ -1374,6 +1376,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onOpenSaveOotd={() => setShowSaveOotdModal(true)}
             onOpenAiComposite={() => setShowAiCompositeModal(true)}
             onSnapToProportion={handleSnapToProportion}
+            onOpenItemDetail={(garment) => setActiveDetailItemId(garment.id)}
             weather={effectiveWeather}
           />
         </div>
@@ -1411,6 +1414,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onSaveGeminiModel={setGeminiModel}
               fetchedGeminiModels={fetchedGeminiModels}
               onSaveFetchedGeminiModels={setFetchedGeminiModels}
+              onOpenApiSettings={() => setShowApiSettingsModal(true)}
               onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
               onNotify={notify}
             />
@@ -1469,6 +1473,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onOpenSaveOotd={() => setShowSaveOotdModal(true)}
               onOpenAiComposite={() => setShowAiCompositeModal(true)}
               onSnapToProportion={handleSnapToProportion}
+              onOpenItemDetail={(garment) => setActiveDetailItemId(garment.id)}
               weather={effectiveWeather}
             />
           </div>
@@ -1501,6 +1506,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onSaveGeminiModel={setGeminiModel}
               fetchedGeminiModels={fetchedGeminiModels}
               onSaveFetchedGeminiModels={setFetchedGeminiModels}
+              onOpenApiSettings={() => setShowApiSettingsModal(true)}
               onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
               onNotify={notify}
             />
@@ -1546,12 +1552,29 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           itemCount={items.length}
           photoCount={items.filter((i) => Boolean(i.mainImage)).length}
           profileName={profile.name}
+          hasGeminiApiKey={Boolean(geminiApiKey?.trim())}
+          geminiModel={geminiModel}
           autoTrimmingAll={autoTrimmingAll}
+          onOpenApiSettings={() => setShowApiSettingsModal(true)}
           onAutoTrimOldImages={handleAutoTrimOldImages}
           onOpenBatchPaste={() => setShowBatchPasteModal(true)}
           onExportJson={handleExportJson}
           onImportJsonFile={handleImportJsonFile}
           onClose={() => setShowSettingsModal(false)}
+        />
+      )}
+
+      {showApiSettingsModal && (
+        <ApiSettingsModal
+          geminiApiKey={geminiApiKey}
+          onSaveGeminiApiKey={setGeminiApiKey}
+          geminiModel={geminiModel}
+          onSaveGeminiModel={setGeminiModel}
+          fetchedGeminiModels={fetchedGeminiModels}
+          onSaveFetchedGeminiModels={setFetchedGeminiModels}
+          onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
+          onNotify={notify}
+          onClose={() => setShowApiSettingsModal(false)}
         />
       )}
 

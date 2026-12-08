@@ -172,6 +172,7 @@ export default function CanvasStudio({
   onOpenSaveOotd,
   onOpenAiComposite,
   onSnapToProportion,
+  onOpenItemDetail,
   weather,
 }) {
   const canvasRef = useRef(null);
@@ -769,16 +770,29 @@ export default function CanvasStudio({
                       />
                     )}
 
-                    <div
-                      className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] text-white transition-opacity pointer-events-none ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
+                    <button
+                      type="button"
+                      data-canvas-ui="true"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenItemDetail?.(garment);
+                      }}
+                      title={`點擊檢視「${garment.name}」單品檔案詳情`}
+                      className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] hover:bg-[#9A5B32] text-white hover:underline underline-offset-2 cursor-pointer transition-all inline-flex items-center gap-1 ${
+                        isSelected
+                          ? 'opacity-100 pointer-events-auto shadow-sm'
+                          : 'opacity-0 pointer-events-none group-hover:opacity-95 group-hover:pointer-events-auto'
                       }`}
                     >
-                      {garment.name.length > 18 ? `${garment.name.slice(0, 18)}…` : garment.name}
-                      <span className="ml-1 font-mono text-[#D8B296]">
-                        {Math.round(scale * 100)}%
+                      <span>
+                        {garment.name.length > 16 ? `${garment.name.slice(0, 16)}…` : garment.name}
                       </span>
-                    </div>
+                      <span className="font-mono text-[#D8B296]">{Math.round(scale * 100)}%</span>
+                      <span aria-hidden="true" className="text-[9px] text-[#F4EAE2]">
+                        ↗
+                      </span>
+                    </button>
                   </div>
                 );
               })}
@@ -882,16 +896,29 @@ export default function CanvasStudio({
                     />
                   )}
 
-                  <div
-                    className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] text-white transition-opacity pointer-events-none ${
-                      isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
+                  <button
+                    type="button"
+                    data-canvas-ui="true"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenItemDetail?.(garment);
+                    }}
+                    title={`點擊檢視「${garment.name}」單品檔案詳情`}
+                    className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] font-medium bg-[#18181B] hover:bg-[#9A5B32] text-white hover:underline underline-offset-2 cursor-pointer transition-all inline-flex items-center gap-1 ${
+                      isSelected
+                        ? 'opacity-100 pointer-events-auto shadow-sm'
+                        : 'opacity-0 pointer-events-none group-hover:opacity-95 group-hover:pointer-events-auto'
                     }`}
                   >
-                    {garment.name.length > 18 ? `${garment.name.slice(0, 18)}…` : garment.name}
-                    <span className="ml-1 font-mono text-[#D8B296]">
-                      {Math.round(scale * 100)}%
+                    <span>
+                      {garment.name.length > 16 ? `${garment.name.slice(0, 16)}…` : garment.name}
                     </span>
-                  </div>
+                    <span className="font-mono text-[#D8B296]">{Math.round(scale * 100)}%</span>
+                    <span aria-hidden="true" className="text-[9px] text-[#F4EAE2]">
+                      ↗
+                    </span>
+                  </button>
                 </div>
               );
             })
@@ -904,9 +931,21 @@ export default function CanvasStudio({
               onClick={(e) => e.stopPropagation()}
               className="absolute top-9 inset-x-3 mx-auto w-fit max-w-[95%] z-40 bg-[#18181B] text-white px-2.5 py-1.5 shadow-float flex flex-wrap items-center justify-center gap-1 animate-editorial-in"
             >
-              <span className="text-[10.5px] font-medium text-[#E5E2DC] truncate max-w-[110px] sm:max-w-[140px] pr-1.5 border-r border-white/15 shrink-0">
-                {selectedGarment.name}
-              </span>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenItemDetail?.(selectedGarment);
+                }}
+                title={`點擊開啟「${selectedGarment.name}」單品檔案`}
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#E5E2DC] hover:text-white hover:underline underline-offset-2 cursor-pointer max-w-[130px] sm:max-w-[165px] pr-1.5 border-r border-white/15 shrink-0 transition-colors"
+              >
+                <span className="truncate">{selectedGarment.name}</span>
+                <span aria-hidden="true" className="text-[9.5px] text-[#D8B296] shrink-0">
+                  ↗
+                </span>
+              </button>
 
               <button
                 type="button"
