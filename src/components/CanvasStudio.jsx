@@ -26,6 +26,7 @@ import {
   computeCanvasResponsiveMetrics,
   computeRenderedGarmentStyle,
   computeMobileImageMaxHeight,
+  computeProportionCompactMaxHeightPx,
 } from '../utils/responsiveCanvas';
 
 function ProportionGuideOverlay() {
@@ -199,6 +200,7 @@ export default function CanvasStudio({
 }) {
   const canvasRef = useRef(null);
   const proportionStageRef = useRef(null);
+  const flatlayStageRef = useRef(null);
   const dragStateRef = useRef(null);
   const pinchStateRef = useRef(null);
   const hoveredUidRef = useRef(null);
@@ -466,6 +468,8 @@ export default function CanvasStudio({
     const activeContainer =
       canvasMode === 'proportion' && proportionStageRef.current
         ? proportionStageRef.current
+        : responsiveMetrics.isCompactDesktop && flatlayStageRef.current
+        ? flatlayStageRef.current
         : canvasRef.current;
     const rect = activeContainer?.getBoundingClientRect();
     if (!rect) return;
@@ -670,6 +674,8 @@ export default function CanvasStudio({
           className={`relative flex-1 w-full border border-[#DCD8CF] shadow-editorial overflow-hidden select-none touch-none transition-all ${
             canvasMode === 'proportion'
               ? 'studio-proportion-grid flex items-center justify-center'
+              : responsiveMetrics.isCompactDesktop
+              ? 'studio-flatlay-grid flex items-center justify-center'
               : 'studio-flatlay-grid'
           }`}
         >
@@ -712,11 +718,21 @@ export default function CanvasStudio({
             <div
               ref={proportionStageRef}
               data-proportion-stage="1/1"
-              style={{
-                aspectRatio: '1 / 1',
-                width: 'min(100cqw, 100cqh)',
-                height: 'min(100cqh, 100cqw)',
-              }}
+              style={
+                responsiveMetrics.isCompactDesktop && responsiveMetrics.proportionStagePx
+                  ? {
+                      aspectRatio: '1 / 1',
+                      width: `${responsiveMetrics.proportionStagePx}px`,
+                      height: `${responsiveMetrics.proportionStagePx}px`,
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                    }
+                  : {
+                      aspectRatio: '1 / 1',
+                      width: 'min(100cqw, 100cqh)',
+                      height: 'min(100cqh, 100cqw)',
+                    }
+              }
               className="relative shrink-0 bg-white/55 border-x border-[#E2DFD7]/70 overflow-hidden"
             >
               <ProportionGuideOverlay />
@@ -730,6 +746,12 @@ export default function CanvasStudio({
                 const scale = ci.scale || 1;
                 const slot = getProportionSlotForGarment(garment);
                 const isShortsSlot = Boolean(slot.isShorts && slot.maxHeightPct);
+                const compactPropMaxHeight = computeProportionCompactMaxHeightPx(
+                  garment.category,
+                  isShortsSlot,
+                  scale,
+                  responsiveMetrics
+                );
 
                 return (
                   <div
@@ -778,17 +800,27 @@ export default function CanvasStudio({
                       </span>
                     )}
                     <div
-                      className={
+                      style={
+                        compactPropMaxHeight
+                          ? { '--compact-prop-max-h': compactPropMaxHeight }
+                          : undefined
+                      }
+                      className={`${
                         isShortsSlot
                           ? 'w-full h-full flex items-start justify-center overflow-hidden'
                           : 'w-full h-auto flex items-start justify-center'
-                      }
+                      } ${compactPropMaxHeight ? '[&>svg]:max-h-[var(--compact-prop-max-h)]' : ''}`}
                     >
                       {garment.mainImage ? (
                         <img
                           src={garment.mainImage}
                           alt={garment.name}
                           draggable={false}
+                          style={
+                            compactPropMaxHeight
+                              ? { maxHeight: compactPropMaxHeight }
+                              : undefined
+                          }
                           className={
                             isShortsSlot
                               ? 'w-full h-full object-contain object-top drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none block'
@@ -847,8 +879,8 @@ export default function CanvasStudio({
                 );
               })}
             </div>
-          ) : (
-            canvasItems.map((ci) => {
+          ) : (() => {
+            const flatlayElements = canvasItems.map((ci) => {
               const garment = itemMap[ci.itemId];
               if (!garment) return null;
               const isSelected = selectedUid === ci.uid;
@@ -971,8 +1003,30 @@ export default function CanvasStudio({
                   </button>
                 </div>
               );
-            })
-          )}
+            });
+
+            if (
+              responsiveMetrics.isCompactDesktop &&
+              responsiveMetrics.stageWidth &&
+              responsiveMetrics.stageHeight
+            ) {
+              return (
+                <div
+                  ref={flatlayStageRef}
+                  data-compact-stage="13/12"
+                  style={{
+                    width: `${responsiveMetrics.stageWidth}px`,
+                    height: `${responsiveMetrics.stageHeight}px`,
+                    aspectRatio: '13 / 12',
+                  }}
+                  className="relative shrink-0 overflow-visible"
+                >
+                  {flatlayElements}
+                </div>
+              );
+            }
+            return flatlayElements;
+          })()}
 
           {/* Selected Item Floating Control Bar */}
           {selectedEntry && selectedGarment && (
