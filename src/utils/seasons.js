@@ -17,11 +17,19 @@ export const VALID_SEASON_IDS = new Set(SEASON_OPTIONS.map((s) => s.id));
 
 export const WARDROBE_SEASON_MODES = [
   { id: 'all', label: '全部' },
-  { id: 'summer', label: '☀️ 夏天模式' },
-  { id: 'autumn_winter', label: '🍂 秋冬模式' },
+  { id: 'summer', label: '☀️ 夏天衣櫃' },
+  { id: 'autumn_winter', label: '❄️ 秋冬衣櫃' },
 ];
 
 export const VALID_SEASON_MODES = new Set(WARDROBE_SEASON_MODES.map((m) => m.id));
+
+export const WARDROBE_BIN_OPTIONS = [
+  { id: 'summer', label: '☀️ 夏天衣櫃', shortLabel: '☀️ 夏天' },
+  { id: 'autumn_winter', label: '❄️ 秋冬衣櫃', shortLabel: '❄️ 秋冬' },
+  { id: 'both', label: '♾️ 四季通用', shortLabel: '♾️ 四季' },
+];
+
+export const VALID_WARDROBE_BINS = new Set(WARDROBE_BIN_OPTIONS.map((b) => b.id));
 
 const SHORTS_PATTERN = /短褲|shorts|五分褲|及膝褲|半褲|bermuda|七分褲/i;
 const BASIC_TEE_PATTERN = /(^|\s)(tee|t-shirt|t恤|t裇|短袖tee|素tee|圓領tee|白tee|黑tee)(\s|$)|t恤|t裇|t-shirt|短袖上衣|短袖/i;
@@ -226,20 +234,112 @@ export function toggleSeasonSelection(currentSeasons, clickedId) {
 }
 
 /**
+ * Checks whether an item is a short-sleeve top (短袖 T 裇、短袖裇衫、短袖 Polo、背心)
+ * for default ☀️ 夏天衣櫃 physical wardrobe binning.
+ */
+export function isShortSleeveTopItem(item) {
+  if (!item || item.category !== '上衣') return false;
+  if (item.sub_category === '短袖 T 裇' || item.sub_category === '短袖裇衫') return true;
+  if (
+    item.sub_category &&
+    ['長袖 T 裇', '長袖裇衫', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(item.sub_category)
+  ) {
+    return false;
+  }
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
+  if (LONG_SLEEVE_PATTERN.test(text) || HEAVY_FALL_WINTER_PATTERN.test(text)) {
+    return false;
+  }
+  if (item.sub_category === 'Polo 裇') {
+    return true;
+  }
+  if (isShortSleeveTeeItem(item)) return true;
+  return /背心|tank|無袖/i.test(text);
+}
+
+/**
+ * Infers the default physical seasonal closet bin for an item when no manual override is set:
+ * - 短袖上衣、短褲、拖鞋／涼鞋 -> 'summer' (☀️ 夏天衣櫃)
+ * - 外套、長袖上衣、衛衣、針織／毛衣、冬季配飾／刷毛長褲 -> 'autumn_winter' (❄️ 秋冬衣櫃)
+ * - 一般長褲、鞋履、袋款及常用配飾 -> 'both' (♾️ 四季通用)
+ */
+export function inferDefaultWardrobeBin(item) {
+  if (!item) return 'both';
+  const category = item.category || '';
+  const sub = item.sub_category || '';
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${item.tempRange || ''} ${(item.tags || []).join(' ')}`;
+
+  if (category === '外套') {
+    return 'autumn_winter';
+  }
+  if (category === '上衣') {
+    return isShortSleeveTopItem(item) ? 'summer' : 'autumn_winter';
+  }
+  if (category === '下身') {
+    if (isShortsItem(item)) return 'summer';
+    return /刷毛|加絨|燈芯絨|羊絨|corduroy|fleece|厚絨/i.test(text) ? 'autumn_winter' : 'both';
+  }
+  if (category === '鞋履') {
+    if (sub === '拖鞋／涼鞋' || /拖鞋|涼鞋|sandal|slipper/i.test(text)) {
+      return 'summer';
+    }
+    return 'both';
+  }
+  if (category === '袋款') {
+    return 'both';
+  }
+  if (category === '配飾' || category === '配件') {
+    return /頸巾|圍巾|冷帽|beanie|scarf/i.test(text) ? 'autumn_winter' : 'both';
+  }
+  return 'both';
+}
+
+export function hasManualWardrobeBinOverride(item) {
+  return Boolean(item?.wardrobeBin && VALID_WARDROBE_BINS.has(item.wardrobeBin));
+}
+
+export function getItemWardrobeBin(item) {
+  if (hasManualWardrobeBinOverride(item)) {
+    return item.wardrobeBin;
+  }
+  return inferDefaultWardrobeBin(item);
+}
+
+export function getWardrobeBinMeta(binId) {
+  return (
+    WARDROBE_BIN_OPTIONS.find((opt) => opt.id === binId) ||
+    WARDROBE_BIN_OPTIONS[2]
+  );
+}
+
+export function getNextToggledWardrobeBin(item, activeSeasonMode = 'all') {
+  const curr = getItemWardrobeBin(item);
+  if (curr === 'summer') return 'autumn_winter';
+  if (curr === 'autumn_winter') return 'summer';
+  return activeSeasonMode === 'summer' ? 'autumn_winter' : 'summer';
+}
+
+export function syncSeasonsForWardrobeBin(binId) {
+  if (binId === 'summer') return ['summer'];
+  if (binId === 'autumn_winter') return ['spring_autumn', 'winter'];
+  return ['all_season'];
+}
+
+/**
  * Checks whether an item should appear under the active Wardrobe Season Mode:
  * - 'all': show everything
- * - 'summer' (☀️ 夏天模式): show only `summer` & `all_season` items (hides heavy winter gear)
- * - 'autumn_winter' (🍂 秋冬模式): show `spring_autumn`, `winter`, and `all_season` items
+ * - 'summer' (☀️ 夏天衣櫃): show items belonging to `summer` or `both`
+ * - 'autumn_winter' (❄️ 秋冬衣櫃): show items belonging to `autumn_winter` or `both`
  */
 export function itemMatchesSeasonMode(item, seasonMode = 'all') {
   if (!seasonMode || seasonMode === 'all') return true;
-  const seasons = ensureItemSeasons(item)?.seasons || ['all_season'];
-  if (seasons.includes('all_season')) return true;
+  const bin = getItemWardrobeBin(item);
+  if (bin === 'both') return true;
   if (seasonMode === 'summer') {
-    return seasons.includes('summer');
+    return bin === 'summer';
   }
   if (seasonMode === 'autumn_winter') {
-    return seasons.includes('spring_autumn') || seasons.includes('winter');
+    return bin === 'autumn_winter';
   }
   return true;
 }

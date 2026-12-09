@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Search,
   Plus,
@@ -8,6 +8,7 @@ import {
   Crosshair,
   GripVertical,
   ArrowUpDown,
+  Info,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
@@ -16,6 +17,9 @@ import {
   WARDROBE_SEASON_MODES,
   itemMatchesSeasonMode,
   formatItemSeasonLabels,
+  getItemWardrobeBin,
+  getWardrobeBinMeta,
+  hasManualWardrobeBinOverride,
 } from '../utils/seasons';
 import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
 
@@ -28,6 +32,7 @@ export default function WardrobePanel({
   onChangeSortBy,
   seasonMode = 'all',
   onChangeSeasonMode,
+  onToggleItemWardrobeBin,
   onReorderItems,
   onSelectItemDetail,
   onAddToCanvas,
@@ -38,7 +43,33 @@ export default function WardrobePanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
+  const [seasonTipPinned, setSeasonTipPinned] = useState(false);
+  const [seasonTipHovered, setSeasonTipHovered] = useState(false);
+  const showSeasonRuleTip = seasonTipPinned || seasonTipHovered;
   const draggingIdRef = useRef(null);
+  const seasonTipRef = useRef(null);
+
+  useEffect(() => {
+    if (!showSeasonRuleTip) return undefined;
+    const handleOutside = (e) => {
+      if (seasonTipRef.current && !seasonTipRef.current.contains(e.target)) {
+        setSeasonTipPinned(false);
+        setSeasonTipHovered(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setSeasonTipPinned(false);
+        setSeasonTipHovered(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showSeasonRuleTip]);
 
   const canDragReorder = sortBy === 'custom';
 
@@ -182,39 +213,97 @@ export default function WardrobePanel({
           </button>
         </div>
 
-        {/* Seasonal Quick-Switch Bar (全部 / ☀️ 夏天模式 / 🍂 秋冬模式) */}
-        <div
-          role="group"
-          aria-label="衣櫃換季模式快選"
-          className="grid grid-cols-3 gap-1 mb-2 bg-[#EFECE5] p-0.5 border border-[#E2DFD7]"
-        >
-          {WARDROBE_SEASON_MODES.map((m) => {
-            const isActive = seasonMode === m.id;
-            const count = seasonModeCounts[m.id] ?? 0;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => onChangeSeasonMode?.(m.id)}
-                className={`px-1.5 py-1 text-[10.5px] font-semibold transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
-                  isActive
-                    ? m.id === 'summer'
-                      ? 'bg-[#9A5B32] text-white shadow-sm'
-                      : 'bg-[#18181B] text-white shadow-sm'
-                    : 'bg-transparent text-[#52525B] hover:bg-white/80 hover:text-[#18181B]'
-                }`}
-              >
-                <span>{m.label}</span>
-                <span
-                  className={`font-mono text-[9.5px] ${
-                    isActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+        {/* Seasonal Quick-Switch Bar (全部 / ☀️ 夏天衣櫃 / ❄️ 秋冬衣櫃) + ⓘ Tooltip */}
+        <div className="relative flex items-center gap-1.5 mb-2">
+          <div
+            role="group"
+            aria-label="衣櫃換季分類切換"
+            className="flex-1 grid grid-cols-3 gap-1 bg-[#EFECE5] p-0.5 border border-[#E2DFD7]"
+          >
+            {WARDROBE_SEASON_MODES.map((m) => {
+              const isActive = seasonMode === m.id;
+              const count = seasonModeCounts[m.id] ?? 0;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChangeSeasonMode?.(m.id)}
+                  className={`px-1 py-1 text-[10px] font-semibold transition-all whitespace-nowrap flex items-center justify-center gap-0.5 ${
+                    isActive
+                      ? m.id === 'summer'
+                        ? 'bg-[#9A5B32] text-white shadow-sm'
+                        : 'bg-[#18181B] text-white shadow-sm'
+                      : 'bg-transparent text-[#52525B] hover:bg-white/80 hover:text-[#18181B]'
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{m.label}</span>
+                  <span
+                    className={`font-mono text-[9px] ${
+                      isActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            ref={seasonTipRef}
+            onMouseEnter={() => setSeasonTipHovered(true)}
+            onMouseLeave={() => setSeasonTipHovered(false)}
+            className="relative shrink-0"
+          >
+            <button
+              type="button"
+              aria-label="夏天模式預設分類規則"
+              aria-expanded={showSeasonRuleTip}
+              onClick={() => setSeasonTipPinned((v) => !v)}
+              title="查看夏天模式預設分類與手動調整規則"
+              className={`p-1.5 border transition-colors flex items-center justify-center ${
+                showSeasonRuleTip
+                  ? 'bg-[#18181B] border-[#18181B] text-white'
+                  : 'bg-white border-[#E2DFD7] hover:border-[#9A5B32] text-[#71717A] hover:text-[#9A5B32]'
+              }`}
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+
+            {showSeasonRuleTip && (
+              <div
+                role="tooltip"
+                className="absolute right-0 top-full mt-1.5 z-40 w-64 max-w-[calc(100vw-2rem)] bg-[#18181B] text-white border border-[#9A5B32]/55 shadow-float p-3 text-left animate-editorial-in"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <p className="text-[11px] font-bold text-[#F4EAE2]">
+                    ☀️ 夏天模式預設分類規則
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="關閉規則提示"
+                    onClick={() => {
+                      setSeasonTipPinned(false);
+                      setSeasonTipHovered(false);
+                    }}
+                    className="text-[#A1A1AA] hover:text-white p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                <ul className="space-y-1.5 text-[10.5px] text-[#E4E4E7] leading-relaxed">
+                  <li>
+                    <span className="text-[#D8B296] font-semibold">• 預設分箱：</span>
+                    短袖上衣（短袖 T 裇、短袖裇衫、背心等）、短褲及涼鞋預設自動歸類於「☀️ 夏天衣櫃」；長袖上衣、外套、針織衫及衛衣預設歸入「❄️ 秋冬衣櫃」（一般長褲、鞋履、袋款及常用配飾預設四季通用）。
+                  </li>
+                  <li>
+                    <span className="text-[#D8B296] font-semibold">• 手動調整：</span>
+                    點擊單品卡片右上角季節標籤，或進入「單品檔案」，即可隨時手動覆寫該單品所屬季節衣櫃（如薄長袖調至夏天、厚短袖調至秋冬），變更會自動同步至 Supabase 雲端。
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Search Bar */}
@@ -375,9 +464,9 @@ export default function WardrobePanel({
           <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/60 px-4">
             <p className="text-xs font-medium text-[#52525B] mb-1">
               {seasonMode === 'summer'
-                ? '目前「☀️ 夏天模式」下找不到符合條件的單品'
+                ? '目前「☀️ 夏天衣櫃」下找不到符合條件的單品'
                 : seasonMode === 'autumn_winter'
-                ? '目前「🍂 秋冬模式」下找不到符合條件的單品'
+                ? '目前「❄️ 秋冬衣櫃」下找不到符合條件的單品'
                 : '找不到符合條件的衣櫃單品'}
             </p>
             <p className="text-[11px] text-[#71717A] mb-3">
@@ -398,13 +487,16 @@ export default function WardrobePanel({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {filteredItems.map((item, index) => {
+            {filteredItems.map((item) => {
               const onCanvasCount = canvasCountMap[item.id] || 0;
               const isPinned = pinnedItemIds.includes(item.id);
               const swatchHex = getColorSwatchHex(item.color);
               const isDragging = draggingId === item.id;
               const isDragTarget = dragOverId === item.id && draggingId !== item.id;
               const isPendingDelivery = (item.tags || []).includes('待收貨');
+              const binId = getItemWardrobeBin(item);
+              const binMeta = getWardrobeBinMeta(binId);
+              const isManualBin = hasManualWardrobeBinOverride(item);
 
               return (
                 <article
@@ -428,10 +520,10 @@ export default function WardrobePanel({
                       : 'border-[#E2DFD7] hover:border-[#18181B]'
                   }`}
                 >
-                  {/* Top Editorial Strip (whitespace-nowrap prevents vertical breaking of category tag) */}
+                  {/* Top Editorial Strip: Category Only + 1-Click Seasonal Bin Toggle */}
                   <div className="px-2 pt-2 pb-1 flex items-center justify-between gap-1 min-w-0">
                     <span
-                      className={`font-mono text-[9px] tracking-[0.06em] text-[#71717A] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
+                      className={`font-mono text-[9.5px] tracking-[0.06em] text-[#71717A] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
                         canDragReorder ? 'cursor-grab active:cursor-grabbing' : ''
                       }`}
                       title={canDragReorder ? '按住拖拉調整順序' : undefined}
@@ -439,11 +531,25 @@ export default function WardrobePanel({
                       {canDragReorder && (
                         <GripVertical className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#9A5B32] -ml-0.5 shrink-0" />
                       )}
-                      NO.{String(index + 1).padStart(2, '0')} · {item.category}
+                      {item.category}
                     </span>
-                    <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[#52525B] whitespace-nowrap shrink-0">
-                      {item.tempRange}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleItemWardrobeBin?.(item.id);
+                      }}
+                      title={`${binMeta.label}${isManualBin ? '（已手動設定）' : '（預設）'} — 點擊快速切換季節衣櫃`}
+                      className={`px-1.5 py-0.5 border text-[9px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                        binId === 'summer'
+                          ? 'bg-[#FDF5ED] border-[#9A5B32]/35 text-[#9A5B32] hover:bg-[#9A5B32] hover:text-white'
+                          : binId === 'autumn_winter'
+                          ? 'bg-[#F1F5F9] border-[#94A3B8]/40 text-[#334155] hover:bg-[#18181B] hover:text-white'
+                          : 'bg-[#F6F5F2] border-[#E2DFD7] text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]'
+                      }`}
+                    >
+                      {binMeta.shortLabel}
+                    </button>
                   </div>
 
                   {/* Garment Preview Frame */}
@@ -537,16 +643,6 @@ export default function WardrobePanel({
                             #{item.tags[0]}
                           </span>
                         )}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1 flex-wrap">
-                        {formatItemSeasonLabels(item).map((sLabel) => (
-                          <span
-                            key={sLabel}
-                            className="text-[9px] text-[#52525B] bg-[#F6F5F2] border border-[#E2DFD7] px-1 py-0.2 whitespace-nowrap"
-                          >
-                            {sLabel}
-                          </span>
-                        ))}
                       </div>
                     </div>
                   </div>

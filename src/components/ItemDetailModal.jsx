@@ -33,9 +33,14 @@ import {
 import { MAIN_PROFILE_ID } from '../utils/profiles';
 import {
   SEASON_OPTIONS,
+  WARDROBE_BIN_OPTIONS,
+  VALID_WARDROBE_BINS,
   ensureItemSeasons,
   toggleSeasonSelection,
   formatItemSeasonLabels,
+  getItemWardrobeBin,
+  hasManualWardrobeBinOverride,
+  syncSeasonsForWardrobeBin,
 } from '../utils/seasons';
 import {
   analyzeGarmentAnchorsWithGemini,
@@ -60,6 +65,7 @@ export default function ItemDetailModal({
   onClose,
   onSaveItem,
   onPatchItem,
+  onToggleItemWardrobeBin,
   onDeleteItem,
   onAddToCanvas,
   onNotify,
@@ -78,6 +84,9 @@ export default function ItemDetailModal({
   const [fit, setFit] = useState(item.fit || '');
   const [tagsText, setTagsText] = useState((item.tags || []).join(', '));
   const [seasons, setSeasons] = useState(() => ensureItemSeasons(item).seasons);
+  const [wardrobeBin, setWardrobeBin] = useState(() =>
+    item.wardrobeBin && VALID_WARDROBE_BINS.has(item.wardrobeBin) ? item.wardrobeBin : ''
+  );
   const [productUrl, setProductUrl] = useState(item.productUrl || '');
   const [mainImage, setMainImage] = useState(item.mainImage || '');
   const [originalImage, setOriginalImage] = useState(
@@ -118,6 +127,9 @@ export default function ItemDetailModal({
     setFit(src.fit || '');
     setTagsText((src.tags || []).join(', '));
     setSeasons(ensureItemSeasons(src).seasons);
+    setWardrobeBin(
+      src.wardrobeBin && VALID_WARDROBE_BINS.has(src.wardrobeBin) ? src.wardrobeBin : ''
+    );
     setProductUrl(src.productUrl || '');
     setMainImage(src.mainImage || '');
     setOriginalImage(src.originalImage || src.mainImage || '');
@@ -138,6 +150,15 @@ export default function ItemDetailModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
+  // Keep wardrobeBin & seasons synced when toggled directly from Read-Only View Mode
+  useEffect(() => {
+    if (isEditing) return;
+    setWardrobeBin(
+      item.wardrobeBin && VALID_WARDROBE_BINS.has(item.wardrobeBin) ? item.wardrobeBin : ''
+    );
+    setSeasons(ensureItemSeasons(item).seasons);
+  }, [isEditing, item]);
+
   useEffect(() => {
     categoryRef.current = category;
   }, [category]);
@@ -156,6 +177,7 @@ export default function ItemDetailModal({
         .map((t) => t.trim())
         .filter(Boolean),
       seasons: [...seasons],
+      ...(wardrobeBin ? { wardrobeBin } : {}),
       productUrl,
       mainImage,
       originalImage,
@@ -583,6 +605,7 @@ export default function ItemDetailModal({
       fit: fit.trim() || '標準',
       tags,
       seasons,
+      wardrobeBin: wardrobeBin || undefined,
       productUrl: productUrl.trim(),
       mainImage,
       ...(originalImage || mainImage
@@ -608,6 +631,16 @@ export default function ItemDetailModal({
     .filter(Boolean);
 
   const seasonLabels = formatItemSeasonLabels({ seasons });
+  const effectiveWardrobeBin = getItemWardrobeBin({
+    ...item,
+    category,
+    sub_category: subCategory,
+    fit,
+    tempRange,
+    tags: parsedTags,
+    wardrobeBin: wardrobeBin || undefined,
+  });
+  const isManualWardrobeBin = hasManualWardrobeBinOverride({ wardrobeBin });
 
   const musinsaSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(
     `${brand.trim() ? `${brand.trim()} ` : ''}${name || item.name} Musinsa`
@@ -639,6 +672,7 @@ export default function ItemDetailModal({
       fit: fit.trim() || item.fit,
       tags: parsedTags,
       seasons,
+      ...(wardrobeBin ? { wardrobeBin } : {}),
       productUrl: productUrl.trim(),
       mainImage,
       originalImage,
@@ -820,6 +854,42 @@ export default function ItemDetailModal({
                       </div>
 
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <p className="text-[10.5px] font-medium text-[#71717A]">
+                            換季衣櫃分類（點擊即時調動並同步雲端）
+                          </p>
+                          <span className="font-mono text-[9.5px] text-[#9A5B32]">
+                            {isManualWardrobeBin ? '已手動指定' : '系統預設'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WARDROBE_BIN_OPTIONS.map((opt) => {
+                            const active = effectiveWardrobeBin === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setWardrobeBin(opt.id);
+                                  setSeasons(syncSeasonsForWardrobeBin(opt.id));
+                                  onToggleItemWardrobeBin?.(item.id, opt.id);
+                                }}
+                                className={`px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
+                                  active
+                                    ? opt.id === 'summer'
+                                      ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                                      : 'bg-[#18181B] text-[#F4EAE2] border-[#18181B]'
+                                    : 'bg-[#FAF9F6] text-[#52525B] border-[#E2DFD7] hover:border-[#18181B]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
                         <p className="text-[10.5px] font-medium text-[#71717A] mb-1.5">適用季節</p>
                         <div className="flex flex-wrap gap-1.5">
                           {seasonLabels.map((label) => (
@@ -972,6 +1042,41 @@ export default function ItemDetailModal({
                     <p className="text-[11px] font-semibold text-[#18181B] truncate">
                       {seasonLabels.join(' ')}
                     </p>
+                  </div>
+
+                  {/* Quick Manual Seasonal Wardrobe Bin Override */}
+                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6]">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-[10px] text-[#71717A]">換季衣櫃歸屬</p>
+                      <span className="font-mono text-[9px] text-[#9A5B32]">
+                        {isManualWardrobeBin ? '已手動' : '預設'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {WARDROBE_BIN_OPTIONS.map((opt) => {
+                        const active = effectiveWardrobeBin === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setWardrobeBin(opt.id);
+                              setSeasons(syncSeasonsForWardrobeBin(opt.id));
+                              onToggleItemWardrobeBin?.(item.id, opt.id);
+                            }}
+                            className={`py-1 px-1 text-[10px] font-semibold border transition-colors whitespace-nowrap ${
+                              active
+                                ? opt.id === 'summer'
+                                  ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                                  : 'bg-[#18181B] text-[#F4EAE2] border-[#18181B]'
+                                : 'bg-[#FAF9F6] text-[#52525B] border-[#E2DFD7]'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Full-width Style Tags Pills */}
@@ -1355,6 +1460,47 @@ export default function ItemDetailModal({
                       onChange={(e) => setTagsText(e.target.value)}
                       className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                     />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#18181B]">
+                        換季衣櫃歸屬（手動覆寫）
+                      </label>
+                      {wardrobeBin && (
+                        <button
+                          type="button"
+                          onClick={() => setWardrobeBin('')}
+                          className="text-[10px] font-medium text-[#9A5B32] hover:underline"
+                        >
+                          恢復預設規則
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {WARDROBE_BIN_OPTIONS.map((opt) => {
+                        const active = effectiveWardrobeBin === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setWardrobeBin(opt.id);
+                              setSeasons(syncSeasonsForWardrobeBin(opt.id));
+                            }}
+                            className={`px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                              active
+                                ? opt.id === 'summer'
+                                  ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                                  : 'bg-[#18181B] text-white border-[#18181B]'
+                                : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div>

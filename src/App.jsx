@@ -30,7 +30,14 @@ import {
   normalizeProfilesList,
   createProfileObject,
 } from './utils/profiles';
-import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './utils/seasons';
+import {
+  ensureItemsHaveSeasons,
+  VALID_SEASON_MODES,
+  VALID_WARDROBE_BINS,
+  getNextToggledWardrobeBin,
+  getWardrobeBinMeta,
+  syncSeasonsForWardrobeBin,
+} from './utils/seasons';
 import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
 import { migrateItemsTaxonomy } from './utils/taxonomy';
 import { fetchCityWeather, CITIES } from './utils/weather';
@@ -824,6 +831,29 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     );
   }, []);
 
+  const handleToggleItemWardrobeBin = useCallback(
+    (itemId, explicitBin = null) => {
+      const target = items.find((i) => i.id === itemId);
+      if (!target) return;
+      if (explicitBin === '__AUTO__') {
+        handlePatchItem(itemId, { wardrobeBin: undefined });
+        notify(`已將「${target.name}」恢復預設換季分類規則`);
+        return;
+      }
+      const nextBin =
+        explicitBin && VALID_WARDROBE_BINS.has(explicitBin)
+          ? explicitBin
+          : getNextToggledWardrobeBin(target, wardrobeSeasonMode);
+      handlePatchItem(itemId, {
+        wardrobeBin: nextBin,
+        seasons: syncSeasonsForWardrobeBin(nextBin),
+      });
+      const meta = getWardrobeBinMeta(nextBin);
+      notify(`已將「${target.name}」移至 ${meta.label}（自動同步雲端）`);
+    },
+    [handlePatchItem, items, notify, wardrobeSeasonMode]
+  );
+
   const handleDeleteItem = (itemId) => {
     const target = items.find((i) => i.id === itemId);
     setItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -932,7 +962,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     if (nextMode === 'editorialOffset') {
       notify('已切換至「29CM 雜誌拼貼」，單品已呈韓系雜誌微傾錯落層次！');
     } else if (nextMode === 'proportion') {
-      notify('已切換至「175cm 比例參考線」，採用統一 3:4 人台座標系統！');
+      notify('已切換至「175cm 比例參考線」，袋款、鞋履與配飾已自動移至人物左右兩側！');
     } else {
       notify('已切換至「IG 平鋪」，所有單品已重設為 0° 整齊對稱網格！');
     }
@@ -952,9 +982,21 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       const sameCatCount = canvasItems.filter(
         (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
       ).length;
-      const isSideSlot = garment.category === '袋款' || garment.category === '配飾' || garment.category === '配件';
-      x = isSideSlot ? slot.x : slot.x + sameCatCount * 3;
-      y = isSideSlot ? Math.min(74, slot.y + sameCatCount * 18) : slot.y;
+      const isSideSlot =
+        garment.category === '鞋履' ||
+        garment.category === '袋款' ||
+        garment.category === '配飾' ||
+        garment.category === '配件';
+      x = isSideSlot
+        ? garment.category === '鞋履' && sameCatCount > 0
+          ? 14
+          : slot.x
+        : slot.x + sameCatCount * 3;
+      y = isSideSlot
+        ? garment.category === '鞋履'
+          ? slot.y
+          : Math.min(76, slot.y + sameCatCount * 22)
+        : slot.y;
       zIndex = slot.zIndex;
     } else if (canvasMode === 'editorialOffset') {
       if (garment.category === '上衣') {
@@ -1098,7 +1140,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       .filter(Boolean);
     if (!selectedGarments.length) return;
     setCanvasItems(layoutOutfitItemsOnCanvas(selectedGarments, 'proportion'));
-    notify('已依統一 3:4 人台寬度比例對齊（下身 2 → 鞋履 3 → 上衣 4 → 外套 5 → 袋款／配飾 6）');
+    notify('已依 175cm 人台比例對齊，並將袋款、鞋履與配飾自動擺放於左右兩側！');
   };
 
   const handleToggleSmartCasual = useCallback(() => {
@@ -1334,6 +1376,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onChangeSortBy={setWardrobeSortBy}
             seasonMode={wardrobeSeasonMode}
             onChangeSeasonMode={setWardrobeSeasonMode}
+            onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
             onReorderItems={handleReorderItems}
             onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
             onAddToCanvas={handleAddToCanvas}
@@ -1435,6 +1478,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onChangeSortBy={setWardrobeSortBy}
               seasonMode={wardrobeSeasonMode}
               onChangeSeasonMode={setWardrobeSeasonMode}
+              onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
               onReorderItems={handleReorderItems}
               onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
               onAddToCanvas={handleAddToCanvas}
@@ -1541,6 +1585,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           onClose={() => setActiveDetailItemId(null)}
           onSaveItem={handleSaveItem}
           onPatchItem={handlePatchItem}
+          onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
           onDeleteItem={handleDeleteItem}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}

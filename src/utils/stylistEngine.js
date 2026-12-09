@@ -84,15 +84,16 @@ export function getStandardWidthForCategory(category) {
  * Layering Z-Index: 下身 (2) -> 鞋履 (3) -> 上衣 (4) -> 外套 (5) -> 袋款 (6) -> 配飾 (7).
  */
 export const PROPORTION_CATEGORY_SLOTS = {
-  下身: { x: 50, y: 45, widthPct: 46, zIndex: 2 },
-  短褲: { x: 50, y: 45, widthPct: 42, maxHeightPct: 26.5, isShorts: true, zIndex: 2 },
-  鞋履: { x: 50, y: 84, widthPct: 30, zIndex: 3 },
-  上衣: { x: 50, y: 18, widthPct: 56, zIndex: 4 },
-  外套: { x: 50, y: 18, widthPct: 56, zIndex: 5 },
-  袋款: { x: 18, y: 54, widthPct: 24, zIndex: 6 },
-  配飾: { x: 80, y: 36, widthPct: 20, zIndex: 7 },
-  帽款: { x: 80, y: 15, widthPct: 20, zIndex: 7 },
-  配件: { x: 80, y: 40, widthPct: 20, zIndex: 7 },
+  下身: { x: 50, y: 45, widthPct: 35, zIndex: 2 },
+  短褲: { x: 50, y: 45, widthPct: 32, maxHeightPct: 26.5, isShorts: true, zIndex: 2 },
+  上衣: { x: 50, y: 18, widthPct: 40, zIndex: 4 },
+  外套: { x: 50, y: 18, widthPct: 42, zIndex: 5 },
+  袋款: { x: 14, y: 46, widthPct: 21, zIndex: 6 },
+  左配飾: { x: 14, y: 18, widthPct: 18, zIndex: 7 },
+  帽款: { x: 86, y: 12, widthPct: 18, zIndex: 7 },
+  配飾: { x: 86, y: 40, widthPct: 18, zIndex: 7 },
+  鞋履: { x: 86, y: 74, widthPct: 21, zIndex: 6 },
+  配件: { x: 86, y: 40, widthPct: 18, zIndex: 7 },
 };
 
 export function getProportionSlotForCategory(category) {
@@ -103,8 +104,14 @@ export function getProportionSlotForGarment(garment) {
   if (isShortsItem(garment)) {
     return PROPORTION_CATEGORY_SLOTS['短褲'];
   }
-  if (garment?.sub_category === '帽款') {
+  if (garment?.sub_category === '帽款' || isHatItem(garment)) {
     return PROPORTION_CATEGORY_SLOTS['帽款'];
+  }
+  if (
+    garment?.sub_category === '領呔／頸巾' ||
+    garment?.sub_category === '眼鏡／飾物'
+  ) {
+    return PROPORTION_CATEGORY_SLOTS['左配飾'];
   }
   return getProportionSlotForCategory(garment?.category);
 }
@@ -1068,7 +1075,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
       });
     });
   } else if (canvasMode === 'proportion') {
-    // 175cm 比例參考線：統一 3:4 人台比例座標，所有單品垂直歸正（0deg）
+    // 175cm 比例參考線：統一 1:1 人台比例座標（中央衣物 x=29%..71%；手袋、鞋履與配飾置於左右兩側避免重疊）
     const slots = PROPORTION_CATEGORY_SLOTS;
 
     byCategory['下身'].forEach((item, idx) => {
@@ -1086,14 +1093,16 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
     });
     byCategory['鞋履'].forEach((item, idx) => {
       const slot = slots['鞋履'];
+      const shoeX = idx === 0 ? slot.x : 14;
+      const shoeY = idx < 2 ? slot.y : 84;
       placed.push({
         uid: `auto-${now}-shoe-${idx}`,
         itemId: item.id,
-        x: slot.x + idx * 6,
-        y: slot.y,
+        x: shoeX,
+        y: shoeY,
         scale: 1.0,
         rotation: 0,
-        zIndex: slot.zIndex,
+        zIndex: slot.zIndex + idx,
         translucent: false,
       });
     });
@@ -1124,6 +1133,7 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         translucent: false,
       });
     });
+    const bagYSlots = [46, 72, 20];
     byCategory['袋款'].forEach((item, idx) => {
       const slot = slots['袋款'];
       const minBagZ = Math.max(slot.zIndex, 5 + byCategory['上衣'].length);
@@ -1131,21 +1141,45 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         uid: `auto-${now}-bag-${idx}`,
         itemId: item.id,
         x: slot.x,
-        y: Math.min(72, slot.y + idx * 16),
+        y: bagYSlots[idx % bagYSlots.length],
         scale: 1.0,
         rotation: 0,
         zIndex: minBagZ + idx,
         translucent: false,
       });
     });
+    const sideSlotMap = {
+      rightTop: { x: 86, y: 12 },
+      rightMid: { x: 86, y: 40 },
+      leftTop: { x: 14, y: 18 },
+      leftBottom: { x: 14, y: 72 },
+    };
+    const occupiedSideKeys = new Set();
+    if (byCategory['袋款'].length > 1) {
+      occupiedSideKeys.add('leftBottom');
+    }
     byCategory['配飾'].forEach((item, idx) => {
-      const slot = getProportionSlotForGarment(item);
-      const minAccZ = Math.max(slot.zIndex, 6 + byCategory['上衣'].length);
+      const minAccZ = Math.max(7, 6 + byCategory['上衣'].length);
+      let preferredKey = 'rightMid';
+      if (item.sub_category === '帽款' || isHatItem(item)) {
+        preferredKey = 'rightTop';
+      } else if (
+        item.sub_category === '領呔／頸巾' ||
+        item.sub_category === '眼鏡／飾物'
+      ) {
+        preferredKey = 'leftTop';
+      }
+      const fallbackOrder = ['rightMid', 'rightTop', 'leftTop', 'leftBottom'];
+      const chosenKey = !occupiedSideKeys.has(preferredKey)
+        ? preferredKey
+        : fallbackOrder.find((k) => !occupiedSideKeys.has(k)) || preferredKey;
+      occupiedSideKeys.add(chosenKey);
+      const coord = sideSlotMap[chosenKey];
       placed.push({
         uid: `auto-${now}-acc-${idx}`,
         itemId: item.id,
-        x: slot.x,
-        y: Math.min(72, (item.sub_category === '帽款' ? 14 : 34) + idx * 18),
+        x: coord.x,
+        y: coord.y,
         scale: 1.0,
         rotation: 0,
         zIndex: minAccZ + idx,

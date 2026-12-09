@@ -68,21 +68,43 @@ function ProportionGuideOverlay() {
         </div>
       ))}
 
-      {/* Native 3:4 (300x400) 175cm Male Silhouette locked directly to the 3:4 stage:
-          Head top y=6 (1.5%), Shoulders y=72 (18%, span x=66..234 = 56% width),
-          Waist y=180 (45%, span x=90..210), Hip y=220 (55%, span x=81..219 = 46% width),
+      {/* Native 1:1 (400x400) 175cm Male Silhouette centered at x=200 (29%..71% width)
+          with dedicated Left (0%..27%) & Right (73%..100%) accessory flank zones:
+          Head top y=6 (1.5%), Shoulders y=72 (18%, span x=116..284),
+          Waist y=180 (45%, span x=140..260), Hip y=220 (55%, span x=131..269),
           Ankles y=368 (92%), Floor y=392 (98%) */}
       <svg
-        viewBox="0 0 300 400"
+        viewBox="0 0 400 400"
         fill="none"
         className="w-full h-full opacity-90"
         aria-hidden="true"
       >
+        {/* Left & Right Accessory Flank Dividers */}
+        <line
+          x1="108"
+          y1="10"
+          x2="108"
+          y2="390"
+          stroke="#18181B"
+          strokeOpacity="0.06"
+          strokeWidth="1"
+          strokeDasharray="3 4"
+        />
+        <line
+          x1="292"
+          y1="10"
+          x2="292"
+          y2="390"
+          stroke="#18181B"
+          strokeOpacity="0.06"
+          strokeWidth="1"
+          strokeDasharray="3 4"
+        />
         {/* Center Axis */}
         <line
-          x1="150"
+          x1="200"
           y1="4"
-          x2="150"
+          x2="200"
           y2="394"
           stroke="#18181B"
           strokeOpacity="0.08"
@@ -91,7 +113,7 @@ function ProportionGuideOverlay() {
         />
         {/* Head */}
         <ellipse
-          cx="150"
+          cx="200"
           cy="30"
           rx="18"
           ry="22"
@@ -103,14 +125,14 @@ function ProportionGuideOverlay() {
         />
         {/* Neck */}
         <path
-          d="M140 51 L138 68 M160 51 L162 68"
+          d="M190 51 L188 68 M210 51 L212 68"
           stroke="#18181B"
           strokeOpacity="0.22"
           strokeWidth="1.25"
         />
-        {/* Relaxed 56% Shoulder / 46% Wide-Leg Silhouette */}
+        {/* Relaxed Shoulder / Wide-Leg Silhouette */}
         <path
-          d="M138 68 L82 74 C70 77 65 88 62 104 L48 206 C46 216 55 220 62 216 L77 162 L87 118 L90 180 L81 220 L70 368 L62 392 L110 392 L116 368 L143 228 L150 220 L157 228 L184 368 L190 392 L238 392 L230 368 L219 220 L210 180 L213 118 L223 162 L238 216 C245 220 254 216 252 206 L238 104 C235 88 230 77 218 74 L162 68"
+          d="M188 68 L132 74 C120 77 115 88 112 104 L98 206 C96 216 105 220 112 216 L127 162 L137 118 L140 180 L131 220 L120 368 L112 392 L160 392 L166 368 L193 228 L200 220 L207 228 L234 368 L240 392 L288 392 L280 368 L269 220 L260 180 L263 118 L273 162 L288 216 C295 220 304 216 302 206 L288 104 C285 88 280 77 268 74 L212 68"
           fill="#18181B"
           fillOpacity="0.032"
           stroke="#18181B"
@@ -118,9 +140,9 @@ function ProportionGuideOverlay() {
           strokeWidth="1.3"
           strokeLinejoin="round"
         />
-        {/* 56% Shoulder Span Calibration Marker at y=72 (18%) */}
+        {/* Shoulder Span Calibration Marker at y=72 (18%) */}
         <path
-          d="M66 67 L66 77 M234 67 L234 77 M66 72 L234 72"
+          d="M116 67 L116 77 M284 67 L284 77 M116 72 L284 72"
           stroke="#9A5B32"
           strokeOpacity="0.35"
           strokeWidth="1.15"
@@ -128,7 +150,7 @@ function ProportionGuideOverlay() {
         />
         {/* Waist Calibration Marker at y=180 (45%) */}
         <path
-          d="M90 180 L210 180"
+          d="M140 180 L260 180"
           stroke="#9A5B32"
           strokeOpacity="0.52"
           strokeWidth="1.35"
@@ -136,7 +158,7 @@ function ProportionGuideOverlay() {
         />
         {/* Ankle Hem Calibration Marker at y=368 (92%) */}
         <path
-          d="M70 368 L116 368 M184 368 L230 368"
+          d="M120 368 L166 368 M234 368 L280 368"
           stroke="#18181B"
           strokeOpacity="0.25"
           strokeWidth="1.15"
@@ -494,7 +516,7 @@ export default function CanvasStudio({
       {/* Studio Top Bar with 3-Mode Switcher + Smart Casual Style Toggle */}
       <div className="px-3 sm:px-4 py-2 bg-[#F6F5F2] border-b border-[#E2DFD7] flex flex-col gap-2 shrink-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex items-center justify-between gap-2 w-full md:w-auto pt-0.5">
             <div>
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
@@ -505,6 +527,34 @@ export default function CanvasStudio({
                   ({canvasItems.length} 件)
                 </span>
               </div>
+            </div>
+
+            {/* Mobile Top-Row Save OOTD & Trash Actions (easy one-handed access) */}
+            <div className="flex md:hidden items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenSaveOotd}
+                disabled={canvasItems.length === 0}
+                title="儲存為常用 OOTD"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold transition-colors whitespace-nowrap"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                <span>儲存穿搭</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClearCanvas();
+                  setSelectedUid(null);
+                }}
+                disabled={canvasItems.length === 0}
+                aria-label="清空畫布"
+                title="清空畫布"
+                className="inline-flex items-center justify-center p-1.5 bg-white border border-[#E2DFD7] hover:border-red-400 hover:text-red-600 disabled:opacity-40 text-[#52525B] transition-colors shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
@@ -661,11 +711,11 @@ export default function CanvasStudio({
           {canvasMode === 'proportion' ? (
             <div
               ref={proportionStageRef}
-              data-proportion-stage="3/4"
+              data-proportion-stage="1/1"
               style={{
-                aspectRatio: '3 / 4',
-                width: 'min(100cqw, calc(100cqh * 0.75))',
-                height: 'min(100cqh, calc(100cqw * 4 / 3))',
+                aspectRatio: '1 / 1',
+                width: 'min(100cqw, 100cqh)',
+                height: 'min(100cqh, 100cqw)',
               }}
               className="relative shrink-0 bg-white/55 border-x border-[#E2DFD7]/70 overflow-hidden"
             >
@@ -1200,8 +1250,8 @@ export default function CanvasStudio({
           </button>
         </div>
 
-        {/* Save OOTD & Clear Canvas */}
-        <div className="flex items-center gap-1.5">
+        {/* Save OOTD & Clear Canvas (Desktop bottom bar; Mobile moved to top row) */}
+        <div className="hidden md:flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenSaveOotd}

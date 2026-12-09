@@ -304,7 +304,10 @@ export default function SettingsModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-white border-t border-[#E2DFD7] flex items-center justify-end shrink-0">
+        <div className="px-5 py-3 bg-white border-t border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
+          <span className="font-mono text-[10px] text-[#71717A]">
+            E-WARDROBE · {formatBetaVersionLabel(APP_VERSION)}
+          </span>
           <button
             type="button"
             onClick={onClose}

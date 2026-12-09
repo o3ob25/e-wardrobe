@@ -31,7 +31,10 @@ import {
 import { MAIN_PROFILE_ID } from '../utils/profiles';
 import {
   SEASON_OPTIONS,
+  WARDROBE_BIN_OPTIONS,
   inferDefaultSeasons,
+  inferDefaultWardrobeBin,
+  syncSeasonsForWardrobeBin,
   toggleSeasonSelection,
 } from '../utils/seasons';
 import { recognizeGarmentMetadataWithGemini } from '../utils/stylistEngine';
@@ -61,6 +64,7 @@ export default function AddItemModal({
   const [fit, setFit] = useState('寬鬆剪裁');
   const [tagsText, setTagsText] = useState('');
   const [seasons, setSeasons] = useState(['summer', 'spring_autumn']);
+  const [wardrobeBin, setWardrobeBin] = useState('');
   const [productUrl, setProductUrl] = useState('');
   const seasonsManuallyEditedRef = useRef(false);
 
@@ -438,6 +442,7 @@ export default function AddItemModal({
               tempRange,
               tags,
             }),
+      ...(wardrobeBin ? { wardrobeBin } : {}),
       productUrl: productUrl.trim(),
       mainImage,
       ...(originalImage || mainImage ? { originalImage: originalImage || mainImage } : {}),
@@ -450,6 +455,21 @@ export default function AddItemModal({
     onAddItem(newItem);
     onClose();
   };
+
+  const effectiveWardrobeBin =
+    wardrobeBin ||
+    inferDefaultWardrobeBin({
+      brand,
+      name,
+      category,
+      sub_category: subCategory,
+      fit,
+      tempRange,
+      tags: tagsText
+        .split(/[,，、/#]+/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    });
 
   const previewItem = {
     id: 'preview',
@@ -842,6 +862,42 @@ export default function AddItemModal({
                   placeholder="例：Smart Casual, City Boy, 顯瘦"
                   className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#18181B]">
+                    換季衣櫃歸屬
+                  </label>
+                  <span className="font-mono text-[9.5px] text-[#9A5B32]">
+                    {wardrobeBin ? '已手動指定' : '自動預設'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {WARDROBE_BIN_OPTIONS.map((opt) => {
+                    const active = effectiveWardrobeBin === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setWardrobeBin(opt.id);
+                          seasonsManuallyEditedRef.current = true;
+                          setSeasons(syncSeasonsForWardrobeBin(opt.id));
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+                          active
+                            ? opt.id === 'summer'
+                              ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                              : 'bg-[#18181B] text-white border-[#18181B]'
+                            : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>

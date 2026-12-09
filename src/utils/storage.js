@@ -7,7 +7,11 @@ import {
 } from '../data/defaultWardrobe';
 import { ENV_GEMINI_API_KEY } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
-import { ensureItemsHaveSeasons, VALID_SEASON_MODES } from './seasons';
+import {
+  ensureItemsHaveSeasons,
+  VALID_SEASON_MODES,
+  VALID_WARDROBE_BINS,
+} from './seasons';
 import {
   ensureItemBrandField,
   migrateItemsBrandSplit,
@@ -346,6 +350,7 @@ export function parseBackupJson(rawText) {
         fit: String(item.fit || '標準'),
         tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
         ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
+        ...(VALID_WARDROBE_BINS.has(item.wardrobeBin) ? { wardrobeBin: item.wardrobeBin } : {}),
         productUrl: String(item.productUrl || ''),
         mainImage: String(item.mainImage || ''),
         ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
