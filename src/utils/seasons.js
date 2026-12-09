@@ -42,6 +42,22 @@ const HEAVY_FALL_WINTER_PATTERN =
 const ULTRA_LIGHT_OUTER_PATTERN =
   /防曬|亞麻|linen|薄裇衫外套|薄襯衫外套|薄外搭|薄風褸|輕薄外套|mesh|網眼|夏/i;
 
+export const AUTUMN_WINTER_ACCESSORY_PATTERN =
+  /beanie|冷帽|毛帽|針織帽|毛線帽|毛冷帽|羊毛帽|保暖帽|knit\s*(cap|hat)|wool\s*(cap|hat)|頸巾|圍巾|scarf|muffler|手套|gloves?|mittens?|耳罩|earmuffs?|balaclava|脖套|snood/i;
+
+/**
+ * Checks whether an accessory item is made of autumn/winter or cold-weather material
+ * (e.g. Beanie, knit hat, scarf, gloves) so it defaults to ❄️ 秋冬衣櫃 and stays out
+ * of summer recommendations unless manually overridden by the user.
+ */
+export function isAutumnWinterAccessoryItem(item) {
+  if (!item || (item.category !== '配飾' && item.category !== '配件')) {
+    return false;
+  }
+  const text = `${item.brand || ''} ${item.name || ''} ${item.fit || ''} ${item.tempRange || ''} ${(item.tags || []).join(' ')}`;
+  return AUTUMN_WINTER_ACCESSORY_PATTERN.test(text);
+}
+
 /**
  * Checks whether a bottom garment is shorts (for 175cm mannequin knee-length proportion
  * and 18–26°C transitional "上長下短" candidate inclusion).
@@ -145,9 +161,12 @@ export function inferDefaultSeasons(item) {
     return ['all_season'];
   }
 
-  // Bags & Accessories -> all_season
-  if (category === '袋款' || category === '配飾' || category === '配件') {
+  // Bags & Accessories -> cold-weather accessories (Beanie/scarf/gloves) -> autumn_winter; others -> all_season
+  if (category === '袋款') {
     return ['all_season'];
+  }
+  if (category === '配飾' || category === '配件') {
+    return isAutumnWinterAccessoryItem(item) ? ['spring_autumn', 'winter'] : ['all_season'];
   }
 
   // Shorts -> summer
@@ -289,9 +308,26 @@ export function inferDefaultWardrobeBin(item) {
     return 'both';
   }
   if (category === '配飾' || category === '配件') {
-    return /頸巾|圍巾|冷帽|beanie|scarf/i.test(text) ? 'autumn_winter' : 'both';
+    return isAutumnWinterAccessoryItem(item) ? 'autumn_winter' : 'both';
   }
   return 'both';
+}
+
+/**
+ * Clears all manual `wardrobeBin` overrides and recalculates `seasons` from the latest
+ * default seasonal binning rules so the entire closet is cleanly re-organized.
+ */
+export function resetItemsToDefaultWardrobeBins(items) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const { wardrobeBin: _removed, ...rest } = item;
+    const defaultBin = inferDefaultWardrobeBin(rest);
+    return {
+      ...rest,
+      seasons: syncSeasonsForWardrobeBin(defaultBin),
+    };
+  });
 }
 
 export function hasManualWardrobeBinOverride(item) {

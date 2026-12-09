@@ -286,6 +286,7 @@ export async function pushCloudWardrobe(
     isAcIndoorMode: Boolean(migratedPayload.isAcIndoorMode),
     brandMigrationDone: Boolean(migratedPayload.brandMigrationDone),
     taxonomyMigrationDone: Boolean(migratedPayload.taxonomyMigrationDone),
+    seasonalBinResetV1Done: Boolean(migratedPayload.seasonalBinResetV1Done),
     pinnedItemIds: Array.isArray(migratedPayload.pinnedItemIds)
       ? migratedPayload.pinnedItemIds
       : [],

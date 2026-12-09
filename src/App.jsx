@@ -32,6 +32,7 @@ import {
 } from './utils/profiles';
 import {
   ensureItemsHaveSeasons,
+  resetItemsToDefaultWardrobeBins,
   VALID_SEASON_MODES,
   VALID_WARDROBE_BINS,
   getNextToggledWardrobeBin,
@@ -268,6 +269,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [taxonomyMigrationDone, setTaxonomyMigrationDone] = useState(
     Boolean(initialData.current.taxonomyMigrationDone)
   );
+  const [seasonalBinResetV1Done, setSeasonalBinResetV1Done] = useState(
+    Boolean(initialData.current.seasonalBinResetV1Done)
+  );
   const [pinnedItemIds, setPinnedItemIds] = useState(
     initialData.current.pinnedItemIds || []
   );
@@ -367,6 +371,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         isAcIndoorMode,
         brandMigrationDone,
         taxonomyMigrationDone,
+        seasonalBinResetV1Done,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -412,6 +417,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     isAcIndoorMode,
     brandMigrationDone,
     taxonomyMigrationDone,
+    seasonalBinResetV1Done,
     pinnedItemIds,
     dismissedSeedNames,
   };
@@ -423,6 +429,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     (cloudPayload, { preserveLocalPhotos = false } = {}) => {
       const cloudAlreadyBrandMigrated = Boolean(cloudPayload.brandMigrationDone);
       const cloudAlreadyTaxonomyMigrated = Boolean(cloudPayload.taxonomyMigrationDone);
+      const cloudAlreadySeasonalReset = Boolean(cloudPayload.seasonalBinResetV1Done);
 
       const cloudDismissed = Array.isArray(cloudPayload.dismissedSeedNames)
         ? cloudPayload.dismissedSeedNames
@@ -485,20 +492,26 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       }
 
       // Automatic 2-tier taxonomy migration (fills `sub_category` & upgrades legacy `配件` -> `袋款`/`配飾`)
-      const { items: finalMerged, migratedCount: taxonomyMigratedCount } =
+      const { items: taxonomyMerged, migratedCount: taxonomyMigratedCount } =
         migrateItemsTaxonomy(brandMerged);
+
+      const finalMerged = cloudAlreadySeasonalReset
+        ? taxonomyMerged
+        : resetItemsToDefaultWardrobeBins(taxonomyMerged);
 
       const needsCloudMigrationSync =
         !cloudAlreadyBrandMigrated ||
         !cloudAlreadyTaxonomyMigrated ||
+        !cloudAlreadySeasonalReset ||
         taxonomyMigratedCount > 0;
 
       // Only skip echo auto-sync if cloud data is already up to date;
-      // otherwise let the 1s auto-sync write migrated brand / 2-tier taxonomy back to Supabase once!
+      // otherwise let the 1s auto-sync write migrated brand / 2-tier taxonomy / seasonal reset back to Supabase once!
       skipNextAutoSyncRef.current = !needsCloudMigrationSync;
 
       setBrandMigrationDone(true);
       setTaxonomyMigrationDone(true);
+      setSeasonalBinResetV1Done(true);
 
       if (isMainProfile) {
         if (finalMerged.length > 0) setItems(finalMerged);
@@ -671,6 +684,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     isAcIndoorMode,
     brandMigrationDone,
     taxonomyMigrationDone,
+    seasonalBinResetV1Done,
     pinnedItemIds,
     selectedCity,
     scenarioText,
@@ -780,6 +794,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         isAcIndoorMode,
         brandMigrationDone,
         taxonomyMigrationDone,
+        seasonalBinResetV1Done,
         pinnedItemIds,
         dismissedSeedNames,
       },
@@ -806,6 +821,7 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       setIsAcIndoorMode(Boolean(restored.isAcIndoorMode));
       setBrandMigrationDone(Boolean(restored.brandMigrationDone));
       setTaxonomyMigrationDone(true);
+      setSeasonalBinResetV1Done(Boolean(restored.seasonalBinResetV1Done));
       setPinnedItemIds(restored.pinnedItemIds || []);
       setDismissedSeedNames(restored.dismissedSeedNames || []);
       notify(`已成功還原衣櫃備份（${restored.items.length} 件單品）！`);
@@ -1376,7 +1392,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             onChangeSortBy={setWardrobeSortBy}
             seasonMode={wardrobeSeasonMode}
             onChangeSeasonMode={setWardrobeSeasonMode}
-            onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
             onReorderItems={handleReorderItems}
             onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
             onAddToCanvas={handleAddToCanvas}
@@ -1478,7 +1493,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onChangeSortBy={setWardrobeSortBy}
               seasonMode={wardrobeSeasonMode}
               onChangeSeasonMode={setWardrobeSeasonMode}
-              onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
               onReorderItems={handleReorderItems}
               onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
               onAddToCanvas={handleAddToCanvas}

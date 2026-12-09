@@ -856,11 +856,25 @@ export default function ItemDetailModal({
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <p className="text-[10.5px] font-medium text-[#71717A]">
-                            換季衣櫃分類（點擊即時調動並同步雲端）
+                            所屬衣櫃分類（點擊切換並儲存至 Supabase）
                           </p>
-                          <span className="font-mono text-[9.5px] text-[#9A5B32]">
-                            {isManualWardrobeBin ? '已手動指定' : '系統預設'}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[9.5px] text-[#9A5B32]">
+                              {isManualWardrobeBin ? '已手動指定' : '系統預設'}
+                            </span>
+                            {isManualWardrobeBin && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setWardrobeBin('');
+                                  onToggleItemWardrobeBin?.(item.id, '__AUTO__');
+                                }}
+                                className="text-[10px] font-medium text-[#52525B] hover:text-[#9A5B32] underline underline-offset-2"
+                              >
+                                恢復預設
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {WARDROBE_BIN_OPTIONS.map((opt) => {
@@ -1047,10 +1061,24 @@ export default function ItemDetailModal({
                   {/* Quick Manual Seasonal Wardrobe Bin Override */}
                   <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6]">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <p className="text-[10px] text-[#71717A]">換季衣櫃歸屬</p>
-                      <span className="font-mono text-[9px] text-[#9A5B32]">
-                        {isManualWardrobeBin ? '已手動' : '預設'}
-                      </span>
+                      <p className="text-[10px] text-[#71717A]">所屬衣櫃分類</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[9px] text-[#9A5B32]">
+                          {isManualWardrobeBin ? '已手動' : '預設'}
+                        </span>
+                        {isManualWardrobeBin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWardrobeBin('');
+                              onToggleItemWardrobeBin?.(item.id, '__AUTO__');
+                            }}
+                            className="text-[9.5px] text-[#52525B] hover:text-[#9A5B32] underline"
+                          >
+                            恢復預設
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1">
                       {WARDROBE_BIN_OPTIONS.map((opt) => {

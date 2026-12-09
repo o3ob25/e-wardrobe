@@ -10,6 +10,7 @@ import {
   isShortSleeveTeeItem,
   isBaseLayerTopItem,
   isLightSummerLayerItem,
+  isAutumnWinterAccessoryItem,
   itemMatchesSeasonMode,
   formatItemSeasonLabels,
 } from './seasons.js';
@@ -40,25 +41,22 @@ export const MENSWEAR_STYLING_CONSTITUTION = `你是一位精通韓系簡約、�
 3. 15–20°C（香港標準涼爽秋冬）：首選『短袖 T 裇內搭＋長袖外套／開胸寬鬆裇衫＋長褲』，方便進出室內外隨時穿脫；若在 18–20°C 偏休閒場合，亦可配搭『長袖外套／連帽衛衣＋寬鬆棉質短褲』的街頭穿法。避免在 17–20°C 硬將長袖牛津裇衫塞進拉鍊外套或皮褸內。
 4. 14°C 以下（寒冷天氣）：採用三明治穿法（內搭短袖 T 裇＋長袖裇衫／針織衫中層＋皮褸或大衣外層＋長褲）。
 
-【三、175cm 廓形比例美學】
-1. 上短下長：使用短版裇衫或短身皮褸／運動外套時，優先配搭高腰垂墜闊腳褲或氣球牛仔褲，最大化拉長腿部視覺。
-2. 上寬下寬（Oversize＋Wide）：寬鬆上衣配超寬褲時，必須確保視覺有支點，避免拖沓顯矮——建議透過『外套不扣露出內搭短袖 T 裇製造高腰線』、『捲起袖口露出手腕』、或配搭具份量感的皮鞋／厚底運動鞋撐起褲腳。
-3. 上長下短比例：下身著用及膝寬鬆短褲時，上身應維持適度寬鬆度（落肩或 Oversize），避免上緊下寬導致比例失衡。
+【三、三大核心穿搭常識鐵律（最高原則）】
+1. 季節與材質一致性：嚴禁將厚重／保暖材質（如 Beanie 冷帽、毛帽、針織、厚皮革、毛呢、頸巾、手套）配搭明顯夏季單品（如短袖 T 裇配短褲），除非氣溫低於 18°C 或整體為明確秋冬層次穿搭。
+2. 寧缺勿濫原則：配飾（帽款、袋款、眼鏡、耳機等）並非必須項；若候選清單中沒有與風格、顏色或季節相符的配飾，應直接留空不配，絕不為填滿欄位而夾硬塞入不搭調的配飾。
+3. 風格與比例審美：優先以韓系簡約、City Boy 或復古（Vintage）寬鬆比例為基準，確保全身主色不超過 3 種並維持上下身輪廓平衡（上短下長、上寬下寬支點、上長下短）。
 
 【四、風格統一與安全混搭邊界（有型但不破格）】
 1. 鼓勵高質感跨風格混搭（High-Low 街頭 × City Boy × 運動）：
-   - 日常出街模式（未開啟 Smart Casual）下允許選用西裝外套與西褲／休閒長褲，但必須徹底去除返工感：西裝外套配連帽衛衣／圓領衛衣／T 裇＋牛仔／工裝／運動棉褲＋運動鞋（嚴禁搭正裝裇衫、領呔或皮鞋）；西褲／風琴褲配街頭上衣（Oversize T 裇、衛衣、運動／機能外套、皮褸或開胸裇衫）＋運動鞋營造 City Boy 鬆弛感；嚴禁選用領呔。
-   - 開啟 Smart Casual 模式時，解鎖西裝外套內搭裇衫、領呔及西褲配皮鞋／靴款等斯文與半正式層次配搭。
-   - 復古啡色皮褸＋黑色或炭灰西裝闊褲（硬朗與斯文平衡）；運動／機能拉鍊外套＋素色垂墜闊褲或牛仔褲（現代韓系運動休閒，比全套運動裝更日常）。
-2. 避雷準則：除非刻意做時尚層次，否則避免將強烈運動感單品（如雙線條白色運動拉鍊外套）與斯文扣領牛津裇衫混在一起穿；同系列運動套裝偶爾可成套配搭，但日常應優先『拆開混搭』素色基本款，免得像穿體育服。
+   - 日常出街（未開啟 Smart Casual）允許選用西裝外套與西褲／休閒長褲，但必須徹底去除返工感：西裝外套配連帽衛衣／圓領衛衣／T 裇＋牛仔／工裝／運動棉褲＋運動鞋（嚴禁搭正裝裇衫、領呔或皮鞋）；西褲／風琴褲配街頭上衣（Oversize T 裇、衛衣、運動／機能外套、皮褸或開胸裇衫）＋運動鞋營造 City Boy 鬆弛感；嚴禁選用領呔。
+   - 開啟 Smart Casual 時，解鎖西裝外套內搭裇衫、領呔及西褲配皮鞋／靴款等斯文與半正式層次配搭。
+   - 復古啡色皮褸＋黑色或炭灰西裝闊褲；運動／機能拉鍊外套＋素色垂墜闊褲或牛仔褲。
+2. 避雷準則：避免將強烈運動感單品與斯文扣領牛津裇衫混穿；日常應優先拆開混搭素色基本款，免得像穿體育服。
 
-【五、色彩配搭、袋款與配飾呼應】
-1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加不佔色彩名額）。
-2. 零失誤配色公式：黑白炭灰韓系極簡、復古深啡（皮褸／短褲）配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲製造俐落對比。
-3. 鞋袋配飾對齊與數量規則：
-   - 日常出街模式下，若配搭西裝外套或西褲／休閒長褲，必須配搭波鞋／運動鞋（可搭帽款或耳機）徹底消除返工感，並嚴禁使用領呔；開啟 Smart Casual 模式後才解鎖西褲配皮鞋／靴款與領呔配搭。
-   - **袋款（每次最多選 1 個）**：可選 1 個背囊、斜孭袋／側孭袋或手提袋，色調盡量與鞋履或上身單品呼應，切勿重複挑選多個袋款。
-   - **配飾（按風格彈性配搭）**：日常／街頭／City Boy 可配搭 1 頂帽款（如冷帽、鴨舌帽）及／或 1 件耳機／數碼裝備；僅於 Smart Casual 開啟時才配搭領呔，切勿同時挑選兩頂帽或兩副耳機。
+【五、色彩配搭與鞋袋數量規範】
+1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加）。
+2. 零失誤配色：黑白炭灰韓系極簡、復古深啡配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲。
+3. 數量規則：袋款每次最多 1 個；配飾按寧缺勿濫原則選配（僅於季節與風格相符時選配 1 頂帽款及／或 1 件耳機，僅於 Smart Casual 開啟時才配搭領呔）。
 
 【六、輸出細節與多樣性要求】
 1. 每次搭配必須主動輪換衣櫃單品，避免反覆只挑選同一兩件安全牌。
@@ -648,11 +646,17 @@ export function getStylistCandidatePool({
   isSmartCasual = false,
 } = {}) {
   const pinnedSet = new Set(pinnedItemIds || []);
+  const isSummerContext = seasonMode === 'summer' || temp >= 27;
   return (items || []).filter((item) => {
     if (!item) return false;
     if (pinnedSet.has(item.id)) return true;
     // Daily casual mode (Smart Casual OFF): strictly forbid ties (`領呔`)!
     if (!isSmartCasual && isTieItem(item)) return false;
+    // Summer rule (`夏日規矩`): exclude autumn/winter accessories (Beanie, knit cap, scarf, gloves)
+    // unless manually overridden to `summer` in Item Detail Modal
+    if (isSummerContext && isAutumnWinterAccessoryItem(item) && item.wardrobeBin !== 'summer') {
+      return false;
+    }
     // Relaxed Rule 1: 14–24°C base-layer short-sleeve Tee exemption
     if (isRelaxedBaseTeeCandidate(item, temp)) return true;
     // Relaxed Rule 2: 18–26°C transitional shorts exemption ("上長下短")
@@ -1278,7 +1282,7 @@ export function generateLocalOutfitRecommendation({
   const hasExplicitScenario = Boolean(scenarioText && scenarioText.trim());
   const isFormalScenario = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
 
-  // Hong Kong Summer AI Rules trigger whenever user activates ☀️ 夏天模式 OR live temp >= 27°C
+  // Hong Kong Summer AI Rules trigger whenever user activates ☀️ 夏天衣櫃 OR live temp >= 27°C
   const isSummerContext = seasonMode === 'summer' || temp >= 27;
 
   const pinnedIdSet = new Set(pinnedItemIds || []);
@@ -1303,9 +1307,11 @@ export function generateLocalOutfitRecommendation({
     const inScope = scopedItems.filter(
       (i) => i.category === category && !pinnedIdSet.has(i.id)
     );
-    if (inScope.length > 0 || seasonMode === 'summer') {
-      // In Summer mode, respect hiding winter coats rather than pulling winter coats back
-      if (inScope.length > 0 || category === '外套') return inScope;
+    if (inScope.length > 0 || isSummerContext) {
+      // Under Summer Rules (`夏日規矩`), never fall back to unfiltered winter outerwear or accessories
+      if (inScope.length > 0 || category === '外套' || category === '配飾' || category === '配件') {
+        return inScope;
+      }
     }
     return items.filter(
       (i) =>
@@ -1756,12 +1762,24 @@ export function generateLocalOutfitRecommendation({
     }
   }
 
-  // Accessories (`配飾`): Style-aware selection — can pair 1 帽款 AND/OR 1 耳機／數碼裝備
-  // Ties (`領呔`) are STRICTLY FORBIDDEN when Smart Casual is OFF, and unlocked ONLY when Smart Casual is ON!
+  // Accessories (`配飾`): Style-aware & season-consistent selection (寧缺勿濫)
+  // - Ties (`領呔`) are STRICTLY FORBIDDEN when Smart Casual is OFF
+  // - Autumn/Winter accessories (Beanie, scarf, gloves) are excluded under Summer Rules or >=18°C non-outerwear looks unless manually assigned to `summer`
+  const hasWinterOuter = selected.some((i) => i.category === '外套');
   const accCandidates = [
     ...getCandidatesForCategory('配飾'),
     ...getCandidatesForCategory('配件'),
-  ].filter((a) => isSmartCasual || !isTieItem(a));
+  ].filter((a) => {
+    if (!isSmartCasual && isTieItem(a)) return false;
+    if (
+      isAutumnWinterAccessoryItem(a) &&
+      a.wardrobeBin !== 'summer' &&
+      (isSummerContext || (temp >= 18 && !hasWinterOuter))
+    ) {
+      return false;
+    }
+    return true;
+  });
   if (accCandidates.length > 0) {
     const pinnedAccSubs = new Set(
       pinnedItems
@@ -2030,8 +2048,8 @@ export function buildStylingPrompt({
 
   const summerRuleBlock = isSummerContext
     ? isAcIndoorMode
-      ? '☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C）但室內冷氣偏強，請以透氣上衣（短袖 T 裇／短袖裇衫）為主，並額外配搭 1 件「薄長袖裇衫（敞開作薄外搭或披肩）」，切勿推薦皮褸／冬季厚外套／毛衣。'
-      : '☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：請採「單穿主導」，嚴禁硬加外套（除非用戶已鎖定必穿），以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。'
+      ? '☀️❄️ 香港夏日規矩＋冷氣房／室內多（已開啟）：室外炎熱（☀️ 夏天衣櫃或 ≥ 27°C）但室內冷氣偏強，請以透氣上衣（短袖 T 裇／短袖裇衫）為主，並額外配搭 1 件「薄長袖裇衫（敞開作薄外搭或披肩）」，切勿推薦皮褸／冬季厚外套／毛衣／冷帽（Beanie）。'
+      : '☀️ 夏日規矩（☀️ 夏天衣櫃或 ≥ 27°C）：請採「單穿主導」，嚴禁硬加外套（除非用戶已鎖定必穿）及冷帽／頸巾等秋冬配飾，以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。'
     : '';
 
   const relaxedPoolHints = [];
@@ -2076,18 +2094,18 @@ export function buildStylingPrompt({
     '',
     `📍 當前地點與天氣：${cityLabel}｜氣溫 ${tempLabel}｜濕度 ${humidityLabel}｜${condLabel}${
       seasonMode === 'summer'
-        ? '｜衣櫃模式：☀️ 夏天模式'
+        ? '｜目前衣櫃：☀️ 夏天衣櫃（夏日規矩生效中）'
         : seasonMode === 'autumn_winter'
-        ? '｜衣櫃模式：🍂 秋冬模式'
+        ? '｜目前衣櫃：❄️ 秋冬衣櫃'
         : ''
-    }${isAcIndoorMode ? '｜❄️ 冷氣房／室內多：開啟' : ''}｜風格模式：${
-      isSmartCasual ? '👔 Smart Casual（已開啟）' : '🧢 日常出街模式（Smart Casual 關閉）'
+    }${isAcIndoorMode ? '｜❄️ 冷氣房／室內多：開啟' : ''}｜風格設定：${
+      isSmartCasual ? '👔 Smart Casual（已開啟）' : '🧢 日常出街（Smart Casual 關閉）'
     }`,
     `🎯 穿搭情境需求：${
       scenarioText?.trim() ||
       (isSmartCasual
-        ? '未指定場合（目前為 Smart Casual 模式，請打造俐落斯文都會層次）'
-        : '未指定場合（目前為日常出街模式，請自由探索 City Boy 休閒、運動混搭、復古街頭及 High-Low 混搭）')
+        ? '未指定場合（目前為 Smart Casual，請打造俐落斯文都會層次）'
+        : '未指定場合（目前為日常出街，請自由探索 City Boy 休閒、運動混搭、復古街頭及 High-Low 混搭）')
     }`,
     smartCasualRuleBlock,
     summerRuleBlock,
@@ -2286,8 +2304,8 @@ export async function callGeminiAutoOutfit({
 
   const summerInstruction = isSummerContext
     ? isAcIndoorMode
-      ? '\n☀️❄️ 香港夏日＋冷氣房／室內多規則（已開啟）：室外炎熱（夏天模式或 ≥ 27°C），請以清爽透氣內搭（短袖 T 裇）為主，並「額外配搭 1 件薄長袖裇衫（作外搭或披肩）」應對室內強冷氣，嚴禁挑選皮褸、西裝或厚重冬裝。\n'
-      : '\n☀️ 香港夏日單穿規則（夏天模式或 ≥ 27°C）：採「單穿主導」，嚴禁放入任何外套（除非用戶已鎖定必穿），改以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。\n'
+      ? '\n☀️❄️ 夏日規矩＋冷氣房／室內多（已開啟）：室外炎熱（☀️ 夏天衣櫃或 ≥ 27°C），請以清爽透氣內搭（短袖 T 裇）為主，並「額外配搭 1 件薄長袖裇衫（作外搭或披肩）」應對室內強冷氣，嚴禁挑選皮褸、西裝、厚重冬裝或冷帽（Beanie）等秋冬配飾。\n'
+      : '\n☀️ 夏日規矩（☀️ 夏天衣櫃或 ≥ 27°C）：採「單穿主導」，嚴禁放入任何外套（除非用戶已鎖定必穿）及冷帽（Beanie）／頸巾等秋冬配飾，改以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。\n'
     : '';
 
   const relaxedPoolHints = [];
@@ -2348,11 +2366,11 @@ export async function callGeminiAutoOutfit({
   const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格模式與主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的穿搭（全程使用繁體中文香港書面語）。
 ${smartCasualInstruction}${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
 ⚖️ 部位數量與細分類層級規範：
-- 袋款：每次最多只選 1 個（背囊、斜孭袋／側孭袋或手提袋）。
+- 袋款：最多選 1 個（非必須，若顏色／風格不合可留空）。
 - 配飾：${
     isSmartCasual
-      ? 'Smart Casual 模式可配搭 1 件領呔／頸巾（搭配裇衫時）或眼鏡／飾物，切勿重複同細分類配飾。'
-      : '日常出街模式可按風格配搭 1 頂帽款及／或 1 件耳機／數碼裝備，【嚴禁選用領呔】，切勿同時選兩頂帽或兩副耳機。'
+      ? 'Smart Casual 可按需要配搭 1 件領呔／頸巾（搭配裇衫時）或眼鏡／飾物；遵守「寧缺勿濫原則」，沒有季節與風格相符的配飾請直接留空，切勿硬塞。'
+      : '日常出街可按季節與風格選配 1 頂相符帽款及／或 1 件耳機；遵守「季節與材質一致性」及「寧缺勿濫原則」（夏季／≥18°C 單穿嚴禁選 Beanie 冷帽，沒有合適配飾請直接留空），並【嚴禁選用領呔】。'
   }
 - 物理層級：嚴格按細分類判斷，所有外套類及「連帽衛衣／衛衣」絕不可穿在「長袖裇衫／短袖裇衫」裡面。
 - 多樣化：${
@@ -2550,7 +2568,8 @@ ${inventoryText}
     }
   }
 
-  // 3. Enforce Bag limit (at most 1 unpinned `袋款`) & distinct Accessory sub-categories (at most 1 帽款, 1 耳機, 1 領呔)
+  // 3. Enforce Bag limit (at most 1 unpinned `袋款`), distinct Accessory sub-categories, and Summer/Warm-Weather Beanie/Winter-Accessory Guard
+  const finalHasOuter = finalItems.some((i) => i.category === '外套');
   let bagCount = 0;
   const seenAccSubs = new Set();
   for (let i = 0; i < finalItems.length; ) {
@@ -2563,6 +2582,15 @@ ${inventoryText}
       }
       bagCount++;
     } else if (item.category === '配飾' || item.category === '配件') {
+      if (
+        !isPinned &&
+        isAutumnWinterAccessoryItem(item) &&
+        item.wardrobeBin !== 'summer' &&
+        (isSummerContext || (temp >= 18 && !finalHasOuter))
+      ) {
+        finalItems.splice(i, 1);
+        continue;
+      }
       const subKey = item.sub_category || (isHatItem(item) ? '帽款' : isAudioGearItem(item) ? '耳機／數碼裝備' : isTieOrScarfItem(item) ? '領呔／頸巾' : '眼鏡／飾物');
       if (seenAccSubs.has(subKey) && !isPinned) {
         finalItems.splice(i, 1);

@@ -16,6 +16,7 @@ import {
   KeyRound,
   Cpu,
   X,
+  Info,
 } from 'lucide-react';
 import {
   DEFAULT_GEMINI_MODEL,
@@ -84,6 +85,33 @@ export default function AiStylistPanel({
   ]);
 
   const chatListRef = useRef(null);
+  const summerRuleTipRef = useRef(null);
+  const [summerRuleTipPinned, setSummerRuleTipPinned] = useState(false);
+  const [summerRuleTipHovered, setSummerRuleTipHovered] = useState(false);
+  const showSummerRuleTip = summerRuleTipPinned || summerRuleTipHovered;
+  const isSummerRuleActive = seasonMode === 'summer' || (weather?.temp ?? 18) >= 27;
+
+  useEffect(() => {
+    if (!showSummerRuleTip) return undefined;
+    const handleOutside = (e) => {
+      if (summerRuleTipRef.current && !summerRuleTipRef.current.contains(e.target)) {
+        setSummerRuleTipPinned(false);
+        setSummerRuleTipHovered(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setSummerRuleTipPinned(false);
+        setSummerRuleTipHovered(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showSummerRuleTip]);
 
   const { knownModelIds, remainingPresets } = useMemo(() => {
     const fetchedIds = new Set((fetchedGeminiModels || []).map((m) => m.id));
@@ -589,17 +617,85 @@ export default function AiStylistPanel({
         </div>
 
         {/* 1.2 Hong Kong Summer & AC Indoor Mode Toggle Card */}
-        <div className="bg-white border border-[#E2DFD7] p-3 space-y-1.5">
+        <div className="relative bg-white border border-[#E2DFD7] p-3 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-[#18181B] flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold text-[#18181B] flex items-center gap-1.5 flex-wrap">
                 <span>❄️ 冷氣房／室內多</span>
-                {(seasonMode === 'summer' || (weather?.temp ?? 18) >= 27) && (
-                  <span className="px-1.5 py-0.2 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[9px] font-semibold text-[#7C4421]">
-                    ☀️ 夏日規則生效中
-                  </span>
-                )}
-              </p>
+                <span
+                  className={`px-1.5 py-0.5 border text-[9.5px] font-semibold whitespace-nowrap ${
+                    isSummerRuleActive
+                      ? 'bg-[#F4EAE2] border-[#9A5B32]/35 text-[#7C4421]'
+                      : 'bg-[#FAF9F6] border-[#E2DFD7] text-[#71717A]'
+                  }`}
+                >
+                  {isSummerRuleActive ? '☀️ 夏日規矩生效中' : '☀️ 夏日規矩'}
+                </span>
+
+                <div
+                  ref={summerRuleTipRef}
+                  onMouseEnter={() => setSummerRuleTipHovered(true)}
+                  onMouseLeave={() => setSummerRuleTipHovered(false)}
+                  className="inline-flex items-center"
+                >
+                  <button
+                    type="button"
+                    aria-label="查看夏日規矩說明"
+                    aria-expanded={showSummerRuleTip}
+                    onClick={() => setSummerRuleTipPinned((v) => !v)}
+                    title="點擊或懸停查看夏日規矩分類與篩選說明"
+                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full border transition-colors shrink-0 ${
+                      showSummerRuleTip
+                        ? 'bg-[#18181B] border-[#18181B] text-white'
+                        : 'bg-[#F4EAE2] border-[#9A5B32]/45 text-[#7C4421] hover:bg-[#9A5B32] hover:text-white'
+                    }`}
+                  >
+                    <Info className="w-3 h-3" />
+                  </button>
+
+                  {showSummerRuleTip && (
+                    <div
+                      role="tooltip"
+                      className="absolute inset-x-0 top-full mt-1.5 z-40 bg-[#18181B] text-white border border-[#9A5B32]/55 shadow-float p-3 text-left animate-editorial-in"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <p className="text-[11px] font-bold text-[#F4EAE2]">
+                          ☀️ 夏日規矩說明
+                        </p>
+                        <button
+                          type="button"
+                          aria-label="關閉夏日規矩說明"
+                          onClick={() => {
+                            setSummerRuleTipPinned(false);
+                            setSummerRuleTipHovered(false);
+                          }}
+                          className="text-[#A1A1AA] hover:text-white p-0.5"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <ul className="space-y-1.5 text-[10.5px] font-normal text-[#E4E4E7] leading-relaxed">
+                        <li>
+                          <span className="text-[#D8B296] font-semibold">• 生效條件：</span>
+                          切換至「☀️ 夏天衣櫃」或氣溫達 27°C 或以上時，「夏日規矩」自動生效。
+                        </li>
+                        <li>
+                          <span className="text-[#D8B296] font-semibold">• 衣櫃分類：</span>
+                          短袖上衣、短褲及涼鞋預設歸入「☀️ 夏天衣櫃」；長袖、外套、針織及冷帽（Beanie）、頸巾、手套等秋冬配飾預設歸入「❄️ 秋冬衣櫃」（一般長褲、鞋履及袋款四季通用）。
+                        </li>
+                        <li>
+                          <span className="text-[#D8B296] font-semibold">• AI 篩選：</span>
+                          夏日規矩下預設清爽單穿（開啟「冷氣房／室內多」會額外加一件薄長袖外搭），並自動排除秋冬外套及冷帽、頸巾等保暖配飾。
+                        </li>
+                        <li>
+                          <span className="text-[#D8B296] font-semibold">• 手動調整：</span>
+                          如需更改單品所屬衣櫃，請點擊單品進入「單品詳情頁」手動切換，變更會自動同步至 Supabase 雲端。
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
               <p className="text-[10px] text-[#71717A] leading-snug mt-0.5">
                 {isAcIndoorMode
                   ? '已開啟：夏日／≥27°C 會額外配搭薄長袖裇衫或輕薄外搭擋冷氣'
@@ -610,7 +706,7 @@ export default function AiStylistPanel({
               type="button"
               role="switch"
               aria-checked={isAcIndoorMode}
-              aria-label="切換冷氣房／室內多模式"
+              aria-label="切換冷氣房／室內多設定"
               onClick={onToggleAcIndoorMode}
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
                 isAcIndoorMode

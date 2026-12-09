@@ -9,6 +9,7 @@ import { ENV_GEMINI_API_KEY } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
 import {
   ensureItemsHaveSeasons,
+  resetItemsToDefaultWardrobeBins,
   VALID_SEASON_MODES,
   VALID_WARDROBE_BINS,
 } from './seasons';
@@ -147,6 +148,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     isAcIndoorMode: false,
     brandMigrationDone: true,
     taxonomyMigrationDone: true,
+    seasonalBinResetV1Done: true,
     pinnedItemIds: [],
     dismissedSeedNames: [],
     updatedAt: new Date().toISOString(),
@@ -196,9 +198,15 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
     }
 
     // Automatic 2-tier taxonomy migration (fills missing `sub_category` & splits legacy `配件` -> `袋款`/`配飾`)
-    const { items: finalItems, migratedCount: taxonomyMigratedCount } =
+    const { items: taxonomyItems, migratedCount: taxonomyMigratedCount } =
       migrateItemsTaxonomy(brandProcessedItems);
     const alreadyTaxonomyMigrated = Boolean(parsed.taxonomyMigrationDone);
+
+    // One-time seasonal bin reset (clears prior manual overrides & applies autumn/winter accessory rules)
+    const alreadySeasonalBinReset = Boolean(parsed.seasonalBinResetV1Done);
+    const finalItems = alreadySeasonalBinReset
+      ? taxonomyItems
+      : resetItemsToDefaultWardrobeBins(taxonomyItems);
 
     const hydrated = {
       ...defaults,
@@ -229,6 +237,7 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       isAcIndoorMode: Boolean(parsed.isAcIndoorMode),
       brandMigrationDone: true,
       taxonomyMigrationDone: true,
+      seasonalBinResetV1Done: true,
       pinnedItemIds: Array.isArray(parsed.pinnedItemIds)
         ? parsed.pinnedItemIds.map(String)
         : [],
@@ -239,6 +248,7 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       addedCount > 0 ||
       !alreadyBrandMigrated ||
       !alreadyTaxonomyMigrated ||
+      !alreadySeasonalBinReset ||
       taxonomyMigratedCount > 0
     ) {
       saveAppData(hydrated, profileId);
@@ -307,6 +317,7 @@ export function exportBackupJson(data, profileMeta = null) {
       isAcIndoorMode: Boolean(data.isAcIndoorMode),
       brandMigrationDone: Boolean(data.brandMigrationDone),
       taxonomyMigrationDone: Boolean(data.taxonomyMigrationDone),
+      seasonalBinResetV1Done: Boolean(data.seasonalBinResetV1Done),
       pinnedItemIds: Array.isArray(data.pinnedItemIds) ? data.pinnedItemIds : [],
       dismissedSeedNames: Array.isArray(data.dismissedSeedNames)
         ? data.dismissedSeedNames
@@ -393,6 +404,8 @@ export function parseBackupJson(rawText) {
     brandMigrationDone:
       typeof source.brandMigrationDone === 'boolean' ? source.brandMigrationDone : true,
     taxonomyMigrationDone: true,
+    seasonalBinResetV1Done:
+      typeof source.seasonalBinResetV1Done === 'boolean' ? source.seasonalBinResetV1Done : true,
     pinnedItemIds: Array.isArray(source.pinnedItemIds)
       ? source.pinnedItemIds.map(String)
       : [],
