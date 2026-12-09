@@ -365,6 +365,8 @@ export function parseBackupJson(rawText) {
         productUrl: String(item.productUrl || ''),
         mainImage: String(item.mainImage || ''),
         ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
+        ...(item.backImage ? { backImage: String(item.backImage) } : {}),
+        ...(item.backOriginalImage ? { backOriginalImage: String(item.backOriginalImage) } : {}),
         inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
         ...(item.collarAnchor &&
         typeof item.collarAnchor.x === 'number' &&

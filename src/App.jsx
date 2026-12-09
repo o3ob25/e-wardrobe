@@ -205,10 +205,10 @@ export default function App() {
         {selectorToast && (
           <div
             role="status"
-            className={`fixed bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border animate-editorial-in max-w-[92vw] text-center ${
+            className={`fixed bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border backdrop-blur-sm pointer-events-none select-none animate-editorial-in max-w-[92vw] text-center ${
               selectorToast.type === 'error'
-                ? 'bg-red-700 text-white border-red-900'
-                : 'bg-[#18181B] text-white border-[#9A5B32]/60'
+                ? 'bg-red-700/50 text-white border-red-900/50'
+                : 'bg-[#18181B]/50 text-white border-[#9A5B32]/50'
             }`}
           >
             {selectorToast.message}
@@ -458,6 +458,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             mainImage: ci.mainImage || localMatch.mainImage || '',
             ...(ci.originalImage || localMatch.originalImage
               ? { originalImage: ci.originalImage || localMatch.originalImage }
+              : {}),
+            ...(ci.backImage || localMatch.backImage
+              ? { backImage: ci.backImage || localMatch.backImage }
+              : {}),
+            ...(ci.backOriginalImage || localMatch.backOriginalImage
+              ? { backOriginalImage: ci.backOriginalImage || localMatch.backOriginalImage }
               : {}),
             inspoImages:
               ci.inspoImages?.length > 0
@@ -1680,10 +1686,10 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-16 md:bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border animate-editorial-in max-w-[92vw] text-center ${
+          className={`fixed bottom-16 md:bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border backdrop-blur-sm pointer-events-none select-none animate-editorial-in max-w-[92vw] text-center ${
             toast.type === 'error'
-              ? 'bg-red-700 text-white border-red-900'
-              : 'bg-[#18181B] text-white border-[#9A5B32]/60'
+              ? 'bg-red-700/50 text-white border-red-900/50'
+              : 'bg-[#18181B]/50 text-white border-[#9A5B32]/50'
           }`}
         >
           {toast.message}

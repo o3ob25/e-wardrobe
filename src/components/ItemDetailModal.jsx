@@ -11,6 +11,11 @@ import {
   ZoomIn,
   Crosshair,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeftRight,
+  Link2,
+  ClipboardPaste,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import {
@@ -92,6 +97,11 @@ export default function ItemDetailModal({
   const [originalImage, setOriginalImage] = useState(
     item.originalImage || item.mainImage || ''
   );
+  const [backImage, setBackImage] = useState(item.backImage || '');
+  const [backOriginalImage, setBackOriginalImage] = useState(
+    item.backOriginalImage || item.backImage || ''
+  );
+  const [backUrlInput, setBackUrlInput] = useState('');
   const [inspoImages, setInspoImages] = useState(item.inspoImages || []);
   const [collarAnchor, setCollarAnchor] = useState(item.collarAnchor || null);
   const [shoulderWidthRatio, setShoulderWidthRatio] = useState(item.shoulderWidthRatio || null);
@@ -101,17 +111,26 @@ export default function ItemDetailModal({
   const [bgProgressText, setBgProgressText] = useState('');
   const [mainImageNote, setMainImageNote] = useState('');
   const [mainImageError, setMainImageError] = useState('');
+  const [processingBack, setProcessingBack] = useState(false);
+  const [backBgProgressText, setBackBgProgressText] = useState('');
+  const [backImageNote, setBackImageNote] = useState('');
+  const [backImageError, setBackImageError] = useState('');
   const [processingInspo, setProcessingInspo] = useState(false);
   const [lightboxImg, setLightboxImg] = useState(null);
-  const [showCropModal, setShowCropModal] = useState(false);
+  const [cropTarget, setCropTarget] = useState(null);
+  const [pasteTarget, setPasteTarget] = useState(item.mainImage ? 'inspo' : 'main');
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const mainInputRef = useRef(null);
+  const backInputRef = useRef(null);
   const inspoInputRef = useRef(null);
   const categoryRef = useRef(category);
   const rawMainSourceRef = useRef(null);
+  const rawBackSourceRef = useRef(null);
   const handledPasteRef = useRef(new WeakSet());
   const processingLockRef = useRef(false);
+  const backProcessingLockRef = useRef(false);
   const editSnapshotRef = useRef(null);
 
   const subCategoryOptions = getSubCategoriesForMain(category);
@@ -133,13 +152,20 @@ export default function ItemDetailModal({
     setProductUrl(src.productUrl || '');
     setMainImage(src.mainImage || '');
     setOriginalImage(src.originalImage || src.mainImage || '');
+    setBackImage(src.backImage || '');
+    setBackOriginalImage(src.backOriginalImage || src.backImage || '');
+    setBackUrlInput('');
     setInspoImages(src.inspoImages || []);
     setCollarAnchor(src.collarAnchor || null);
     setShoulderWidthRatio(src.shoulderWidthRatio || null);
     setMainImageNote('');
     setMainImageError('');
+    setBackImageNote('');
+    setBackImageError('');
+    setActiveImageIndex(0);
     setConfirmDelete(false);
     rawMainSourceRef.current = null;
+    rawBackSourceRef.current = null;
   }, []);
 
   // Reset to View Mode cleanly whenever a different garment is opened
@@ -147,8 +173,16 @@ export default function ItemDetailModal({
     setIsEditing(false);
     editSnapshotRef.current = null;
     syncFormFromSource(item);
+    setPasteTarget(item.mainImage ? 'inspo' : 'main');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
+
+  // Keep activeImageIndex valid if backImage is removed
+  useEffect(() => {
+    if (!mainImage || !backImage) {
+      setActiveImageIndex(0);
+    }
+  }, [mainImage, backImage]);
 
   // Keep wardrobeBin & seasons synced when toggled directly from Read-Only View Mode
   useEffect(() => {
@@ -181,6 +215,8 @@ export default function ItemDetailModal({
       productUrl,
       mainImage,
       originalImage,
+      backImage,
+      backOriginalImage,
       inspoImages: [...inspoImages],
       collarAnchor,
       shoulderWidthRatio,
@@ -188,6 +224,10 @@ export default function ItemDetailModal({
     setConfirmDelete(false);
     setMainImageNote('');
     setMainImageError('');
+    setBackImageNote('');
+    setBackImageError('');
+    // Protect existing main image by defaulting clipboard paste target to Inspo photos
+    setPasteTarget(mainImage ? 'inspo' : 'main');
     setIsEditing(true);
   };
 
@@ -198,35 +238,46 @@ export default function ItemDetailModal({
     if (
       editSnapshotRef.current &&
       (editSnapshotRef.current.mainImage !== mainImage ||
-        editSnapshotRef.current.originalImage !== originalImage)
+        editSnapshotRef.current.originalImage !== originalImage ||
+        (editSnapshotRef.current.backImage || '') !== backImage ||
+        (editSnapshotRef.current.backOriginalImage || '') !== backOriginalImage)
     ) {
       onPatchItem?.(item.id, {
         mainImage: editSnapshotRef.current.mainImage,
         originalImage: editSnapshotRef.current.originalImage,
+        backImage: editSnapshotRef.current.backImage || '',
+        backOriginalImage: editSnapshotRef.current.backOriginalImage || '',
       });
     }
     editSnapshotRef.current = null;
-    setShowCropModal(false);
+    setCropTarget(null);
     setIsEditing(false);
-  }, [item, mainImage, onPatchItem, originalImage, syncFormFromSource]);
+  }, [backImage, backOriginalImage, item, mainImage, onPatchItem, originalImage, syncFormFromSource]);
 
-  // Escape key behavior: Lightbox -> Crop -> Cancel Edit -> Close Modal
+  // Escape & ArrowLeft/ArrowRight key behavior
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key !== 'Escape') return;
-      if (lightboxImg) {
-        setLightboxImg(null);
-      } else if (showCropModal) {
-        setShowCropModal(false);
-      } else if (isEditing) {
-        handleCancelEdit();
-      } else {
-        onClose?.();
+      if (e.key === 'Escape') {
+        if (lightboxImg) {
+          setLightboxImg(null);
+        } else if (cropTarget) {
+          setCropTarget(null);
+        } else if (isEditing) {
+          handleCancelEdit();
+        } else {
+          onClose?.();
+        }
+        return;
+      }
+      if (!isEditing && !lightboxImg && mainImage && backImage) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleCancelEdit, isEditing, lightboxImg, onClose, showCropModal]);
+  }, [backImage, cropTarget, handleCancelEdit, isEditing, lightboxImg, mainImage, onClose]);
 
   const handleCategoryChange = (nextMain) => {
     setCategory(nextMain);
@@ -309,6 +360,7 @@ export default function ItemDetailModal({
 
         setOriginalImage(dataUrl);
         setMainImage(dataUrl);
+        setPasteTarget('inspo');
         setMainImageNote('🖼️ 已更新為完整原圖；如需透明底可點下方「✂️ 去背」或「📐 剪裁／放大」');
         onNotify('🖼️ 已更新為主圖（保留完整原圖）');
         onPatchItem?.(item.id, { mainImage: dataUrl, originalImage: dataUrl });
@@ -408,10 +460,114 @@ export default function ItemDetailModal({
     onNotify('🖼️ 已還原為未去背的完整原圖！');
   }, [item.id, onNotify, onPatchItem, originalImage]);
 
-  // Apply crop
+  // Apply crop (supports both 'main' and 'back')
   const handleApplyCrop = useCallback(
     async ({ mode, dataUrl: croppedDataUrl, blob: croppedBlob, trimmed }) => {
-      setShowCropModal(false);
+      const target = cropTarget || 'main';
+      setCropTarget(null);
+
+      if (target === 'back') {
+        rawBackSourceRef.current = croppedBlob;
+        setBackOriginalImage(croppedDataUrl);
+        setBackImage(croppedDataUrl);
+        setBackImageError('');
+
+        if (mode === 'cropOnly') {
+          onPatchItem?.(item.id, {
+            backImage: croppedDataUrl,
+            backOriginalImage: croppedDataUrl,
+          });
+
+          if (isSupabaseConfigured) {
+            setProcessingBack(true);
+            setBackBgProgressText('正在上載剪裁後背面圖至雲端...');
+            try {
+              const up = await uploadDataUrlToSupabaseStorage(
+                croppedDataUrl,
+                `back-orig-cropped-${item.id}`,
+                profileId
+              );
+              const finalUrl = up.uploaded && up.url ? up.url : croppedDataUrl;
+              setBackOriginalImage(finalUrl);
+              setBackImage(finalUrl);
+              onPatchItem?.(item.id, { backImage: finalUrl, backOriginalImage: finalUrl });
+              setBackImageNote('📐 背面圖已套用剪裁並更新為最新原圖');
+              onNotify(
+                up.uploaded
+                  ? '📐 背面圖已套用剪裁並同步更新至 Supabase 雲端！'
+                  : '📐 背面圖已套用剪裁！'
+              );
+            } finally {
+              setProcessingBack(false);
+              setBackBgProgressText('');
+            }
+          } else {
+            setBackImageNote('📐 背面圖已套用剪裁並更新為最新原圖');
+            onNotify(
+              trimmed
+                ? '📐 背面圖已套用剪裁並自動裁走多餘白邊！'
+                : '📐 背面圖已套用剪裁並更新為第 2 張相！'
+            );
+          }
+          return;
+        }
+
+        if (backProcessingLockRef.current) return;
+        backProcessingLockRef.current = true;
+        setProcessingBack(true);
+        setBackBgProgressText('去背中... 對剪裁後的背面圖執行 AI 透明去背');
+
+        let storedBackOrig = croppedDataUrl;
+        try {
+          if (isSupabaseConfigured) {
+            const origUp = await uploadDataUrlToSupabaseStorage(
+              croppedDataUrl,
+              `back-orig-cropped-${item.id}`,
+              profileId
+            );
+            if (origUp.uploaded && origUp.url) {
+              storedBackOrig = origUp.url;
+              setBackOriginalImage(storedBackOrig);
+            }
+          }
+
+          const bgRes = await removeBackgroundWithImgly(croppedBlob, {
+            autoTrim: true,
+            onProgress: (msg) => setBackBgProgressText(msg),
+          });
+          let finalUrl = bgRes.dataUrl;
+          setBackImage(finalUrl);
+          onPatchItem?.(item.id, { backImage: finalUrl, backOriginalImage: storedBackOrig });
+
+          if (isSupabaseConfigured) {
+            setBackBgProgressText('正在上載背面透明底 PNG 至 Supabase 雲端...');
+            const up = await uploadDataUrlToSupabaseStorage(
+              finalUrl,
+              `back-cutout-cropped-${item.id}`,
+              profileId
+            );
+            if (up.uploaded && up.url) {
+              finalUrl = up.url;
+              setBackImage(finalUrl);
+              onPatchItem?.(item.id, { backImage: finalUrl, backOriginalImage: storedBackOrig });
+            }
+          }
+
+          setBackImageNote('✅ 背面圖已完成剪裁與 AI 去背（可隨時按「🖼️ 還原原圖」）');
+          onNotify('✂️ 背面圖已完成剪裁並去背為透明底 PNG！');
+        } catch (err) {
+          const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗';
+          setBackImageError(`已套用剪裁，但去背失敗：${errMsg}`);
+          onPatchItem?.(item.id, { backImage: croppedDataUrl, backOriginalImage: storedBackOrig });
+          onNotify(`⚠️ 背面圖剪裁已套用，但去背失敗：${errMsg}`, 'error');
+        } finally {
+          backProcessingLockRef.current = false;
+          setProcessingBack(false);
+          setBackBgProgressText('');
+        }
+        return;
+      }
+
       rawMainSourceRef.current = croppedBlob;
       setOriginalImage(croppedDataUrl);
       setMainImage(croppedDataUrl);
@@ -528,22 +684,275 @@ export default function ItemDetailModal({
         setBgProgressText('');
       }
     },
-    [geminiApiKey, geminiModel, item.id, onNotify, onPatchItem, profileId]
+    [cropTarget, geminiApiKey, geminiModel, item.id, onNotify, onPatchItem, profileId]
   );
 
-  // Only accept Ctrl+V image paste while in Edit Mode (prevents accidental overwrite in View Mode!)
+  // Back image upload / paste / URL loader (Edit Mode)
+  const handleProcessBackSource = useCallback(
+    async (src) => {
+      if (!src || backProcessingLockRef.current) return;
+      backProcessingLockRef.current = true;
+      setProcessingBack(true);
+      setBackImageError('');
+      setBackImageNote('');
+      setBackBgProgressText('正在載入第 2 張相（背面圖）...');
+
+      const isHttpUrl = typeof src === 'string' && /^https?:\/\//i.test(src.trim());
+
+      try {
+        if (isHttpUrl) {
+          const cleanUrl = src.trim();
+          try {
+            const { dataUrl } = await processMainGarmentImage(cleanUrl, {
+              removeBackground: false,
+              autoTrim: false,
+              maxSize: 960,
+            });
+            rawBackSourceRef.current = null;
+            setBackOriginalImage(dataUrl);
+            setBackImage(dataUrl);
+            setBackImageNote('🖼️ 已載入背面圖連結；可點擊「✂️ 去背」或「📐 剪裁／放大」');
+            onPatchItem?.(item.id, { backImage: dataUrl, backOriginalImage: dataUrl });
+            if (isSupabaseConfigured) {
+              uploadDataUrlToSupabaseStorage(dataUrl, `back-orig-${item.id}`, profileId).then(
+                (res) => {
+                  if (res.uploaded && res.url) {
+                    setBackOriginalImage((prev) => (prev === dataUrl ? res.url : prev));
+                    setBackImage((prev) => (prev === dataUrl ? res.url : prev));
+                    onPatchItem?.(item.id, { backImage: res.url, backOriginalImage: res.url });
+                  }
+                }
+              );
+            }
+          } catch {
+            await new Promise((resolve, reject) => {
+              const testImg = new Image();
+              testImg.onload = () => resolve();
+              testImg.onerror = () => reject(new Error('無法載入該圖片連結，請確認網址有效'));
+              testImg.src = cleanUrl;
+            });
+            rawBackSourceRef.current = null;
+            setBackOriginalImage(cleanUrl);
+            setBackImage(cleanUrl);
+            onPatchItem?.(item.id, { backImage: cleanUrl, backOriginalImage: cleanUrl });
+            setBackImageNote('🔗 已載入外部背面圖連結（若需瀏覽器去背／剪裁，建議改用截圖貼上或上載檔案）');
+          }
+          onNotify('🖼️ 已更新第 2 張相（背面圖）！');
+          return;
+        }
+
+        rawBackSourceRef.current = src;
+        const { dataUrl } = await processMainGarmentImage(src, {
+          removeBackground: false,
+          autoTrim: false,
+          maxSize: 960,
+        });
+        setBackOriginalImage(dataUrl);
+        setBackImage(dataUrl);
+        setBackImageNote('🖼️ 已載入背面完整原圖；如需透明底可點「✂️ 去背」或「📐 剪裁／放大」');
+        onNotify('🖼️ 已更新第 2 張相（背面圖）！');
+        onPatchItem?.(item.id, { backImage: dataUrl, backOriginalImage: dataUrl });
+
+        if (isSupabaseConfigured) {
+          uploadDataUrlToSupabaseStorage(dataUrl, `back-orig-${item.id}`, profileId).then((res) => {
+            if (res.uploaded && res.url) {
+              setBackOriginalImage((prev) => (prev === dataUrl ? res.url : prev));
+              setBackImage((prev) => (prev === dataUrl ? res.url : prev));
+              onPatchItem?.(item.id, { backImage: res.url, backOriginalImage: res.url });
+            }
+          });
+        }
+      } catch (err) {
+        const errMsg = err?.message || '未知錯誤，請檢查圖片格式或連結';
+        setBackImageError(`載入背面圖失敗：${errMsg}`);
+        onNotify(`⚠️ 載入背面圖失敗：${errMsg}`, 'error');
+      } finally {
+        backProcessingLockRef.current = false;
+        setProcessingBack(false);
+        setBackBgProgressText('');
+      }
+    },
+    [item.id, onNotify, onPatchItem, profileId]
+  );
+
+  const handleBackRemoveBg = useCallback(async () => {
+    const source = rawBackSourceRef.current || backOriginalImage || backImage;
+    if (!source || backProcessingLockRef.current) return;
+    backProcessingLockRef.current = true;
+    setProcessingBack(true);
+    setBackImageError('');
+    setBackBgProgressText('去背中... 準備背面圖片與 AI 去背引擎');
+
+    const preservedBackOrig = backOriginalImage || backImage;
+    if (!backOriginalImage && backImage) {
+      setBackOriginalImage(backImage);
+    }
+
+    try {
+      const { dataUrl, trimmed } = await removeBackgroundWithImgly(source, {
+        autoTrim: true,
+        onProgress: (msg) => setBackBgProgressText(msg),
+      });
+      setBackImage(dataUrl);
+      setBackImageNote(
+        trimmed
+          ? '✅ 背面圖去背成功，已轉成透明底 PNG（可按「🖼️ 還原原圖」）'
+          : '✅ 背面圖去背成功，已轉成透明底 PNG'
+      );
+      onNotify('✂️ 背面圖去背成功，已轉成透明底 PNG！');
+      onPatchItem?.(item.id, { backImage: dataUrl, backOriginalImage: preservedBackOrig });
+
+      if (isSupabaseConfigured) {
+        uploadDataUrlToSupabaseStorage(dataUrl, `back-cutout-${item.id}`, profileId).then((res) => {
+          if (res.uploaded && res.url) {
+            setBackImage((prev) => (prev === dataUrl ? res.url : prev));
+            onPatchItem?.(item.id, { backImage: res.url, backOriginalImage: preservedBackOrig });
+          }
+        });
+      }
+    } catch (err) {
+      const errMsg = err?.message || '瀏覽器端 AI 去背執行失敗';
+      setBackImageError(`背面圖去背失敗：${errMsg}`);
+      onNotify(`⚠️ 背面圖去背失敗：${errMsg}`, 'error');
+    } finally {
+      backProcessingLockRef.current = false;
+      setProcessingBack(false);
+      setBackBgProgressText('');
+    }
+  }, [backImage, backOriginalImage, item.id, onNotify, onPatchItem, profileId]);
+
+  const handleBackRestoreOriginal = useCallback(() => {
+    if (!backOriginalImage || backProcessingLockRef.current) return;
+    setBackImage(backOriginalImage);
+    setBackImageError('');
+    setBackImageNote('🖼️ 背面圖已還原為未去背的完整原圖');
+    onPatchItem?.(item.id, { backImage: backOriginalImage, backOriginalImage });
+    onNotify('🖼️ 背面圖已還原為完整原圖！');
+  }, [backOriginalImage, item.id, onNotify, onPatchItem]);
+
+  const handleBackUrlLoad = async () => {
+    const url = backUrlInput.trim();
+    if (!url) {
+      onNotify('請先貼上背面圖圖片連結', 'error');
+      return;
+    }
+    await handleProcessBackSource(url);
+    setBackUrlInput('');
+  };
+
+  const handleSwapFrontBack = () => {
+    if (!mainImage && !backImage) return;
+    const prevMain = mainImage;
+    const prevOrig = originalImage;
+    const prevRawMain = rawMainSourceRef.current;
+
+    const nextMain = backImage;
+    const nextOrig = backOriginalImage || backImage;
+    const nextBack = prevMain;
+    const nextBackOrig = prevOrig || prevMain;
+
+    setMainImage(nextMain);
+    setOriginalImage(nextOrig);
+    rawMainSourceRef.current = rawBackSourceRef.current;
+
+    setBackImage(nextBack);
+    setBackOriginalImage(nextBackOrig);
+    rawBackSourceRef.current = prevRawMain;
+
+    setCollarAnchor(null);
+    setShoulderWidthRatio(null);
+    setMainImageError('');
+    setBackImageError('');
+    onPatchItem?.(item.id, {
+      mainImage: nextMain,
+      originalImage: nextOrig,
+      backImage: nextBack,
+      backOriginalImage: nextBackOrig,
+    });
+    onNotify('⇄ 已對調正面主圖與第 2 張相（背面圖）！');
+  };
+
+  // Unified Inspo image upload / paste processor (uploads to Supabase Storage if connected)
+  const handleAddInspoBlobs = useCallback(
+    async (files, { fromPaste = false } = {}) => {
+      if (!files || files.length === 0) return;
+      setProcessingInspo(true);
+      try {
+        const processed = [];
+        for (const f of files) {
+          const dataUrl = await processInspoImage(f);
+          processed.push(dataUrl);
+        }
+        setInspoImages((prev) => [...prev, ...processed]);
+        onNotify(
+          fromPaste
+            ? '✨ 已直接貼上真人實穿圖／實拍參考圖（原有單品主圖不受影響）'
+            : `已加入 ${processed.length} 張買家上身實拍圖（保留原圖不去背）`
+        );
+
+        if (isSupabaseConfigured) {
+          const batchTs = Date.now();
+          processed.forEach((localDataUrl, idx) => {
+            uploadDataUrlToSupabaseStorage(
+              localDataUrl,
+              `inspo-${item.id}-${batchTs}-${idx}`,
+              profileId
+            ).then((res) => {
+              if (res.uploaded && res.url) {
+                setInspoImages((prev) =>
+                  prev.map((img) => (img === localDataUrl ? res.url : img))
+                );
+              }
+            });
+          });
+        }
+      } catch {
+        onNotify(fromPaste ? '貼上實穿參考圖失敗' : '參考圖上載失敗', 'error');
+      } finally {
+        setProcessingInspo(false);
+      }
+    },
+    [item.id, onNotify, profileId]
+  );
+
+  // Edit-Mode Clipboard Paste handler: protects existing mainImage by routing default Cmd+V/Ctrl+V to Inspo photos
   const handlePasteEvent = useCallback(
     (e) => {
-      if (!isEditing || showCropModal) return;
+      if (!isEditing || cropTarget || lightboxImg) return;
+      const activeEl = document.activeElement;
+      const activeTag = activeEl?.tagName;
+      if (
+        activeTag === 'TEXTAREA' ||
+        (activeTag === 'INPUT' && activeEl.type !== 'file')
+      ) {
+        return;
+      }
+
       const nativeEvt = e?.nativeEvent || e;
       if (nativeEvt && handledPasteRef.current.has(nativeEvt)) return;
       const blob = extractImageBlobFromClipboard(e);
       if (!blob) return;
+
       if (nativeEvt) handledPasteRef.current.add(nativeEvt);
       e.preventDefault();
-      handleProcessMainBlob(blob);
+
+      if (pasteTarget === 'back') {
+        handleProcessBackSource(blob);
+      } else if (pasteTarget === 'main') {
+        handleProcessMainBlob(blob);
+      } else {
+        handleAddInspoBlobs([blob], { fromPaste: true });
+      }
     },
-    [handleProcessMainBlob, isEditing, showCropModal]
+    [
+      cropTarget,
+      handleAddInspoBlobs,
+      handleProcessBackSource,
+      handleProcessMainBlob,
+      isEditing,
+      lightboxImg,
+      pasteTarget,
+    ]
   );
 
   useEffect(() => {
@@ -559,24 +968,18 @@ export default function ItemDetailModal({
     e.target.value = '';
   };
 
+  const handleBackImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await handleProcessBackSource(file);
+    e.target.value = '';
+  };
+
   const handleInspoUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    setProcessingInspo(true);
-    try {
-      const processed = [];
-      for (const f of files) {
-        const dataUrl = await processInspoImage(f);
-        processed.push(dataUrl);
-      }
-      setInspoImages((prev) => [...prev, ...processed]);
-      onNotify(`已加入 ${processed.length} 張買家上身實拍圖（保留原圖不去背）`);
-    } catch {
-      onNotify('參考圖上載失敗', 'error');
-    } finally {
-      setProcessingInspo(false);
-      e.target.value = '';
-    }
+    await handleAddInspoBlobs(files, { fromPaste: false });
+    e.target.value = '';
   };
 
   const handleSave = (e) => {
@@ -612,6 +1015,10 @@ export default function ItemDetailModal({
       ...(originalImage || mainImage
         ? { originalImage: originalImage || mainImage }
         : { originalImage: '' }),
+      backImage,
+      ...(backOriginalImage || backImage
+        ? { backOriginalImage: backOriginalImage || backImage }
+        : { backOriginalImage: '' }),
       inspoImages,
       ...(collarAnchor ? { collarAnchor } : {}),
       ...(shoulderWidthRatio ? { shoulderWidthRatio } : {}),
@@ -662,6 +1069,13 @@ export default function ItemDetailModal({
     tags: parsedTags,
   };
 
+  const hasDualImages = Boolean(mainImage && backImage);
+  const displayedImage = hasDualImages
+    ? activeImageIndex === 1
+      ? backImage
+      : mainImage
+    : mainImage || backImage || '';
+
   const handleAddThisToCanvas = () => {
     onAddToCanvas({
       ...item,
@@ -678,6 +1092,8 @@ export default function ItemDetailModal({
       productUrl: productUrl.trim(),
       mainImage,
       originalImage,
+      backImage,
+      backOriginalImage,
       inspoImages,
     });
     onClose();
@@ -748,20 +1164,63 @@ export default function ItemDetailModal({
               {/* Desktop Body: Spacious 2-column grid (Left Cutout + Single Search/Link CTA | Right Clean Vertical Metadata) */}
               <div className="overflow-y-auto p-5 space-y-5">
                 <div className="grid grid-cols-12 gap-5">
-                  {/* Left Image Column (Read-Only: Large Checkerboard Cutout + Single CTA) */}
+                  {/* Left Image Column (Read-Only: Strict Single Photo at a Time + Switcher only when 2 images exist) */}
                   <div className="col-span-5 space-y-2.5">
                     <div
                       className="aspect-square border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden"
-                      style={mainImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
+                      style={displayedImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
                     >
-                      {mainImage ? (
+                      {displayedImage ? (
                         <img
-                          src={mainImage}
-                          alt={name || item.name}
+                          src={displayedImage}
+                          alt={
+                            hasDualImages
+                              ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
+                              : name || item.name
+                          }
                           className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
                         />
                       ) : (
                         <GarmentIllustration item={draftPreview} className="w-4/5 h-4/5" />
+                      )}
+
+                      {hasDualImages && (
+                        <>
+                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-[#18181B]/75 backdrop-blur-sm text-white font-mono text-[10px] font-semibold tracking-wide select-none">
+                            {activeImageIndex === 1 ? '背面 (2/2)' : '正面 (1/2)'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            aria-label="上一張相片"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#E2DFD7] shadow-sm flex items-center justify-center transition-colors"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            aria-label="下一張相片"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#E2DFD7] shadow-sm flex items-center justify-center transition-colors"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/85 border border-[#E2DFD7]/80">
+                            {[0, 1].map((idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setActiveImageIndex(idx)}
+                                aria-label={idx === 0 ? '檢視正面相片' : '檢視背面相片'}
+                                className={`h-1.5 rounded-full transition-all ${
+                                  activeImageIndex === idx
+                                    ? 'w-3.5 bg-[#9A5B32]'
+                                    : 'w-1.5 bg-[#D8D4CB] hover:bg-[#71717A]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </>
                       )}
                     </div>
 
@@ -941,20 +1400,69 @@ export default function ItemDetailModal({
 
               {/* Compact Mobile Content Body (Designed to fit 100% on iPhone screen without scrolling) */}
               <div className="p-3.5 space-y-3 overflow-y-auto">
-                {/* 1. Top Left-Thumbnail (108×108) + Right Summary */}
+                {/* 1. Top Left-Thumbnail (108×108, strict single photo + compact switcher if dual) + Right Summary */}
                 <div className="flex items-start gap-3">
-                  <div
-                    className="w-[108px] h-[108px] shrink-0 rounded-lg border border-[#E2DFD7] flex items-center justify-center p-1.5 overflow-hidden"
-                    style={mainImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
-                  >
-                    {mainImage ? (
-                      <img
-                        src={mainImage}
-                        alt={name || item.name}
-                        className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
-                      />
-                    ) : (
-                      <GarmentIllustration item={draftPreview} className="w-4/5 h-4/5" />
+                  <div className="w-[108px] shrink-0 space-y-1">
+                    <div
+                      className="w-[108px] h-[108px] relative rounded-lg border border-[#E2DFD7] flex items-center justify-center p-1.5 overflow-hidden"
+                      style={
+                        displayedImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }
+                      }
+                    >
+                      {displayedImage ? (
+                        <img
+                          src={displayedImage}
+                          alt={
+                            hasDualImages
+                              ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
+                              : name || item.name
+                          }
+                          className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
+                        />
+                      ) : (
+                        <GarmentIllustration item={draftPreview} className="w-4/5 h-4/5" />
+                      )}
+
+                      {hasDualImages && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            aria-label="上一張相片"
+                            className="absolute left-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/90 text-[#18181B] border border-[#E2DFD7] flex items-center justify-center shadow-sm"
+                          >
+                            <ChevronLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            aria-label="下一張相片"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/90 text-[#18181B] border border-[#E2DFD7] flex items-center justify-center shadow-sm"
+                          >
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                          <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/85">
+                            {[0, 1].map((idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setActiveImageIndex(idx)}
+                                aria-label={idx === 0 ? '檢視正面相片' : '檢視背面相片'}
+                                className={`h-1 rounded-full transition-all ${
+                                  activeImageIndex === idx
+                                    ? 'w-2.5 bg-[#9A5B32]'
+                                    : 'w-1 bg-[#D8D4CB]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    {hasDualImages && (
+                      <p className="text-center font-mono text-[9.5px] font-semibold text-[#52525B]">
+                        {activeImageIndex === 1 ? '背面 (2/2)' : '正面 (1/2)'}
+                      </p>
                     )}
                   </div>
 
@@ -1133,12 +1641,29 @@ export default function ItemDetailModal({
             <form onSubmit={handleSave} className="overflow-y-auto p-4 sm:p-5 space-y-5">
               {/* Top Grid: Main Image Tools + Editable Metadata */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-                {/* Left Image Column */}
+                {/* Left Image Column: Main Photo (Protected when populated) + Back Photo (2nd photo) */}
                 <div className="md:col-span-5 space-y-2.5">
                   <div
-                    className="aspect-square border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden"
+                    tabIndex={0}
+                    onClick={() => setPasteTarget('main')}
+                    onFocus={() => setPasteTarget('main')}
+                    className={`aspect-square border relative flex items-center justify-center p-4 overflow-hidden cursor-pointer transition-all outline-none ${
+                      pasteTarget === 'main'
+                        ? 'border-[#9A5B32] ring-2 ring-[#9A5B32]/25'
+                        : 'border-[#E2DFD7] hover:border-[#18181B]/40'
+                    }`}
                     style={mainImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
                   >
+                    <span
+                      className={`absolute top-2 left-2 z-10 px-1.5 py-0.5 text-[9.5px] font-mono border ${
+                        pasteTarget === 'main'
+                          ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                          : 'bg-white/90 text-[#52525B] border-[#E2DFD7]'
+                      }`}
+                    >
+                      正面主圖{pasteTarget === 'main' ? ' · 貼圖目標' : ' · 已鎖保護'}
+                    </span>
+
                     {mainImage ? (
                       <>
                         <img
@@ -1149,7 +1674,8 @@ export default function ItemDetailModal({
                         {!processingMain && (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               rawMainSourceRef.current = null;
                               setMainImage('');
                               setOriginalImage('');
@@ -1218,12 +1744,15 @@ export default function ItemDetailModal({
                   <div className="space-y-1.5">
                     <button
                       type="button"
-                      onClick={() => mainInputRef.current?.click()}
+                      onClick={() => {
+                        setPasteTarget('main');
+                        mainInputRef.current?.click();
+                      }}
                       disabled={processingMain || visionLoading}
                       className="w-full py-2 px-2.5 bg-white border border-[#18181B] hover:bg-[#18181B] hover:text-white disabled:opacity-50 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5 shrink-0" />
-                      <span>{mainImage ? '更換主圖' : '上載／Ctrl+V'}</span>
+                      <span>{mainImage ? '更換主圖' : '上載主圖'}</span>
                     </button>
 
                     {mainImage && (
@@ -1243,7 +1772,7 @@ export default function ItemDetailModal({
 
                           <button
                             type="button"
-                            onClick={() => setShowCropModal(true)}
+                            onClick={() => setCropTarget('main')}
                             disabled={processingMain || visionLoading}
                             title="基於最新原圖自由框選單件衣物、縮放微調位置並裁切"
                             className="py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#18181B]/30 hover:border-[#9A5B32] text-xs font-semibold transition-colors whitespace-nowrap"
@@ -1299,6 +1828,206 @@ export default function ItemDetailModal({
                   {mainImageNote && (
                     <p className="text-[10.5px] text-[#9A5B32] leading-snug">{mainImageNote}</p>
                   )}
+
+                  {/* Optional 2nd Photo / Back Image Section */}
+                  <div
+                    tabIndex={0}
+                    onClick={() => setPasteTarget('back')}
+                    onFocus={() => setPasteTarget('back')}
+                    className={`bg-white border p-2.5 space-y-2 transition-all cursor-pointer outline-none ${
+                      pasteTarget === 'back'
+                        ? 'border-[#9A5B32] ring-2 ring-[#9A5B32]/25'
+                        : 'border-[#E2DFD7] hover:border-[#18181B]/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold text-[#18181B]">
+                        第 2 張相／背面圖（選填）
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {pasteTarget === 'back' && (
+                          <span className="px-1.5 py-0.5 bg-[#9A5B32] text-white font-mono text-[9px]">
+                            🎯 貼圖目標
+                          </span>
+                        )}
+                        {(mainImage || backImage) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSwapFrontBack();
+                            }}
+                            disabled={processingMain || processingBack}
+                            title="一鍵對調正面主圖與背面圖"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#D8D4CB] text-[10px] font-semibold text-[#18181B] transition-colors"
+                          >
+                            <ArrowLeftRight className="w-2.5 h-2.5" />
+                            <span>前後對調</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      ref={backInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleBackImageChange}
+                    />
+
+                    {backImage ? (
+                      <div className="space-y-1.5">
+                        <div
+                          className="relative aspect-[4/3] border border-[#E2DFD7] flex items-center justify-center p-2 overflow-hidden"
+                          style={CHECKERBOARD_BG_STYLE}
+                        >
+                          <img
+                            src={backImage}
+                            alt={`${name || item.name} 背面圖`}
+                            className="max-w-full max-h-full object-contain drop-shadow-sm"
+                          />
+                          {!processingBack && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                rawBackSourceRef.current = null;
+                                setBackImage('');
+                                setBackOriginalImage('');
+                                setBackImageNote('');
+                                setBackImageError('');
+                              }}
+                              title="刪除第 2 張相（背面圖）"
+                              className="absolute top-1.5 right-1.5 p-1 bg-white/95 border border-[#E2DFD7] text-[#52525B] hover:text-red-600"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                          {!processingBack && (
+                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-white/90 border border-[#E2DFD7] text-[9px] font-mono text-[#52525B]">
+                              {backOriginalImage && backImage !== backOriginalImage
+                                ? '透明底 PNG'
+                                : '背面圖'}
+                            </span>
+                          )}
+
+                          {processingBack && (
+                            <div className="absolute inset-0 z-20 bg-[#18181B]/78 backdrop-blur-[2px] flex flex-col items-center justify-center gap-1.5 text-white p-2 text-center">
+                              <Loader2 className="w-5 h-5 animate-spin text-[#D8B296]" />
+                              <span className="text-[10px] font-semibold">
+                                {backBgProgressText || '處理背面圖中...'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPasteTarget('back');
+                              backInputRef.current?.click();
+                            }}
+                            disabled={processingBack}
+                            className="py-1 px-2 bg-white hover:bg-[#18181B] hover:text-white border border-[#18181B]/30 text-[11px] font-medium transition-colors"
+                          >
+                            更換背面圖
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCropTarget('back');
+                            }}
+                            disabled={processingBack}
+                            className="py-1 px-2 bg-white hover:bg-[#F4EAE2] border border-[#18181B]/30 text-[11px] font-semibold transition-colors"
+                          >
+                            📐 剪裁／放大
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleBackRemoveBg();
+                            }}
+                            disabled={processingBack}
+                            className="py-1 px-2 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors"
+                          >
+                            ✂️ 去背
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleBackRestoreOriginal();
+                            }}
+                            disabled={
+                              processingBack ||
+                              !backOriginalImage ||
+                              backImage === backOriginalImage
+                            }
+                            className="py-1 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#D8D4CB] text-[11px] font-semibold transition-colors"
+                          >
+                            🖼️ 還原原圖
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPasteTarget('back');
+                          backInputRef.current?.click();
+                        }}
+                        disabled={processingBack}
+                        className="w-full py-2 px-2 bg-[#FAF9F6] hover:bg-[#18181B] hover:text-white border border-dashed border-[#D8D4CB] text-[11px] font-medium text-[#52525B] inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        {processingBack ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>上載／點此後 Ctrl+V 貼上背面圖</span>
+                      </button>
+                    )}
+
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative flex-1 min-w-0">
+                        <Link2 className="w-3 h-3 text-[#71717A] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="url"
+                          value={backUrlInput}
+                          onChange={(e) => setBackUrlInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleBackUrlLoad();
+                            }
+                          }}
+                          placeholder="貼上背面圖圖片連結 URL"
+                          className="w-full pl-6 pr-2 py-1 bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-[10.5px] font-mono"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleBackUrlLoad}
+                        disabled={processingBack || !backUrlInput.trim()}
+                        className="px-2 py-1 bg-white hover:bg-[#18181B] hover:text-white disabled:opacity-40 border border-[#D8D4CB] text-[10.5px] font-semibold shrink-0 transition-colors"
+                      >
+                        載入
+                      </button>
+                    </div>
+
+                    {backImageError && (
+                      <p className="text-[10px] text-red-600 leading-snug">{backImageError}</p>
+                    )}
+                    {backImageNote && (
+                      <p className="text-[10px] text-[#9A5B32] leading-snug">{backImageNote}</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Right Metadata Form Column */}
@@ -1499,19 +2228,36 @@ export default function ItemDetailModal({
                 </div>
               </div>
 
-              {/* Buyer Styling Inspo Gallery (Editable in Edit Mode) */}
-              <div className="bg-white border border-[#E2DFD7] p-4 space-y-3">
+              {/* Buyer Styling Inspo Gallery (Editable in Edit Mode + Direct Cmd+V / Ctrl+V Paste) */}
+              <div
+                tabIndex={0}
+                onClick={() => setPasteTarget('inspo')}
+                onFocus={() => setPasteTarget('inspo')}
+                className={`bg-white border p-4 space-y-3 transition-all outline-none ${
+                  pasteTarget === 'inspo'
+                    ? 'border-[#9A5B32] ring-2 ring-[#9A5B32]/20'
+                    : 'border-[#E2DFD7]'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <Images className="w-4 h-4 text-[#9A5B32]" />
-                      <h4 className="text-xs font-bold text-[#18181B]">買家上身參考圖庫</h4>
+                      <h4 className="text-xs font-bold text-[#18181B]">
+                        真人實穿圖／買家上身參考圖庫
+                      </h4>
                       <span className="font-mono text-[10px] text-[#71717A]">
                         ({inspoImages.length})
                       </span>
+                      {pasteTarget === 'inspo' && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] font-mono text-[9.5px] font-semibold">
+                          <ClipboardPaste className="w-2.5 h-2.5" />
+                          Cmd+V / Ctrl+V 直接貼上實穿圖{mainImage ? '（主圖已受保護）' : ''}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[#71717A] mt-0.5">
-                      可上載多張 Musinsa 買家實拍／素人上身穿搭截圖作參考（原圖保存，不去背）
+                      可上載或按 Cmd+V / Ctrl+V 直接貼上真人實穿／素人上身截圖（原圖保存，不去背）
                     </p>
                   </div>
 
@@ -1526,7 +2272,11 @@ export default function ItemDetailModal({
 
                   <button
                     type="button"
-                    onClick={() => inspoInputRef.current?.click()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPasteTarget('inspo');
+                      inspoInputRef.current?.click();
+                    }}
                     disabled={processingInspo}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#18181B]/25 text-xs font-medium transition-colors"
                   >
@@ -1541,12 +2291,18 @@ export default function ItemDetailModal({
 
                 {inspoImages.length === 0 ? (
                   <div
-                    onClick={() => inspoInputRef.current?.click()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPasteTarget('inspo');
+                      inspoInputRef.current?.click();
+                    }}
                     className="border border-dashed border-[#D8D4CB] bg-[#FAF9F6] py-6 text-center cursor-pointer hover:border-[#9A5B32] transition-colors"
                   >
-                    <p className="text-xs text-[#71717A]">尚未上載任何素人上身實拍圖</p>
+                    <p className="text-xs text-[#71717A]">
+                      尚未上載任何真人實穿圖／素人上身實拍圖
+                    </p>
                     <p className="text-[10.5px] text-[#A1A1AA] mt-0.5">
-                      點擊此處匯入 Musinsa／29CM 實拍參考照
+                      點擊上載檔案，或直接按 Cmd+V / Ctrl+V 貼上複製的實穿圖片
                     </p>
                   </div>
                 ) : (
@@ -1632,10 +2388,12 @@ export default function ItemDetailModal({
                   </button>
                   <button
                     type="submit"
-                    disabled={processingMain}
+                    disabled={processingMain || processingBack}
                     className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold transition-colors"
                   >
-                    <span>{processingMain ? '去背中，請稍候...' : '💾 儲存變更'}</span>
+                    <span>
+                      {processingMain || processingBack ? '圖片處理中，請稍候...' : '💾 儲存變更'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1644,15 +2402,19 @@ export default function ItemDetailModal({
         )}
       </div>
 
-      {/* Interactive Crop & Zoom Modal (Edit Mode only) */}
-      {isEditing && showCropModal && (originalImage || mainImage) && (
-        <ImageCropModal
-          imageSource={originalImage || mainImage}
-          itemName={name || item.name}
-          onCancel={() => setShowCropModal(false)}
-          onApplyCrop={handleApplyCrop}
-        />
-      )}
+      {/* Interactive Crop & Zoom Modal (Edit Mode only, supports front & back images) */}
+      {isEditing &&
+        cropTarget &&
+        (cropTarget === 'back' ? backOriginalImage || backImage : originalImage || mainImage) && (
+          <ImageCropModal
+            imageSource={
+              cropTarget === 'back' ? backOriginalImage || backImage : originalImage || mainImage
+            }
+            itemName={`${name || item.name}${cropTarget === 'back' ? '（背面圖）' : ''}`}
+            onCancel={() => setCropTarget(null)}
+            onApplyCrop={handleApplyCrop}
+          />
+        )}
 
       {/* Lightbox Preview for Inspo Photo */}
       {lightboxImg && (

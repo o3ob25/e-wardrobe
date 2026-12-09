@@ -162,6 +162,42 @@ export async function migratePayloadImagesToCloud(
       }
     }
 
+    const origBack = item.backImage || '';
+    const origBackOriginal = item.backOriginalImage || '';
+    let nextBack = origBack;
+    let nextBackOriginal = origBackOriginal;
+
+    if (nextBack && isBase64ImageDataUrl(nextBack)) {
+      const res = await uploadDataUrlToSupabaseStorage(
+        nextBack,
+        `back-${item.id}`,
+        profileId
+      );
+      if (res.uploaded) {
+        nextBack = res.url;
+        uploadedCount++;
+        if (origBackOriginal && origBackOriginal === origBack) {
+          nextBackOriginal = res.url;
+        }
+      } else {
+        failedCount++;
+      }
+    }
+
+    if (nextBackOriginal && isBase64ImageDataUrl(nextBackOriginal)) {
+      const res = await uploadDataUrlToSupabaseStorage(
+        nextBackOriginal,
+        `back-orig-${item.id}`,
+        profileId
+      );
+      if (res.uploaded) {
+        nextBackOriginal = res.url;
+        uploadedCount++;
+      } else {
+        failedCount++;
+      }
+    }
+
     let nextInspos = Array.isArray(item.inspoImages) ? item.inspoImages : [];
     if (nextInspos.some((img) => isBase64ImageDataUrl(img))) {
       const updatedInspos = [];
@@ -193,6 +229,8 @@ export async function migratePayloadImagesToCloud(
       brand: typeof taxonomyNormalized.brand === 'string' ? taxonomyNormalized.brand.trim() : '',
       mainImage: nextMain,
       ...(nextOriginal ? { originalImage: nextOriginal } : {}),
+      ...(nextBack ? { backImage: nextBack } : {}),
+      ...(nextBackOriginal ? { backOriginalImage: nextBackOriginal } : {}),
       inspoImages: nextInspos,
     });
   }
