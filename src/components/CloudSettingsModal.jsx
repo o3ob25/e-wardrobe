@@ -3,13 +3,10 @@ import {
   X,
   Cloud,
   Lock,
-  Unlock,
   Loader2,
   CheckCircle2,
   AlertTriangle,
   Database,
-  Eye,
-  EyeOff,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -19,11 +16,7 @@ import {
   STORAGE_BUCKET,
 } from '../utils/supabaseClient';
 import { DEFAULT_MAIN_PROFILE } from '../utils/profiles';
-import {
-  getActivePasswordSource,
-  getLocalConfiguredPassword,
-  setLocalConfiguredPassword,
-} from '../utils/authLock';
+import { getActivePasswordSource } from '../utils/authLock';
 
 export default function CloudSettingsModal({
   activeProfile = DEFAULT_MAIN_PROFILE,
@@ -36,11 +29,8 @@ export default function CloudSettingsModal({
   onForcePullCloud,
   onLockNow,
   onClose,
-  onNotify,
 }) {
   const activePass = getActivePasswordSource();
-  const [localPassDraft, setLocalPassDraft] = useState(getLocalConfiguredPassword());
-  const [showPass, setShowPass] = useState(false);
   const [busyAction, setBusyAction] = useState(null); // 'push' | 'pull' | null
 
   const totalMainPhotos = items.filter((i) => Boolean(i.mainImage)).length;
@@ -64,17 +54,6 @@ export default function CloudSettingsModal({
       await onForcePullCloud();
     } finally {
       setBusyAction(null);
-    }
-  };
-
-  const handleSaveLocalPassword = (e) => {
-    e.preventDefault();
-    const trimmed = localPassDraft.trim();
-    setLocalConfiguredPassword(trimmed);
-    if (trimmed) {
-      onNotify('🔒 已啟用存取密碼鎖（目前瀏覽器已驗證，下次或手動鎖定時生效）');
-    } else {
-      onNotify('🔓 已停用本機存取密碼鎖');
     }
   };
 
@@ -268,10 +247,10 @@ export default function CloudSettingsModal({
               )}
             </div>
 
-            {activePass.source === 'env' ? (
+            {activePass.required ? (
               <div className="bg-[#FAF9F6] border border-[#E2DFD7] p-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-[#52525B]">
-                  目前由環境變數 <code className="font-mono text-[#18181B]">VITE_APP_PASSWORD</code> 統一管理存取密碼。
+                <span className="text-[11px] text-[#52525B] leading-relaxed">
+                  目前由環境變數 <code className="font-mono text-[#18181B]">VITE_APP_PASSWORD</code> 統一管理存取密碼（如需更改請更新本機 <code className="font-mono text-[#18181B]">.env</code> 或 Vercel 環境變數並重新啟動／部署）。
                 </span>
                 <button
                   type="button"
@@ -279,70 +258,16 @@ export default function CloudSettingsModal({
                     onClose();
                     onLockNow();
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors shrink-0"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>立即鎖定衣櫃</span>
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSaveLocalPassword} className="space-y-2.5">
-                <div className="relative">
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    value={localPassDraft}
-                    onChange={(e) => setLocalPassDraft(e.target.value)}
-                    placeholder="設定自訂密碼或 4-6 位 PIN 碼（留空即關閉密碼鎖）"
-                    className="w-full pl-3 pr-9 py-2 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none text-xs font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
-                  >
-                    {showPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {activePass.required && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onLockNow();
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-[11px] font-semibold transition-colors"
-                      >
-                        <Lock className="w-3 h-3" />
-                        <span>立即鎖定測試</span>
-                      </button>
-                    )}
-                    {activePass.required && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLocalPassDraft('');
-                          setLocalConfiguredPassword('');
-                          onNotify('🔓 已停用本機存取密碼鎖');
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] text-red-600 hover:bg-red-50"
-                      >
-                        <Unlock className="w-3 h-3" />
-                        <span>移除密碼</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors ml-auto"
-                  >
-                    儲存密碼設定
-                  </button>
-                </div>
-              </form>
+              <div className="bg-[#FAF9F6] border border-dashed border-[#D8D4CB] p-3 text-[11px] text-[#52525B] leading-relaxed">
+                目前未設定環境變數 <code className="font-mono text-[#18181B]">VITE_APP_PASSWORD</code>（存取密碼鎖未啟用）。如需啟用，請於本機 <code className="font-mono text-[#18181B]">.env</code> 或 Vercel 後台設定 <code className="font-mono text-[#18181B]">VITE_APP_PASSWORD</code>。
+              </div>
             )}
           </div>
         </div>
