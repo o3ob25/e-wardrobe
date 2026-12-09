@@ -26,7 +26,7 @@ export const VALID_SEASON_MODES = new Set(WARDROBE_SEASON_MODES.map((m) => m.id)
 export const WARDROBE_BIN_OPTIONS = [
   { id: 'summer', label: '☀️ 夏天衣櫃', shortLabel: '☀️ 夏天' },
   { id: 'autumn_winter', label: '❄️ 秋冬衣櫃', shortLabel: '❄️ 秋冬' },
-  { id: 'both', label: '♾️ 四季通用', shortLabel: '♾️ 四季' },
+  { id: 'both', label: '♾️ 四季通用', shortLabel: '∞ 四季' },
 ];
 
 export const VALID_WARDROBE_BINS = new Set(WARDROBE_BIN_OPTIONS.map((b) => b.id));

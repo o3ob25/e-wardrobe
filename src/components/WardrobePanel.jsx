@@ -16,6 +16,8 @@ import {
   WARDROBE_SEASON_MODES,
   itemMatchesSeasonMode,
   formatItemSeasonLabels,
+  getItemWardrobeBin,
+  getWardrobeBinMeta,
 } from '../utils/seasons';
 import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
 
@@ -405,6 +407,8 @@ export default function WardrobePanel({
               const isDragging = draggingId === item.id;
               const isDragTarget = dragOverId === item.id && draggingId !== item.id;
               const isPendingDelivery = (item.tags || []).includes('待收貨');
+              const binId = getItemWardrobeBin(item);
+              const binMeta = getWardrobeBinMeta(binId);
 
               return (
                 <article
@@ -428,7 +432,7 @@ export default function WardrobePanel({
                       : 'border-[#E2DFD7] hover:border-[#18181B]'
                   }`}
                 >
-                  {/* Top Editorial Strip: Category Only (seasonal override intentionally inside Item Detail Modal) */}
+                  {/* Top Editorial Strip: Category + Pure Static Non-Clickable Seasonal Label */}
                   <div className="px-2 pt-2 pb-1 flex items-center justify-between gap-1 min-w-0">
                     <span
                       className={`font-mono text-[9.5px] tracking-[0.06em] text-[#71717A] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
@@ -440,6 +444,17 @@ export default function WardrobePanel({
                         <GripVertical className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#9A5B32] -ml-0.5 shrink-0" />
                       )}
                       {item.category}
+                    </span>
+                    <span
+                      className={`pointer-events-none select-none px-1.5 py-0.5 border text-[9px] font-medium whitespace-nowrap shrink-0 ${
+                        binId === 'summer'
+                          ? 'bg-[#FDF5ED] border-[#9A5B32]/30 text-[#9A5B32]'
+                          : binId === 'autumn_winter'
+                          ? 'bg-[#F1F5F9] border-[#94A3B8]/35 text-[#475569]'
+                          : 'bg-[#F6F5F2] border-[#E2DFD7] text-[#71717A]'
+                      }`}
+                    >
+                      {binMeta.shortLabel}
                     </span>
                   </div>
 

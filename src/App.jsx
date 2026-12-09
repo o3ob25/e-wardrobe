@@ -34,10 +34,6 @@ import {
   ensureItemsHaveSeasons,
   resetItemsToDefaultWardrobeBins,
   VALID_SEASON_MODES,
-  VALID_WARDROBE_BINS,
-  getNextToggledWardrobeBin,
-  getWardrobeBinMeta,
-  syncSeasonsForWardrobeBin,
 } from './utils/seasons';
 import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
 import { migrateItemsTaxonomy } from './utils/taxonomy';
@@ -847,29 +843,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     );
   }, []);
 
-  const handleToggleItemWardrobeBin = useCallback(
-    (itemId, explicitBin = null) => {
-      const target = items.find((i) => i.id === itemId);
-      if (!target) return;
-      if (explicitBin === '__AUTO__') {
-        handlePatchItem(itemId, { wardrobeBin: undefined });
-        notify(`已將「${target.name}」恢復預設換季分類規則`);
-        return;
-      }
-      const nextBin =
-        explicitBin && VALID_WARDROBE_BINS.has(explicitBin)
-          ? explicitBin
-          : getNextToggledWardrobeBin(target, wardrobeSeasonMode);
-      handlePatchItem(itemId, {
-        wardrobeBin: nextBin,
-        seasons: syncSeasonsForWardrobeBin(nextBin),
-      });
-      const meta = getWardrobeBinMeta(nextBin);
-      notify(`已將「${target.name}」移至 ${meta.label}（自動同步雲端）`);
-    },
-    [handlePatchItem, items, notify, wardrobeSeasonMode]
-  );
-
   const handleDeleteItem = (itemId) => {
     const target = items.find((i) => i.id === itemId);
     setItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -1599,7 +1572,6 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
           onClose={() => setActiveDetailItemId(null)}
           onSaveItem={handleSaveItem}
           onPatchItem={handlePatchItem}
-          onToggleItemWardrobeBin={handleToggleItemWardrobeBin}
           onDeleteItem={handleDeleteItem}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}

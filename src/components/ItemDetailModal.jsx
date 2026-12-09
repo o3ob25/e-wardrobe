@@ -39,6 +39,7 @@ import {
   toggleSeasonSelection,
   formatItemSeasonLabels,
   getItemWardrobeBin,
+  getWardrobeBinMeta,
   hasManualWardrobeBinOverride,
   syncSeasonsForWardrobeBin,
 } from '../utils/seasons';
@@ -65,7 +66,6 @@ export default function ItemDetailModal({
   onClose,
   onSaveItem,
   onPatchItem,
-  onToggleItemWardrobeBin,
   onDeleteItem,
   onAddToCanvas,
   onNotify,
@@ -594,8 +594,9 @@ export default function ItemDetailModal({
       ? subCategory
       : inferSubCategoryForMain(category, { brand, name, fit, tags });
 
+    const { wardrobeBin: _removedBin, ...baseItem } = item;
     const savedPayload = {
-      ...item,
+      ...baseItem,
       brand: brand.trim(),
       name: name.trim(),
       category,
@@ -605,7 +606,7 @@ export default function ItemDetailModal({
       fit: fit.trim() || '標準',
       tags,
       seasons,
-      wardrobeBin: wardrobeBin || undefined,
+      ...(wardrobeBin ? { wardrobeBin } : {}),
       productUrl: productUrl.trim(),
       mainImage,
       ...(originalImage || mainImage
@@ -641,6 +642,7 @@ export default function ItemDetailModal({
     wardrobeBin: wardrobeBin || undefined,
   });
   const isManualWardrobeBin = hasManualWardrobeBinOverride({ wardrobeBin });
+  const effectiveWardrobeBinMeta = getWardrobeBinMeta(effectiveWardrobeBin);
 
   const musinsaSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(
     `${brand.trim() ? `${brand.trim()} ` : ''}${name || item.name} Musinsa`
@@ -854,53 +856,15 @@ export default function ItemDetailModal({
                       </div>
 
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <p className="text-[10.5px] font-medium text-[#71717A]">
-                            所屬衣櫃分類（點擊切換並儲存至 Supabase）
-                          </p>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-[9.5px] text-[#9A5B32]">
-                              {isManualWardrobeBin ? '已手動指定' : '系統預設'}
-                            </span>
-                            {isManualWardrobeBin && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setWardrobeBin('');
-                                  onToggleItemWardrobeBin?.(item.id, '__AUTO__');
-                                }}
-                                className="text-[10px] font-medium text-[#52525B] hover:text-[#9A5B32] underline underline-offset-2"
-                              >
-                                恢復預設
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {WARDROBE_BIN_OPTIONS.map((opt) => {
-                            const active = effectiveWardrobeBin === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                  setWardrobeBin(opt.id);
-                                  setSeasons(syncSeasonsForWardrobeBin(opt.id));
-                                  onToggleItemWardrobeBin?.(item.id, opt.id);
-                                }}
-                                className={`px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
-                                  active
-                                    ? opt.id === 'summer'
-                                      ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
-                                      : 'bg-[#18181B] text-[#F4EAE2] border-[#18181B]'
-                                    : 'bg-[#FAF9F6] text-[#52525B] border-[#E2DFD7] hover:border-[#18181B]'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <p className="text-[10.5px] font-medium text-[#71717A] mb-0.5">
+                          所屬衣櫃
+                        </p>
+                        <p className="text-xs font-semibold text-[#18181B]">
+                          {effectiveWardrobeBinMeta.label}
+                          <span className="ml-1.5 font-mono text-[10px] font-normal text-[#71717A]">
+                            （{isManualWardrobeBin ? '手動指定' : '系統預設'}）
+                          </span>
+                        </p>
                       </div>
 
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
@@ -1058,53 +1022,15 @@ export default function ItemDetailModal({
                     </p>
                   </div>
 
-                  {/* Quick Manual Seasonal Wardrobe Bin Override */}
-                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6]">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <p className="text-[10px] text-[#71717A]">所屬衣櫃分類</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[9px] text-[#9A5B32]">
-                          {isManualWardrobeBin ? '已手動' : '預設'}
-                        </span>
-                        {isManualWardrobeBin && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWardrobeBin('');
-                              onToggleItemWardrobeBin?.(item.id, '__AUTO__');
-                            }}
-                            className="text-[9.5px] text-[#52525B] hover:text-[#9A5B32] underline"
-                          >
-                            恢復預設
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {WARDROBE_BIN_OPTIONS.map((opt) => {
-                        const active = effectiveWardrobeBin === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              setWardrobeBin(opt.id);
-                              setSeasons(syncSeasonsForWardrobeBin(opt.id));
-                              onToggleItemWardrobeBin?.(item.id, opt.id);
-                            }}
-                            className={`py-1 px-1 text-[10px] font-semibold border transition-colors whitespace-nowrap ${
-                              active
-                                ? opt.id === 'summer'
-                                  ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
-                                  : 'bg-[#18181B] text-[#F4EAE2] border-[#18181B]'
-                                : 'bg-[#FAF9F6] text-[#52525B] border-[#E2DFD7]'
-                            }`}
-                          >
-                            {opt.shortLabel}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {/* Read-Only Static Wardrobe Bin Display (editable only inside "✏️ 編輯資料") */}
+                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-[#71717A]">所屬衣櫃</span>
+                    <span className="text-[11px] font-semibold text-[#18181B]">
+                      {effectiveWardrobeBinMeta.label}
+                      <span className="ml-1 font-mono text-[9.5px] font-normal text-[#71717A]">
+                        （{isManualWardrobeBin ? '手動' : '預設'}）
+                      </span>
+                    </span>
                   </div>
 
                   {/* Full-width Style Tags Pills */}

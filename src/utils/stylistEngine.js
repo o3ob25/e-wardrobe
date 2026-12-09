@@ -56,7 +56,10 @@ export const MENSWEAR_STYLING_CONSTITUTION = `你是一位精通韓系簡約、�
 【五、色彩配搭與鞋袋數量規範】
 1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加）。
 2. 零失誤配色：黑白炭灰韓系極簡、復古深啡配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲。
-3. 數量規則：袋款每次最多 1 個；配飾按寧缺勿濫原則選配（僅於季節與風格相符時選配 1 頂帽款及／或 1 件耳機，僅於 Smart Casual 開啟時才配搭領呔）。
+3. 數量規則（配飾三層級管理）：
+   - **耳機（每次穿搭必選 1 款，不可留空）**：用戶每次外出必定攜帶耳機（如「AirPods Max」或「Apple 有線耳機／EarPods」等）。夏季炎熱、韓系極簡、日系復古或清爽造型優先選用「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較具份量感外套造型優先選用「AirPods Max」，並於造型說明簡述選用原因。
+   - **眼鏡與隱形眼鏡邏輯**：用戶有近視，日常非戴眼鏡即戴隱形眼鏡。若穿搭選入眼鏡單品代表建議佩戴該副鏡框；若穿搭沒有顯示任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於造型說明中自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
+   - **其餘配飾（帽款、領呔、袋款等）寧缺勿濫**：袋款最多 1 個；帽款、領呔與袋款皆非必須項，若候選清單中沒有季節、顏色或風格相符的單品，應直接留空不配（夏季／≥18°C 單穿嚴禁冷帽／Beanie；僅於 Smart Casual 開啟時才配搭領呔）。
 
 【六、輸出細節與多樣性要求】
 1. 每次搭配必須主動輪換衣櫃單品，避免反覆只挑選同一兩件安全牌。
@@ -477,7 +480,87 @@ export function isHatItem(item) {
 export function isAudioGearItem(item) {
   if (!item || (item.category !== '配飾' && item.category !== '配件')) return false;
   if (item.sub_category === '耳機／數碼裝備') return true;
-  return /耳機|airpods|headphone|earphone|earbud|數碼/i.test(getItemTextBlob(item));
+  return /耳機|airpods|earpods|headphone|earphone|earbud|數碼/i.test(getItemTextBlob(item));
+}
+
+export function isOverEarHeadphoneItem(item) {
+  if (!isAudioGearItem(item)) return false;
+  return /airpods\s*max|頭戴|over-?ear|headphone|耳罩/i.test(getItemTextBlob(item));
+}
+
+export function isWiredOrInEarAudioItem(item) {
+  if (!isAudioGearItem(item)) return false;
+  return (
+    /有線|earpods|wired|in-?ear|入耳|earphone|earbud/i.test(getItemTextBlob(item)) ||
+    !isOverEarHeadphoneItem(item)
+  );
+}
+
+export function isEyewearItem(item) {
+  if (!item || (item.category !== '配飾' && item.category !== '配件')) return false;
+  return /眼鏡|墨鏡|太陽眼鏡|平光鏡|鏡框|glasses|sunglasses|eyewear|frames/i.test(
+    getItemTextBlob(item)
+  );
+}
+
+/**
+ * Mandatory Audio Selection Helper:
+ * - Prefers wired / in-ear (`Apple 有線耳機` / `EarPods`) for summer heat, minimal, vintage, Smart Casual, or clean solo tops.
+ * - Prefers over-ear (`AirPods Max`) for autumn/winter layering, outerwear, streetwear, or City Boy looks.
+ */
+export function pickMandatoryAudioItem({
+  audioPool = [],
+  allItems = [],
+  temp = 18,
+  isSummerContext = false,
+  isSmartCasual = false,
+  activeTheme = null,
+  hasOuter = false,
+  recentMainRecency = new Map(),
+} = {}) {
+  const pool =
+    audioPool.length > 0 ? audioPool : (allItems || []).filter((i) => isAudioGearItem(i));
+  if (!pool.length) {
+    return { item: null, reasonText: '' };
+  }
+
+  const overEarList = pool.filter((a) => isOverEarHeadphoneItem(a));
+  const wiredList = pool.filter((a) => !isOverEarHeadphoneItem(a));
+
+  const preferWired =
+    isSummerContext ||
+    temp >= 25 ||
+    isSmartCasual ||
+    activeTheme?.id === 'vintage' ||
+    (!hasOuter && temp >= 20);
+  const preferOverEar =
+    !preferWired &&
+    (hasOuter ||
+      temp <= 20 ||
+      activeTheme?.id === 'cityboy' ||
+      activeTheme?.id === 'sporty');
+
+  let candidates = pool;
+  if (preferWired && wiredList.length > 0) {
+    candidates = wiredList;
+  } else if (preferOverEar && overEarList.length > 0) {
+    candidates = overEarList;
+  }
+
+  const fresh = candidates.filter((c) => !recentMainRecency.has(c.id));
+  const pickSource = fresh.length > 0 ? fresh : candidates;
+  const picked = pickSource[0];
+
+  const isOverEar = isOverEarHeadphoneItem(picked);
+  const reasonText = isOverEar
+    ? `🎧 必配耳機選用「${picked.name}」，強化${
+        hasOuter ? '外套層次與' : '秋冬／'
+      }City Boy 街頭份量感`
+    : `🎧 必配耳機選用「${picked.name}」，配合${
+        isSummerContext || temp >= 25 ? '炎熱天氣清爽穿感' : '韓系極簡／日系復古質感'
+      }且俐落不悶熱`;
+
+  return { item: picked, reasonText };
 }
 
 export function isTieOrScarfItem(item) {
@@ -1753,18 +1836,22 @@ export function generateLocalOutfitRecommendation({
     }
   }
 
-  // Bag (`袋款`): Pick AT MOST 1 bag (never 2+ bags unless user pinned multiple)
+  // Bag (`袋款`): Optional (寧缺勿濫 — pick AT MOST 1 bag, skip occasionally in minimal looks unless pinned)
   if (!coveredCategories.has('袋款')) {
-    const bag = pickBest('袋款');
-    if (bag) {
-      selected.push(bag);
-      filledCategories.push('袋款');
+    const bagPool = getCandidatesForCategory('袋款');
+    if (bagPool.length > 0 && (Math.random() < 0.8 || isSummerContext)) {
+      const bag = pickBest('袋款', { customPool: bagPool });
+      if (bag) {
+        selected.push(bag);
+        filledCategories.push('袋款');
+      }
     }
   }
 
-  // Accessories (`配飾`): Style-aware & season-consistent selection (寧缺勿濫)
-  // - Ties (`領呔`) are STRICTLY FORBIDDEN when Smart Casual is OFF
-  // - Autumn/Winter accessories (Beanie, scarf, gloves) are excluded under Summer Rules or >=18°C non-outerwear looks unless manually assigned to `summer`
+  // Accessories (`配飾`) — 3-Tier Policy:
+  // 1) Audio (`耳機`): MANDATORY 1 item on every single outfit (AirPods Max vs. Wired EarPods by weather/style)
+  // 2) Eyewear (`眼鏡`): Optional (shown = wear frame; omitted = contact lenses)
+  // 3) Hats / Ties / Other: STRICTLY 寧缺勿濫 (optional, never forced if mismatched)
   const hasWinterOuter = selected.some((i) => i.category === '外套');
   const accCandidates = [
     ...getCandidatesForCategory('配飾'),
@@ -1780,82 +1867,91 @@ export function generateLocalOutfitRecommendation({
     }
     return true;
   });
-  if (accCandidates.length > 0) {
-    const pinnedAccSubs = new Set(
-      pinnedItems
-        .filter((p) => p.category === '配飾' || p.category === '配件')
-        .map((p) => p.sub_category)
-        .filter(Boolean)
-    );
-    const hasButtonShirt = selected.some((i) => isButtonShirtItem(i));
-    const hatPool = accCandidates.filter((a) => isHatItem(a));
-    const audioPool = accCandidates.filter((a) => isAudioGearItem(a));
-    const tiePool = isSmartCasual ? accCandidates.filter((a) => isTieOrScarfItem(a)) : [];
-    const otherAccPool = accCandidates.filter(
-      (a) => !isHatItem(a) && !isAudioGearItem(a) && !isTieOrScarfItem(a)
-    );
 
-    let addedAnyAcc = false;
+  const pinnedAccSubs = new Set(
+    pinnedItems
+      .filter((p) => p.category === '配飾' || p.category === '配件')
+      .map((p) => p.sub_category)
+      .filter(Boolean)
+  );
+  const hasButtonShirt = selected.some((i) => isButtonShirtItem(i));
+  const hatPool = accCandidates.filter((a) => isHatItem(a));
+  const audioPool = accCandidates.filter((a) => isAudioGearItem(a));
+  const tiePool = isSmartCasual ? accCandidates.filter((a) => isTieOrScarfItem(a)) : [];
+  const eyewearPool = accCandidates.filter((a) => isEyewearItem(a));
 
-    if (isSmartCasual && hasButtonShirt) {
-      if (!pinnedAccSubs.has('領呔／頸巾') && tiePool.length > 0) {
-        const tie = pickBest('配飾', { customPool: tiePool });
-        if (tie) {
-          selected.push(tie);
-          addedAnyAcc = true;
-        }
-      }
-      if (!pinnedAccSubs.has('眼鏡／飾物') && otherAccPool.length > 0 && Math.random() < 0.5) {
-        const eyewear = pickBest('配飾', {
-          customPool: otherAccPool,
-          excludeIds: new Set(selected.map((s) => s.id)),
-        });
-        if (eyewear) {
-          selected.push(eyewear);
-          addedAnyAcc = true;
-        }
-      }
-    } else {
-      // Casual / City Boy / Streetwear / Vintage: 1 帽款 and/or 1 耳機／數碼裝備
-      if (!pinnedAccSubs.has('帽款') && hatPool.length > 0 && Math.random() < 0.65) {
-        const hat = pickBest('配飾', {
-          customPool: hatPool,
-          excludeIds: new Set(selected.map((s) => s.id)),
-        });
-        if (hat) {
-          selected.push(hat);
-          addedAnyAcc = true;
-        }
-      }
-      if (
-        !pinnedAccSubs.has('耳機／數碼裝備') &&
-        audioPool.length > 0 &&
-        (!addedAnyAcc || Math.random() < 0.65)
-      ) {
-        const audio = pickBest('配飾', {
-          customPool: audioPool,
-          excludeIds: new Set(selected.map((s) => s.id)),
-        });
-        if (audio) {
-          selected.push(audio);
-          addedAnyAcc = true;
-        }
-      }
-      if (!addedAnyAcc && !pinnedAccSubs.has('眼鏡／飾物') && otherAccPool.length > 0) {
-        const other = pickBest('配飾', {
-          customPool: otherAccPool,
-          excludeIds: new Set(selected.map((s) => s.id)),
-        });
-        if (other) {
-          selected.push(other);
-          addedAnyAcc = true;
-        }
-      }
+  let addedAnyAcc = false;
+  let mandatoryAudioNote = '';
+
+  // 1) Mandatory Audio Gear (NEVER skipped — falls back to full wardrobe audio items if filtered out)
+  const existingAudio = selected.find((i) => isAudioGearItem(i));
+  if (existingAudio) {
+    mandatoryAudioNote = isOverEarHeadphoneItem(existingAudio)
+      ? `🎧 必配耳機以「${existingAudio.name}」撐起層次份量感`
+      : `🎧 必配耳機以「${existingAudio.name}」維持清爽俐落造型感`;
+  } else {
+    const { item: audioPick, reasonText } = pickMandatoryAudioItem({
+      audioPool,
+      allItems: items,
+      temp,
+      isSummerContext,
+      isSmartCasual,
+      activeTheme,
+      hasOuter: hasWinterOuter,
+      recentMainRecency,
+    });
+    if (audioPick) {
+      selected.push(audioPick);
+      mandatoryAudioNote = reasonText;
+      addedAnyAcc = true;
     }
+  }
 
-    if (addedAnyAcc) {
-      filledCategories.push('配飾');
+  // 2) Ties (`領呔`): Smart Casual + button shirt only (寧缺勿濫)
+  if (isSmartCasual && hasButtonShirt && !pinnedAccSubs.has('領呔／頸巾') && tiePool.length > 0) {
+    const tie = pickBest('配飾', { customPool: tiePool });
+    if (tie) {
+      selected.push(tie);
+      addedAnyAcc = true;
     }
+  }
+
+  // 3) Hats (`帽款`): Strictly optional (寧缺勿濫 — only when season-safe & matching look)
+  if (
+    !isSmartCasual &&
+    !pinnedAccSubs.has('帽款') &&
+    hatPool.length > 0 &&
+    Math.random() < 0.45
+  ) {
+    const hat = pickBest('配飾', {
+      customPool: hatPool,
+      excludeIds: new Set(selected.map((s) => s.id)),
+    });
+    if (hat) {
+      selected.push(hat);
+      addedAnyAcc = true;
+    }
+  }
+
+  // 4) Eyewear (`眼鏡`): Optional (only when matching; when omitted, contact-lens styling applies)
+  if (
+    !pinnedAccSubs.has('眼鏡／飾物') &&
+    eyewearPool.length > 0 &&
+    activeTheme?.id !== 'sporty' &&
+    Math.random() < 0.45
+  ) {
+    const eyewear = pickBest('配飾', {
+      customPool: eyewearPool,
+      excludeIds: new Set(selected.map((s) => s.id)),
+    });
+    if (eyewear) {
+      selected.push(eyewear);
+      addedAnyAcc = true;
+    }
+  }
+
+  if (addedAnyAcc) {
+    filledCategories.push('耳機／配飾');
   }
 
   const outerItem = selected.find((i) => i.category === '外套');
@@ -1944,11 +2040,22 @@ export function generateLocalOutfitRecommendation({
     tip = '實穿細節：外套敞開露出內搭領口與高腰線，維持全身三色原則，自然垂放不紮並微調褲腳垂墜線條。';
   }
 
+  const chosenEyewear = selected.find((i) => isEyewearItem(i));
+  const eyewearTipSuffix = chosenEyewear
+    ? `👓 佩戴「${chosenEyewear.name}」點綴輪廓`
+    : '👁️ 未配鏡框，預設佩戴隱形眼鏡保持清爽俐落';
+  const accessoryTipAppendix = [mandatoryAudioNote, eyewearTipSuffix]
+    .filter(Boolean)
+    .join('；');
+  const finalTip = accessoryTipAppendix
+    ? `${tip} ${accessoryTipAppendix}。`
+    : tip;
+
   return {
     selectedItems: selected,
     canvasItems: layoutOutfitItemsOnCanvas(selected, canvasMode),
     reason,
-    tip,
+    tip: finalTip,
     themeId: activeTheme?.id || null,
     themeLabel: activeTheme?.label || null,
     isSoloLayer: finalIsSolo,
@@ -2126,7 +2233,7 @@ export function buildStylingPrompt({
       ? '1. 保留所有「用戶指定必穿單品」並補齊其餘空缺部位的完整穿搭組合（明確列出單品名稱）與色彩／風格理由'
       : '1. 推薦完整穿搭組合（請明確列出單品名稱，嚴格遵守物理三層結構與禁區）與色彩／風格理由',
     '2. 具體『實穿動作細節』（例如：外搭裇衫全開不扣、拉鍊拉至胸口微露白 Tee 領口、袖口向上反摺兩摺、上衣自然垂放不紮等）',
-    '3. 175cm 廓形比例要點（上短下長／上寬下寬支點／上長下短）與鞋袋呼應細節',
+    '3. 175cm 廓形比例要點與配飾註明（必選 1 款耳機並簡述原因；未選眼鏡時註明以隱形眼鏡配搭；帽款／袋款／領呔寧缺勿濫）',
   ]
     .filter((line) => line !== '' && line !== null && line !== undefined)
     .join('\n');
@@ -2365,12 +2472,13 @@ export async function callGeminiAutoOutfit({
 
   const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格模式與主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的穿搭（全程使用繁體中文香港書面語）。
 ${smartCasualInstruction}${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
-⚖️ 部位數量與細分類層級規範：
-- 袋款：最多選 1 個（非必須，若顏色／風格不合可留空）。
-- 配飾：${
+⚖️ 部位數量與細分類層級規範（配飾三層級）：
+- 耳機（必選 1 款，不可留空）：每次生成必須選取 1 款耳機（夏季炎熱、韓系極簡、日系復古或清爽造型優先選「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較有份量感外套造型優先選「AirPods Max」），並於 reason 或 tip 簡述選用原因。
+- 眼鏡（近視邏輯）：選入眼鏡單品代表建議佩戴該鏡框；若未選入任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於 reason 或 tip 自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
+- 袋款、帽款與領呔（寧缺勿濫）：袋款最多 1 個；${
     isSmartCasual
-      ? 'Smart Casual 可按需要配搭 1 件領呔／頸巾（搭配裇衫時）或眼鏡／飾物；遵守「寧缺勿濫原則」，沒有季節與風格相符的配飾請直接留空，切勿硬塞。'
-      : '日常出街可按季節與風格選配 1 頂相符帽款及／或 1 件耳機；遵守「季節與材質一致性」及「寧缺勿濫原則」（夏季／≥18°C 單穿嚴禁選 Beanie 冷帽，沒有合適配飾請直接留空），並【嚴禁選用領呔】。'
+      ? 'Smart Casual 可按需要配搭 1 件領呔（搭配裇衫時），沒有相符單品請直接留空，切勿硬塞。'
+      : '日常出街可按季節與風格選配 1 頂相符帽款（夏季／≥18°C 單穿嚴禁冷帽），沒有相符單品請直接留空，並【嚴禁選用領呔】。'
   }
 - 物理層級：嚴格按細分類判斷，所有外套類及「連帽衛衣／衛衣」絕不可穿在「長袖裇衫／短袖裇衫」裡面。
 - 多樣化：${
@@ -2601,6 +2709,25 @@ ${inventoryText}
     i++;
   }
 
+  // 4. Mandatory Audio Gear Guarantee (every outfit MUST include 1 audio item)
+  let injectedAudioNote = '';
+  if (!finalItems.some((i) => isAudioGearItem(i))) {
+    const audioPool = effectivePool.filter((i) => isAudioGearItem(i));
+    const { item: audioPick, reasonText } = pickMandatoryAudioItem({
+      audioPool,
+      allItems: items,
+      temp,
+      isSummerContext,
+      isSmartCasual,
+      activeTheme,
+      hasOuter: finalHasOuter,
+    });
+    if (audioPick) {
+      finalItems.push(audioPick);
+      injectedAudioNote = reasonText;
+    }
+  }
+
   if (finalItems.length < 2) {
     throw new Error('Gemini returned insufficient valid item IDs');
   }
@@ -2613,11 +2740,24 @@ ${inventoryText}
       ? `${reasonPrefix}${rawReason}`
       : rawReason;
 
+  let finalTip = parsed.tip || '穿法貼士：透過微調衣領與下擺層次，凸顯 175cm 俐落比例。';
+  if (injectedAudioNote && !formattedReason.includes('耳機') && !finalTip.includes('耳機')) {
+    finalTip = `${finalTip} ${injectedAudioNote}。`;
+  }
+  const hasEyewearInFinal = finalItems.some((i) => isEyewearItem(i));
+  if (
+    !hasEyewearInFinal &&
+    !formattedReason.includes('隱形眼鏡') &&
+    !finalTip.includes('隱形眼鏡')
+  ) {
+    finalTip = `${finalTip} 👁️ 未配鏡框，預設佩戴隱形眼鏡保持清爽俐落。`;
+  }
+
   return {
     selectedItems: finalItems,
     canvasItems: layoutOutfitItemsOnCanvas(finalItems, canvasMode),
     reason: formattedReason,
-    tip: parsed.tip || '穿法貼士：透過微調衣領與下擺層次，凸顯 175cm 俐落比例。',
+    tip: finalTip,
     themeId: activeTheme?.id || null,
     themeLabel: activeTheme?.label || null,
     isSoloLayer,
