@@ -1,58 +1,47 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { X, KeyRound, Cpu, Eye, EyeOff, Loader2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, KeyRound, Cpu, Eye, EyeOff, Globe, ChevronDown, ChevronUp } from 'lucide-react';
 import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+  PRESET_OPENAI_MODELS,
   DEFAULT_GEMINI_MODEL,
-  PRESET_GEMINI_MODELS,
-  fetchAvailableGeminiModels,
 } from '../utils/stylistEngine';
 
-const CUSTOM_MODEL_OPTION = '__custom__';
+const ENDPOINT_PRESETS = [
+  { label: 'OpenAI 官方', url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+  { label: 'DeepSeek', url: 'https://api.deepseek.com', model: 'deepseek-chat' },
+];
 
 export default function ApiSettingsModal({
+  openaiApiKey = '',
+  openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
+  openaiModel = DEFAULT_OPENAI_MODEL,
+  onSaveOpenAiConfig,
   geminiApiKey = '',
   onSaveGeminiApiKey,
   geminiModel = DEFAULT_GEMINI_MODEL,
-  onSaveGeminiModel,
-  fetchedGeminiModels = [],
-  onSaveFetchedGeminiModels,
-  onOpenCloudSettings,
   onNotify,
   onClose,
 }) {
-  const [apiKeyDraft, setApiKeyDraft] = useState(geminiApiKey || '');
-  const [modelDraft, setModelDraft] = useState(geminiModel || DEFAULT_GEMINI_MODEL);
-  const [isCustomMode, setIsCustomMode] = useState(false);
-  const [showKeyText, setShowKeyText] = useState(false);
-  const [loadingModels, setLoadingModels] = useState(false);
-  const [modelsStatus, setModelsStatus] = useState(null);
+  const [openAiKeyDraft, setOpenAiKeyDraft] = useState(openaiApiKey || '');
+  const [baseUrlDraft, setBaseUrlDraft] = useState(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
+  const [modelDraft, setModelDraft] = useState(openaiModel || DEFAULT_OPENAI_MODEL);
+  const [showOpenAiKey, setShowOpenAiKey] = useState(false);
 
-  const { knownModelIds, remainingPresets } = useMemo(() => {
-    const fetchedIds = new Set((fetchedGeminiModels || []).map((m) => m.id));
-    const remaining = PRESET_GEMINI_MODELS.filter((p) => !fetchedIds.has(p.id));
-    const allIds = new Set([
-      ...PRESET_GEMINI_MODELS.map((p) => p.id),
-      ...fetchedIds,
-    ]);
-    return { knownModelIds: allIds, remainingPresets: remaining };
-  }, [fetchedGeminiModels]);
+  const [showVisionSection, setShowVisionSection] = useState(false);
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(geminiApiKey || '');
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
 
   useEffect(() => {
-    setApiKeyDraft(geminiApiKey || '');
+    setOpenAiKeyDraft(openaiApiKey || '');
+    setBaseUrlDraft(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
+    setModelDraft(openaiModel || DEFAULT_OPENAI_MODEL);
+  }, [openaiApiKey, openaiBaseUrl, openaiModel]);
+
+  useEffect(() => {
+    setGeminiKeyDraft(geminiApiKey || '');
   }, [geminiApiKey]);
-
-  useEffect(() => {
-    const active = geminiModel || DEFAULT_GEMINI_MODEL;
-    setModelDraft(active);
-    setIsCustomMode(!knownModelIds.has(active));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geminiModel]);
-
-  useEffect(() => {
-    if (modelDraft && knownModelIds.has(modelDraft)) {
-      setIsCustomMode(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [knownModelIds]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -62,60 +51,26 @@ export default function ApiSettingsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleLoadAvailableModels = async () => {
-    const keyToUse = apiKeyDraft.trim() || geminiApiKey?.trim() || '';
-    if (!keyToUse) {
-      setModelsStatus({ type: 'error', text: '請先在上方輸入 Gemini API Key' });
-      onNotify?.('請先輸入 Gemini API Key 再載入可用模型', 'error');
-      return;
-    }
-
-    setLoadingModels(true);
-    setModelsStatus(null);
-    try {
-      const models = await fetchAvailableGeminiModels(keyToUse);
-      onSaveFetchedGeminiModels?.(models);
-      if (apiKeyDraft.trim() && apiKeyDraft.trim() !== geminiApiKey) {
-        onSaveGeminiApiKey?.(apiKeyDraft.trim());
-      }
-      setModelsStatus({
-        type: 'success',
-        text: `已自動載入 ${models.length} 個支援 generateContent 的可用模型`,
-      });
-      onNotify?.(`已成功載入 ${models.length} 個 Gemini 可用模型！`);
-    } catch (err) {
-      const msg = err?.message || '載入可用模型失敗，請確認 API Key 是否正確';
-      setModelsStatus({ type: 'error', text: msg });
-      onNotify?.(msg, 'error');
-    } finally {
-      setLoadingModels(false);
-    }
-  };
-
-  const handleDropdownChange = (value) => {
-    if (value === CUSTOM_MODEL_OPTION) {
-      setIsCustomMode(true);
-      if (knownModelIds.has(modelDraft)) {
-        setModelDraft('');
-      }
-    } else {
-      setIsCustomMode(false);
-      setModelDraft(value);
-    }
-  };
-
   const handleSave = (e) => {
     e.preventDefault();
-    const cleanedKey = apiKeyDraft.trim();
-    const cleanedModel = modelDraft.trim() || DEFAULT_GEMINI_MODEL;
-    setModelDraft(cleanedModel);
-    setIsCustomMode(!knownModelIds.has(cleanedModel));
-    onSaveGeminiApiKey?.(cleanedKey);
-    onSaveGeminiModel?.(cleanedModel);
+    const cleanedKey = openAiKeyDraft.trim();
+    const cleanedBase = baseUrlDraft.trim().replace(/\/+$/, '') || DEFAULT_OPENAI_BASE_URL;
+    const cleanedModel = modelDraft.trim() || DEFAULT_OPENAI_MODEL;
+
+    onSaveOpenAiConfig?.({
+      apiKey: cleanedKey,
+      baseUrl: cleanedBase,
+      model: cleanedModel,
+    });
+
+    if (geminiKeyDraft.trim() !== (geminiApiKey || '').trim()) {
+      onSaveGeminiApiKey?.(geminiKeyDraft.trim());
+    }
+
     onNotify?.(
       cleanedKey
-        ? `已儲存 Gemini API 設定（模型：${cleanedModel}）至本機 localStorage`
-        : `已更新模型為 ${cleanedModel}（目前未設定 API Key）`
+        ? `🤖 已儲存 OpenAI 設定（${cleanedModel}）`
+        : `🤖 已更新 AI 端點設定（未填 Key 時將自動使用本地智能引擎）`
     );
     onClose?.();
   };
@@ -128,7 +83,7 @@ export default function ApiSettingsModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Gemini API 設定"
+        aria-label="AI 引擎與 API 設定"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-[#F6F5F2] border border-[#18181B] shadow-float flex flex-col animate-editorial-in overflow-hidden"
       >
@@ -136,9 +91,9 @@ export default function ApiSettingsModal({
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              GOOGLE AI STUDIO // GEMINI API
+              OPENAI CHAT COMPLETIONS // LOCAL FALLBACK
             </p>
-            <h3 className="text-base font-bold text-[#18181B]">🔑 API 設定</h3>
+            <h3 className="text-base font-bold text-[#18181B]">🤖 AI 引擎與 API Key 設定</h3>
           </div>
           <button
             type="button"
@@ -153,148 +108,151 @@ export default function ApiSettingsModal({
         {/* Form Body */}
         <form onSubmit={handleSave} className="p-5 bg-white space-y-4">
           <p className="text-[11px] text-[#71717A] leading-relaxed">
-            設定或更換你的 Google AI Studio（Gemini）API Key 及預設模型。此設定與 AI 造型顧問完全同步，僅儲存於本機瀏覽器。
+            AI 造型師預設採用 OpenAI API（gpt-4o-mini），並支援 OpenRouter／DeepSeek 自訂 Base URL。若未填 Key 或額度耗盡，會自動無縫切換至本地智能規則引擎。
           </p>
 
-          {/* Gemini API Key Input */}
+          {/* OpenAI API Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1">
                 <KeyRound className="w-3.5 h-3.5 text-[#9A5B32]" />
-                <span>Gemini API Key</span>
+                <span>OpenAI / 兼容 API Key</span>
               </label>
               <span className="font-mono text-[9.5px] px-1.5 py-0.5 bg-[#F4EAE2] text-[#7C4421] truncate max-w-[170px]">
-                {geminiModel || DEFAULT_GEMINI_MODEL}
+                {modelDraft || DEFAULT_OPENAI_MODEL}
               </span>
             </div>
             <div className="relative">
               <input
-                type={showKeyText ? 'text' : 'password'}
-                value={apiKeyDraft}
-                onChange={(e) => setApiKeyDraft(e.target.value)}
-                placeholder="貼上 AIza... Google AI Studio API Key"
+                type={showOpenAiKey ? 'text' : 'password'}
+                value={openAiKeyDraft}
+                onChange={(e) => setOpenAiKeyDraft(e.target.value)}
+                placeholder="貼上 sk-... API Key（選填）"
                 className="w-full pr-9 pl-2.5 py-2 text-xs bg-[#F6F5F2] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
               />
               <button
                 type="button"
-                onClick={() => setShowKeyText((v) => !v)}
+                onClick={() => setShowOpenAiKey((v) => !v)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
-                aria-label={showKeyText ? '隱藏 API Key' : '顯示 API Key'}
+                aria-label={showOpenAiKey ? '隱藏 API Key' : '顯示 API Key'}
               >
-                {showKeyText ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {showOpenAiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
 
-          {/* Model ID Dropdown + Auto Fetch + Custom Input */}
+          {/* Base URL + Presets */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <label
-                htmlFor="shared-gemini-model-select"
-                className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1"
-              >
-                <Cpu className="w-3.5 h-3.5 text-[#9A5B32]" />
-                <span>模型名稱（Model ID）</span>
+              <label className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1">
+                <Globe className="w-3.5 h-3.5 text-[#9A5B32]" />
+                <span>API Base URL</span>
               </label>
-
-              <button
-                type="button"
-                onClick={handleLoadAvailableModels}
-                disabled={loadingModels}
-                title="自動呼叫 Gemini API 抓取此 Key 支援的所有 generateContent 模型"
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/35 text-[10.5px] font-semibold transition-colors disabled:opacity-60"
-              >
-                {loadingModels ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <span aria-hidden="true">🔄</span>
-                )}
-                <span>{loadingModels ? '載入中...' : '載入可用模型'}</span>
-              </button>
-            </div>
-
-            <select
-              id="shared-gemini-model-select"
-              value={isCustomMode ? CUSTOM_MODEL_OPTION : modelDraft}
-              onChange={(e) => handleDropdownChange(e.target.value)}
-              className="w-full px-2.5 py-2 text-xs bg-[#F6F5F2] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
-            >
-              {fetchedGeminiModels.length > 0 ? (
-                <>
-                  <optgroup label={`API 可用模型 (${fetchedGeminiModels.length})`}>
-                    {fetchedGeminiModels.map((m) => (
-                      <option key={`api-${m.id}`} value={m.id}>
-                        {m.displayName || m.id}
-                      </option>
-                    ))}
-                  </optgroup>
-                  {remainingPresets.length > 0 && (
-                    <optgroup label="常用內置模型">
-                      {remainingPresets.map((m) => (
-                        <option key={`preset-${m.id}`} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </>
-              ) : (
-                PRESET_GEMINI_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))
-              )}
-              <option value={CUSTOM_MODEL_OPTION}>自訂輸入...</option>
-            </select>
-
-            {isCustomMode && (
-              <div className="space-y-1 animate-editorial-in">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[#71717A]">手動填寫自訂模型代號</span>
+              <div className="flex items-center gap-1 flex-wrap">
+                {ENDPOINT_PRESETS.map((preset) => (
                   <button
+                    key={preset.label}
                     type="button"
                     onClick={() => {
-                      setIsCustomMode(false);
-                      setModelDraft(DEFAULT_GEMINI_MODEL);
+                      setBaseUrlDraft(preset.url);
+                      setModelDraft(preset.model);
                     }}
-                    className="text-[10px] font-mono text-[#9A5B32] hover:underline"
+                    className="px-1.5 py-0.5 text-[10px] font-mono bg-[#FAF9F6] hover:bg-[#F4EAE2] border border-[#D8D4CB] text-[#52525B] hover:text-[#7C4421] transition-colors"
                   >
-                    重設預設
+                    {preset.label}
                   </button>
-                </div>
-                <input
-                  type="text"
-                  value={modelDraft}
-                  onChange={(e) => setModelDraft(e.target.value)}
-                  placeholder="輸入模型代號（例如：gemini-2.5-flash）"
-                  autoFocus
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#9A5B32] focus:border-[#18181B] focus:outline-none font-mono"
-                />
+                ))}
               </div>
-            )}
+            </div>
+            <input
+              type="url"
+              value={baseUrlDraft}
+              onChange={(e) => setBaseUrlDraft(e.target.value)}
+              placeholder={DEFAULT_OPENAI_BASE_URL}
+              className="w-full px-2.5 py-2 text-xs bg-[#F6F5F2] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+            />
+          </div>
 
-            {modelsStatus && (
-              <p
-                className={`text-[10.5px] leading-snug ${
-                  modelsStatus.type === 'success' ? 'text-emerald-700' : 'text-red-600'
-                }`}
-              >
-                {modelsStatus.text}
-              </p>
+          {/* Model ID */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="shared-openai-model-input"
+              className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1"
+            >
+              <Cpu className="w-3.5 h-3.5 text-[#9A5B32]" />
+              <span>模型名稱（Model ID）</span>
+            </label>
+            <input
+              id="shared-openai-model-input"
+              type="text"
+              list="modal-openai-model-list"
+              value={modelDraft}
+              onChange={(e) => setModelDraft(e.target.value)}
+              placeholder="gpt-4o-mini"
+              className="w-full px-2.5 py-2 text-xs bg-[#F6F5F2] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+            />
+            <datalist id="modal-openai-model-list">
+              {PRESET_OPENAI_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </datalist>
+          </div>
+
+          {/* Optional Secondary Section: Gemini Vision Key */}
+          <div className="pt-2 border-t border-[#EFECE5]">
+            <button
+              type="button"
+              onClick={() => setShowVisionSection((v) => !v)}
+              className="w-full flex items-center justify-between text-[11px] font-semibold text-[#52525B] hover:text-[#18181B] py-1"
+            >
+              <span>圖片辨識專用：Gemini Vision Key（選填，預設：{geminiModel}）</span>
+              {showVisionSection ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+            {showVisionSection && (
+              <div className="mt-2 relative animate-editorial-in">
+                <input
+                  type={showGeminiKey ? 'text' : 'password'}
+                  value={geminiKeyDraft}
+                  onChange={(e) => setGeminiKeyDraft(e.target.value)}
+                  placeholder="選填：AIza... 僅用於上傳圖片自動填表辨識"
+                  className="w-full pr-9 pl-2.5 py-1.5 text-xs bg-[#F6F5F2] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGeminiKey((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
+                  aria-label={showGeminiKey ? '隱藏 Gemini Key' : '顯示 Gemini Key'}
+                >
+                  {showGeminiKey ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
             )}
           </div>
 
           {/* Actions */}
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFECE5]">
             <div>
-              {geminiApiKey && (
+              {openaiApiKey && (
                 <button
                   type="button"
                   onClick={() => {
-                    setApiKeyDraft('');
-                    onSaveGeminiApiKey?.('');
-                    onNotify?.('已移除 Gemini API Key');
+                    setOpenAiKeyDraft('');
+                    onSaveOpenAiConfig?.({
+                      apiKey: '',
+                      baseUrl: baseUrlDraft.trim() || DEFAULT_OPENAI_BASE_URL,
+                      model: modelDraft.trim() || DEFAULT_OPENAI_MODEL,
+                    });
+                    onNotify?.('已移除 OpenAI API Key，切換至本地智能引擎');
                   }}
                   className="px-2 py-1 text-[11px] text-red-600 hover:bg-red-50 transition-colors"
                 >
@@ -318,21 +276,6 @@ export default function ApiSettingsModal({
               </button>
             </div>
           </div>
-
-          {onOpenCloudSettings && (
-            <div className="pt-2 border-t border-[#F0EDE6]">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose?.();
-                  onOpenCloudSettings();
-                }}
-                className="w-full py-2 px-2.5 bg-[#FAF9F6] hover:bg-[#F4EAE2] border border-[#E2DFD7] hover:border-[#9A5B32] text-[11px] font-semibold text-[#18181B] flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <span>☁️ 雲端同步控制 ＆ 私人密碼鎖設定</span>
-              </button>
-            </div>
-          )}
         </form>
       </div>
     </div>

@@ -6,6 +6,7 @@ export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 export const ENV_APP_PASSWORD = (import.meta.env.VITE_APP_PASSWORD || '').trim();
 export const ENV_GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+export const ENV_OPENAI_API_KEY = (import.meta.env.VITE_OPENAI_API_KEY || '').trim();
 
 export const SYNC_TABLE = 'wardrobe_sync';
 export const SYNC_ROW_ID = MAIN_PROFILE_ID;
@@ -332,6 +333,8 @@ export async function pushCloudWardrobe(
     scenarioText: migratedPayload.scenarioText || '',
     geminiModel: migratedPayload.geminiModel || 'gemini-2.5-flash',
     fetchedGeminiModels: migratedPayload.fetchedGeminiModels || [],
+    openaiBaseUrl: migratedPayload.openaiBaseUrl || 'https://api.openai.com/v1',
+    openaiModel: migratedPayload.openaiModel || 'gpt-4o-mini',
     dismissedSeedNames: migratedPayload.dismissedSeedNames || [],
     updatedAt: nowIso,
   };
@@ -358,6 +361,7 @@ export async function pushCloudWardrobe(
       ...migratedPayload,
       ...cloudPayload,
       geminiApiKey: payload.geminiApiKey,
+      openaiApiKey: payload.openaiApiKey,
     },
     uploadedCount,
     failedCount,

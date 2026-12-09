@@ -10,22 +10,28 @@ import {
   Cloud,
   Loader2,
   Shield,
+  Eye,
+  EyeOff,
+  AlertCircle,
 } from 'lucide-react';
 import {
   EDITORIAL_AVATAR_COLORS,
   getProfileMonogram,
+  normalizePinCode,
 } from '../utils/profiles';
 import { isSupabaseConfigured } from '../utils/supabaseClient';
-import { getActivePasswordSource } from '../utils/authLock';
+import { verifyAndUnlockProfile } from '../utils/authLock';
 
 export default function ProfileSelectorScreen({
   profiles,
   profilesLoading,
+  pendingPinProfile = null,
+  onCancelPinPrompt,
+  onUnlockPendingProfile,
   onSelectProfile,
   onCreateProfile,
-  onRenameProfile,
+  onUpdateProfile,
   onDeleteProfile,
-  onLockNow,
 }) {
   const [manageMode, setManageMode] = useState(false);
 
@@ -34,16 +40,21 @@ export default function ProfileSelectorScreen({
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(EDITORIAL_AVATAR_COLORS[1].hex);
 
-  // Edit / Rename Profile modal state
+  // Edit / Rename + PIN Lock modal state (supports ALL profiles including Main)
   const [editingProfile, setEditingProfile] = useState(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('#9A5B32');
+  const [editPinEnabled, setEditPinEnabled] = useState(false);
+  const [editPinCode, setEditPinCode] = useState('');
+  const [editPinError, setEditPinError] = useState('');
+
+  // Netflix-style PIN prompt state when clicking a locked profile
+  const [pinInput, setPinInput] = useState('');
+  const [showPinText, setShowPinText] = useState(false);
+  const [pinError, setPinError] = useState('');
 
   // Delete confirmation state
   const [deletingProfile, setDeletingProfile] = useState(null);
-
-  const hasPasswordLock = getActivePasswordSource().required;
-  const hasCustomProfiles = profiles.some((p) => !p.isMain);
 
   const handleCreateSubmit = (e) => {
     e.preventDefault();
@@ -59,16 +70,41 @@ export default function ProfileSelectorScreen({
     setEditingProfile(profile);
     setEditName(profile.name);
     setEditColor(profile.avatarColor || '#9A5B32');
+    setEditPinEnabled(Boolean(profile.pinEnabled && profile.pinCode));
+    setEditPinCode(profile.pinCode || '');
+    setEditPinError('');
   };
 
   const handleEditSubmit = (e) => {
     e.preventDefault();
     if (!editingProfile || !editName.trim()) return;
-    onRenameProfile(editingProfile.id, {
+    const validPin = normalizePinCode(editPinCode);
+    if (editPinEnabled && !validPin) {
+      setEditPinError('請輸入 4 至 6 位數字密碼');
+      return;
+    }
+    onUpdateProfile?.(editingProfile.id, {
       name: editName.trim(),
       avatarColor: editColor,
+      pinEnabled: editPinEnabled,
+      pinCode: editPinEnabled ? validPin : '',
     });
     setEditingProfile(null);
+  };
+
+  const handlePinVerifySubmit = (e) => {
+    e.preventDefault();
+    if (!pendingPinProfile) return;
+    const ok = verifyAndUnlockProfile(pendingPinProfile, pinInput);
+    if (ok) {
+      setPinInput('');
+      setPinError('');
+      setShowPinText(false);
+      onUnlockPendingProfile?.(pendingPinProfile.id);
+    } else {
+      setPinError('密碼不正確，請重新輸入');
+      setPinInput('');
+    }
   };
 
   const handleConfirmDelete = () => {
@@ -111,17 +147,6 @@ export default function ProfileSelectorScreen({
               <span>{profilesLoading ? '同步名單中...' : '雲端已連線'}</span>
             </span>
           )}
-
-          {hasPasswordLock && (
-            <button
-              type="button"
-              onClick={onLockNow}
-              className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#D8D4CB] hover:border-[#18181B] text-[11px] font-medium transition-colors"
-            >
-              <Lock className="w-3 h-3" />
-              <span>鎖定大門</span>
-            </button>
-          )}
         </div>
       </header>
 
@@ -157,14 +182,16 @@ export default function ProfileSelectorScreen({
                   <button
                     type="button"
                     onClick={() => {
-                      if (manageMode && !profile.isMain) {
+                      if (manageMode) {
                         handleOpenEdit(profile);
                       } else {
+                        setPinInput('');
+                        setPinError('');
                         onSelectProfile(profile.id);
                       }
                     }}
                     className={`w-full h-full bg-white border-2 transition-all flex flex-col items-center justify-center relative overflow-hidden shadow-editorial ${
-                      manageMode && !profile.isMain
+                      manageMode
                         ? 'border-[#9A5B32] hover:bg-[#FAF9F6]'
                         : 'border-[#18181B]/15 group-hover:border-[#18181B] group-hover:-translate-y-1 group-hover:shadow-float'
                     }`}
@@ -175,12 +202,22 @@ export default function ProfileSelectorScreen({
                       style={{ backgroundColor: profile.avatarColor || '#18181B' }}
                     />
 
-                    {/* Main Wardrobe Badge */}
-                    {profile.isMain && (
-                      <span className="absolute top-3 right-2.5 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[9px] font-semibold tracking-wide text-[#7C4421]">
-                        主衣櫃
-                      </span>
-                    )}
+                    {/* Main Wardrobe Badge + Lock Badge */}
+                    <div className="absolute top-3 right-2.5 flex items-center gap-1">
+                      {profile.pinEnabled && (
+                        <span
+                          title="已開啟獨立密碼鎖"
+                          className="p-1 bg-[#18181B] text-[#D8B296]"
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                      {profile.isMain && (
+                        <span className="px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[9px] font-semibold tracking-wide text-[#7C4421]">
+                          主衣櫃
+                        </span>
+                      )}
+                    </div>
 
                     {/* Monogram Circle / Square */}
                     <div
@@ -194,12 +231,12 @@ export default function ProfileSelectorScreen({
                       {profile.isMain ? '衣櫃 01' : '個人衣櫃'}
                     </span>
 
-                    {/* Manage overlay for custom profiles */}
-                    {manageMode && !profile.isMain && (
+                    {/* Manage overlay for ALL profiles (including Main) */}
+                    {manageMode && (
                       <div className="absolute inset-0 bg-[#18181B]/55 backdrop-blur-[1px] flex items-center justify-center gap-2">
                         <span className="px-2.5 py-1 bg-white text-[#18181B] text-[11px] font-semibold inline-flex items-center gap-1">
                           <Pencil className="w-3 h-3 text-[#9A5B32]" />
-                          改名
+                          改名／密碼鎖
                         </span>
                       </div>
                     )}
@@ -258,31 +295,29 @@ export default function ProfileSelectorScreen({
           </div>
         </div>
 
-        {/* Netflix-style Manage Profiles Toggle */}
+        {/* Netflix-style Manage Profiles Toggle (Always available including Main Profile) */}
         <div className="mt-9 flex items-center gap-3">
-          {hasCustomProfiles && (
-            <button
-              type="button"
-              onClick={() => setManageMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold tracking-wider border transition-colors ${
-                manageMode
-                  ? 'bg-[#18181B] text-white border-[#18181B]'
-                  : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B] hover:text-[#18181B]'
-              }`}
-            >
-              {manageMode ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-[#D8B296]" />
-                  <span>完成管理</span>
-                </>
-              ) : (
-                <>
-                  <Users className="w-3.5 h-3.5 text-[#9A5B32]" />
-                  <span>管理使用者（改名 / 刪除）</span>
-                </>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setManageMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold tracking-wider border transition-colors ${
+              manageMode
+                ? 'bg-[#18181B] text-white border-[#18181B]'
+                : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B] hover:text-[#18181B]'
+            }`}
+          >
+            {manageMode ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#D8B296]" />
+                <span>完成管理</span>
+              </>
+            ) : (
+              <>
+                <Users className="w-3.5 h-3.5 text-[#9A5B32]" />
+                <span>管理使用者（改名／密碼鎖）</span>
+              </>
+            )}
+          </button>
         </div>
       </main>
 
@@ -454,6 +489,60 @@ export default function ProfileSelectorScreen({
                 </div>
               </div>
 
+              <div className="pt-3 border-t border-[#EFECE5] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-[#9A5B32]" />
+                      <span>獨立 PIN 密碼鎖</span>
+                    </p>
+                    <p className="text-[10px] text-[#71717A]">
+                      開啟後進入此衣櫃需輸入 4–6 位數密碼
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={editPinEnabled}
+                    onClick={() => {
+                      setEditPinEnabled((v) => !v);
+                      setEditPinError('');
+                    }}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                      editPinEnabled
+                        ? 'bg-[#18181B] border-[#18181B]'
+                        : 'bg-[#E2DFD7] border-[#D8D4CB]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                        editPinEnabled ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {editPinEnabled && (
+                  <div>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={editPinCode}
+                      onChange={(e) => {
+                        setEditPinCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                        setEditPinError('');
+                      }}
+                      placeholder="設定 4 至 6 位數字密碼"
+                      className="w-full px-3 py-1.5 bg-white border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs font-mono tracking-widest"
+                    />
+                    {editPinError && (
+                      <p className="text-[10.5px] text-red-600 mt-1">{editPinError}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="pt-1 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -467,6 +556,97 @@ export default function ProfileSelectorScreen({
                   className="px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
                 >
                   儲存變更
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 4: Netflix-style PIN Verification Modal for Locked Profile */}
+      {pendingPinProfile && (
+        <div
+          onClick={() => {
+            setPinInput('');
+            setPinError('');
+            onCancelPinPrompt?.();
+          }}
+          className="fixed inset-0 z-50 bg-[#18181B]/70 backdrop-blur-[3px] flex items-center justify-center p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`驗證「${pendingPinProfile.name}」存取密碼`}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white border border-[#18181B] shadow-float p-6 space-y-5 animate-editorial-in"
+          >
+            <div className="text-center space-y-2">
+              <div
+                className="w-14 h-14 mx-auto flex items-center justify-center text-white font-serif text-2xl font-bold shadow-sm"
+                style={{ backgroundColor: pendingPinProfile.avatarColor || '#18181B' }}
+              >
+                {getProfileMonogram(pendingPinProfile.name)}
+              </div>
+              <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+                已啟用衣櫃密碼保護
+              </p>
+              <h2 className="text-base font-bold text-[#18181B]">
+                輸入「{pendingPinProfile.name}」PIN 密碼
+              </h2>
+              <p className="text-[11px] text-[#71717A]">
+                請輸入 4–6 位存取密碼以進入此衣櫃
+              </p>
+            </div>
+
+            <form onSubmit={handlePinVerifySubmit} className="space-y-3.5">
+              <div className="relative">
+                <input
+                  type={showPinText ? 'text' : 'password'}
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (pinError) setPinError('');
+                  }}
+                  placeholder="輸入 4–6 位 PIN 碼"
+                  className="w-full pl-3 pr-10 py-2.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none text-center text-base font-mono tracking-[0.35em]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPinText((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B] p-1"
+                  aria-label={showPinText ? '隱藏密碼' : '顯示密碼'}
+                >
+                  {showPinText ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {pinError && (
+                <p className="text-[11px] text-red-600 flex items-center justify-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{pinError}</span>
+                </p>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinInput('');
+                    setPinError('');
+                    onCancelPinPrompt?.();
+                  }}
+                  className="flex-1 py-2 bg-white border border-[#D8D4CB] text-xs font-medium text-[#52525B]"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
+                >
+                  解鎖進入
                 </button>
               </div>
             </form>

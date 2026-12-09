@@ -1,13 +1,27 @@
 /**
- * E-WARDROBE 完整更新日誌資料（繁體中文・香港書面語｜0.x.x Beta 版本制式）
+ * E-WARDROBE 完整更新日誌資料（繁體中文・香港書面語｜v1.0.0 正式版）
  * 由專案首日 Initial Commit (d285a6f, 0.1.0) 至今按時間倒序排列（最新在最頂），並與根目錄 CHANGELOG.md 同步維護。
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '1.0.0',
+    stage: 'Release',
+    date: '2026-12-10 01:30',
+    commit: '最新',
+    title: 'v1.0.0 正式版發佈：香港繁體標準分類遷移、天文台屯門實時天氣、Netflix 式多用戶密碼鎖及 OpenAI＋本地雙引擎',
+    changes: [
+      '完成 113 件雲端單品全面升級至 6 大主分類／29 個香港慣用語細分類（統一「裇衫／T 裇／冷衫／斜孭袋／手提袋／Tote Bag」用語），並精細拆分素色打底 T 裇、休閒裇衫、開胸針織外套及連帽／拉鍊衛衣外套，確保內膽搭配與鏡框配飾互不衝突。',
+      '實時氣象改為優先串接香港天文台（HKO）官方開放數據接口（顯示「屯門 · XX°C / XX%」實時氣溫及相對濕度並連動 AI 造型師，保留 Open-Meteo 後備）。',
+      '極簡化主頁頂部導覽列，將「雲端同步狀態」與「切換使用者」整合移入「⚙️ 設定」；同時升級 Netflix 式多用戶管理，支援修改主用戶及各衣櫃名稱與獨立開關 4–6 位密碼鎖。',
+      'AI 造型師切換為 OpenAI Chat Completions API（預設 gpt-4o-mini，兼容 OpenRouter／DeepSeek 自訂 Base URL），支援於設定頁面儲存 Key，並在未設 Key、額度不足或離線時自動無縫切換至本地智能規則引擎。',
+      '全站移除 Beta 標籤正式定版為 v1.0.0；修正「Smart Casual」按鈕於筆電及大螢幕靠右對齊，加入單品圖片懶加載（loading="lazy"）及完整 JSON 備份還原。',
+    ],
+  },
+  {
     version: '0.22.5',
     stage: 'Beta',
     date: '2026-12-09 22:10',
-    commit: '最新',
+    commit: 'a9dc366',
     title: '修正 AI 造型師上身層次規則：強制外套及休閒扣鈕裇衫搭配內膽上衣，並禁止建議攝入褲頭',
     changes: [
       '杜絕「真空著外套」：無論選用任何外套（夾克、皮褸、拉鍊運動外套、衛衣外套、針織開襟外套、西裝外套或大衣），AI 造型師與本地推薦引擎皆會強制同時配搭 1 件合適的內搭上衣（素色短袖 T 裇、長袖打底衣或薄針織），絕不再出現只穿外套配下身的組合。',
@@ -306,9 +320,13 @@ export const CHANGELOG_ENTRIES = [
   },
 ];
 
-export const APP_VERSION = CHANGELOG_ENTRIES[0]?.version || '0.19.0';
+export const APP_VERSION = CHANGELOG_ENTRIES[0]?.version || '1.0.0';
+
+export function formatVersionLabel(version) {
+  const clean = String(version || '').replace(/^v/i, '').trim();
+  return clean ? `v${clean}` : 'v1.0.0';
+}
 
 export function formatBetaVersionLabel(version) {
-  const clean = String(version || '').replace(/^v/i, '').trim();
-  return clean ? `v${clean} Beta` : 'v0.1.0 Beta';
+  return formatVersionLabel(version);
 }

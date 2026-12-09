@@ -10,7 +10,6 @@ import LookbookTravelModal from './components/LookbookTravelModal';
 import SaveOotdModal from './components/SaveOotdModal';
 import BatchPasteWallModal from './components/BatchPasteWallModal';
 import AiCompositeModal from './components/AiCompositeModal';
-import PasswordLockScreen from './components/PasswordLockScreen';
 import ProfileSelectorScreen from './components/ProfileSelectorScreen';
 import CloudSettingsModal from './components/CloudSettingsModal';
 import SettingsModal from './components/SettingsModal';
@@ -29,6 +28,7 @@ import {
   saveLocalProfiles,
   normalizeProfilesList,
   createProfileObject,
+  normalizePinCode,
 } from './utils/profiles';
 import {
   ensureItemsHaveSeasons,
@@ -50,23 +50,25 @@ import {
   uploadDataUrlToSupabaseStorage,
 } from './utils/supabaseClient';
 import {
-  isAppUnlocked,
-  getActivePasswordSource,
-  lockAppNow,
+  isProfileUnlocked,
+  lockProfileSession,
+  clearAllProfileUnlocks,
 } from './utils/authLock';
 import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
   generateLocalOutfitRecommendation,
-  callGeminiAutoOutfit,
+  callOpenAiAutoOutfit,
   layoutOutfitItemsOnCanvas,
   getProportionSlotForGarment,
   recordRecommendationHistory,
 } from './utils/stylistEngine';
 
 export default function App() {
-  const [unlocked, setUnlocked] = useState(() => isAppUnlocked());
   const [profiles, setProfiles] = useState(() => loadLocalProfiles());
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState(null);
+  const [pendingPinProfileId, setPendingPinProfileId] = useState(null);
 
   const [selectorToast, setSelectorToast] = useState(null);
   const selectorToastTimerRef = useRef(null);
@@ -77,9 +79,9 @@ export default function App() {
     selectorToastTimerRef.current = setTimeout(() => setSelectorToast(null), 3400);
   }, []);
 
-  // Sync multi-profile directory with Supabase after unlocking
+  // Sync multi-profile directory (names & independent PIN settings) with Supabase on boot
   useEffect(() => {
-    if (!unlocked || !isSupabaseConfigured) return;
+    if (!isSupabaseConfigured) return;
 
     let cancelled = false;
     (async () => {
@@ -104,7 +106,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [unlocked]);
+  }, []);
 
   const handleCreateProfile = useCallback(
     async ({ name, avatarColor }) => {
@@ -124,23 +126,39 @@ export default function App() {
     [notifySelector]
   );
 
-  const handleRenameProfile = useCallback(
-    async (profileId, { name, avatarColor }) => {
-      const trimmed = String(name || '').trim();
-      if (!trimmed) return;
+  const handleUpdateProfile = useCallback(
+    async (profileId, { name, avatarColor, pinEnabled, pinCode } = {}) => {
+      const currentList = loadLocalProfiles();
+      const target = currentList.find((p) => p.id === profileId);
+      if (!target) return;
+
+      const nextName =
+        typeof name === 'string' && name.trim() ? name.trim() : target.name;
+      const nextPinEnabled =
+        typeof pinEnabled === 'boolean' ? pinEnabled : Boolean(target.pinEnabled);
+      const normalizedPin =
+        pinCode !== undefined ? normalizePinCode(pinCode) : target.pinCode || '';
+      const finalPinEnabled = nextPinEnabled && Boolean(normalizedPin);
+
       const nextList = normalizeProfilesList(
-        loadLocalProfiles().map((p) =>
+        currentList.map((p) =>
           p.id === profileId
-            ? { ...p, name: trimmed, avatarColor: avatarColor || p.avatarColor }
+            ? {
+                ...p,
+                name: nextName,
+                avatarColor: avatarColor || p.avatarColor,
+                pinEnabled: finalPinEnabled,
+                pinCode: finalPinEnabled ? normalizedPin : '',
+              }
             : p
         )
       );
       saveLocalProfiles(nextList);
       setProfiles(nextList);
-      notifySelector(`已更新「${trimmed}」使用者資料`);
+      notifySelector(`已更新「${nextName}」使用者設定`);
 
       if (isSupabaseConfigured) {
-        pushCloudProfiles(nextList).catch(() => {});
+        await pushCloudProfiles(nextList).catch(() => {});
       }
     },
     [notifySelector]
@@ -159,8 +177,9 @@ export default function App() {
       setProfiles(nextList);
 
       deleteProfileLocalData(profileId);
+      lockProfileSession(profileId);
       setActiveProfileId((curr) => (curr === profileId ? null : curr));
-      notifySelector(`已刪除「${deletedName}」的獨立衣櫃（Samuel 主衣櫃不受影響）`);
+      notifySelector(`已刪除「${deletedName}」的獨立衣櫃（主衣櫃不受影響）`);
 
       if (isSupabaseConfigured) {
         await deleteCloudWardrobe(profileId);
@@ -170,37 +189,51 @@ export default function App() {
     [notifySelector]
   );
 
-  const handleLockNow = useCallback(() => {
-    lockAppNow();
+  const handleSelectProfile = useCallback(
+    (profileId) => {
+      const target = profiles.find((p) => p.id === profileId);
+      if (!target) return;
+      if (target.pinEnabled && target.pinCode && !isProfileUnlocked(target)) {
+        setPendingPinProfileId(profileId);
+        return;
+      }
+      setActiveProfileId(profileId);
+    },
+    [profiles]
+  );
+
+  const handleLockNow = useCallback((profileIdToLock) => {
+    if (profileIdToLock) {
+      lockProfileSession(profileIdToLock);
+    } else {
+      clearAllProfileUnlocks();
+    }
     setActiveProfileId(null);
-    setUnlocked(false);
+    setPendingPinProfileId(null);
   }, []);
 
-  // Step 1 Gate: Minimalist 29CM Password Lock Screen
-  if (!unlocked) {
-    const passInfo = getActivePasswordSource();
-    return (
-      <PasswordLockScreen
-        passwordSource={passInfo.source}
-        onUnlock={() => setUnlocked(true)}
-      />
-    );
-  }
-
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || null;
+  const pendingPinProfile = profiles.find((p) => p.id === pendingPinProfileId) || null;
 
-  // Step 2 Gate: Netflix-style Multi-Profile Selector Screen
+  // Netflix-style Multi-Profile Selector Screen (with per-profile PIN modal if enabled)
   if (!activeProfile) {
     return (
       <>
         <ProfileSelectorScreen
           profiles={profiles}
           profilesLoading={profilesLoading}
-          onSelectProfile={(id) => setActiveProfileId(id)}
+          pendingPinProfile={pendingPinProfile}
+          onCancelPinPrompt={() => setPendingPinProfileId(null)}
+          onUnlockPendingProfile={() => {
+            if (pendingPinProfileId) {
+              setActiveProfileId(pendingPinProfileId);
+              setPendingPinProfileId(null);
+            }
+          }}
+          onSelectProfile={handleSelectProfile}
           onCreateProfile={handleCreateProfile}
-          onRenameProfile={handleRenameProfile}
+          onUpdateProfile={handleUpdateProfile}
           onDeleteProfile={handleDeleteProfile}
-          onLockNow={handleLockNow}
         />
         {selectorToast && (
           <div
@@ -218,18 +251,22 @@ export default function App() {
     );
   }
 
-  // Step 3: Isolated Wardrobe Studio keyed strictly by activeProfile.id
+  // Isolated Wardrobe Studio keyed strictly by activeProfile.id
   return (
     <WardrobeStudio
       key={activeProfile.id}
       profile={activeProfile}
-      onSwitchProfile={() => setActiveProfileId(null)}
-      onLockNow={handleLockNow}
+      onUpdateProfile={(updates) => handleUpdateProfile(activeProfile.id, updates)}
+      onSwitchProfile={() => {
+        lockProfileSession(activeProfile.id);
+        setActiveProfileId(null);
+      }}
+      onLockNow={() => handleLockNow(activeProfile.id)}
     />
   );
 }
 
-function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
+function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }) {
   const profileId = profile.id;
   const isMainProfile = profileId === MAIN_PROFILE_ID;
 
@@ -247,6 +284,13 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
   const [geminiModel, setGeminiModel] = useState(initialData.current.geminiModel);
   const [fetchedGeminiModels, setFetchedGeminiModels] = useState(
     initialData.current.fetchedGeminiModels || []
+  );
+  const [openaiApiKey, setOpenaiApiKey] = useState(initialData.current.openaiApiKey || '');
+  const [openaiBaseUrl, setOpenaiBaseUrl] = useState(
+    initialData.current.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL
+  );
+  const [openaiModel, setOpenaiModel] = useState(
+    initialData.current.openaiModel || DEFAULT_OPENAI_MODEL
   );
   const [selectedCity, setSelectedCity] = useState(initialData.current.selectedCity);
   const [scenarioText, setScenarioText] = useState(initialData.current.scenarioText);
@@ -360,6 +404,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         geminiApiKey,
         geminiModel,
         fetchedGeminiModels,
+        openaiApiKey,
+        openaiBaseUrl,
+        openaiModel,
         selectedCity,
         scenarioText,
         wardrobeSortBy,
@@ -385,6 +432,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     geminiApiKey,
     geminiModel,
     fetchedGeminiModels,
+    openaiApiKey,
+    openaiBaseUrl,
+    openaiModel,
     selectedCity,
     scenarioText,
     wardrobeSortBy,
@@ -406,6 +456,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     geminiApiKey,
     geminiModel,
     fetchedGeminiModels,
+    openaiApiKey,
+    openaiBaseUrl,
+    openaiModel,
     selectedCity,
     scenarioText,
     wardrobeSortBy,
@@ -546,6 +599,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       }
       if (Array.isArray(cloudPayload.fetchedGeminiModels)) {
         setFetchedGeminiModels(cloudPayload.fetchedGeminiModels);
+      }
+      if (typeof cloudPayload.openaiBaseUrl === 'string' && cloudPayload.openaiBaseUrl.trim()) {
+        setOpenaiBaseUrl(cloudPayload.openaiBaseUrl.trim());
+      }
+      if (typeof cloudPayload.openaiModel === 'string' && cloudPayload.openaiModel.trim()) {
+        setOpenaiModel(cloudPayload.openaiModel.trim());
       }
       setDismissedSeedNames(cloudDismissed);
 
@@ -692,6 +751,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     scenarioText,
     geminiModel,
     fetchedGeminiModels,
+    openaiBaseUrl,
+    openaiModel,
     dismissedSeedNames,
     performCloudPush,
   ]);
@@ -789,6 +850,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         geminiApiKey,
         geminiModel,
         fetchedGeminiModels,
+        openaiApiKey,
+        openaiBaseUrl,
+        openaiModel,
         selectedCity,
         scenarioText,
         wardrobeSortBy,
@@ -816,6 +880,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
       setGeminiApiKey(restored.geminiApiKey);
       setGeminiModel(restored.geminiModel);
       setFetchedGeminiModels(restored.fetchedGeminiModels || []);
+      setOpenaiApiKey(restored.openaiApiKey || '');
+      setOpenaiBaseUrl(restored.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
+      setOpenaiModel(restored.openaiModel || DEFAULT_OPENAI_MODEL);
       setSelectedCity(restored.selectedCity);
       setScenarioText(restored.scenarioText);
       setWardrobeSortBy(restored.wardrobeSortBy || 'custom');
@@ -1155,7 +1222,13 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     });
   }, [notify]);
 
-  // One-Click Auto-Outfit (Prefers Gemini if API Key exists, smoothly falls back to local smart rules)
+  const handleSaveOpenAiConfig = ({ apiKey, baseUrl, model }) => {
+    setOpenaiApiKey((apiKey || '').trim());
+    setOpenaiBaseUrl((baseUrl || DEFAULT_OPENAI_BASE_URL).trim() || DEFAULT_OPENAI_BASE_URL);
+    setOpenaiModel((model || DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL);
+  };
+
+  // One-Click Auto-Outfit (Prefers OpenAI Chat Completions if API Key exists, seamlessly falls back to local smart rules)
   // Tracks the last 3 recommendations (outerwear + main items + no-outerwear solo layer) for anti-repeat rotation
   const handleAutoOutfit = async () => {
     if (items.length === 0) {
@@ -1177,11 +1250,12 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
     };
 
     try {
-      if (geminiApiKey?.trim()) {
+      if (openaiApiKey?.trim()) {
         try {
-          const geminiResult = await callGeminiAutoOutfit({
-            apiKey: geminiApiKey,
-            model: geminiModel,
+          const aiResult = await callOpenAiAutoOutfit({
+            apiKey: openaiApiKey,
+            baseUrl: openaiBaseUrl,
+            model: openaiModel,
             items,
             weather: effectiveWeather,
             scenarioText,
@@ -1192,34 +1266,34 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
             isAcIndoorMode,
             isSmartCasual,
           });
-          setCanvasItems(geminiResult.canvasItems);
-          commitHistory(geminiResult);
+          setCanvasItems(aiResult.canvasItems);
+          commitHistory(aiResult);
           setAutoOutfitNote({
-            reason: geminiResult.reason,
-            tip: geminiResult.tip,
-            source: 'gemini',
-            modelName: geminiResult.modelName,
-            themeLabel: geminiResult.themeLabel,
-            isSoloLayer: geminiResult.isSoloLayer,
-            isSummerMode: geminiResult.isSummerMode,
-            isAcIndoorMode: geminiResult.isAcIndoorMode,
-            isSmartCasual: geminiResult.isSmartCasual,
+            reason: aiResult.reason,
+            tip: aiResult.tip,
+            source: 'openai',
+            modelName: aiResult.modelName,
+            themeLabel: aiResult.themeLabel,
+            isSoloLayer: aiResult.isSoloLayer,
+            isSummerMode: aiResult.isSummerMode,
+            isAcIndoorMode: aiResult.isAcIndoorMode,
+            isSmartCasual: aiResult.isSmartCasual,
           });
           setIsOutfitNoteOpen(true);
           notify(
             pinnedItemIds.length > 0
-              ? `📌 Gemini (${geminiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
-              : geminiResult.isSummerMode
-              ? `☀️ Gemini 已依香港夏日${geminiResult.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
-              : geminiResult.isSmartCasual
-              ? `👔 Gemini 已依 Smart Casual 模式完成斯文層次搭配！`
-              : geminiResult.themeLabel
-              ? `✨ Gemini 已切換【${geminiResult.themeLabel}】風格完成搭配！`
-              : `✨ Gemini (${geminiResult.modelName}) 已為你完成穿搭並擺上畫布！`
+              ? `📌 AI (${aiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
+              : aiResult.isSummerMode
+              ? `☀️ AI 已依香港夏日${aiResult.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
+              : aiResult.isSmartCasual
+              ? `👔 AI 已依 Smart Casual 模式完成斯文層次搭配！`
+              : aiResult.themeLabel
+              ? `✨ AI 已切換【${aiResult.themeLabel}】風格完成搭配！`
+              : `✨ AI (${aiResult.modelName}) 已為你完成穿搭並擺上畫布！`
           );
           return;
         } catch (err) {
-          console.warn('[AutoOutfit] Gemini fallback to local engine:', err?.message);
+          console.warn('[AutoOutfit] OpenAI fallback to local engine:', err?.message);
         }
       }
 
@@ -1338,10 +1412,8 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
 
   return (
     <div className="w-full h-[100dvh] flex flex-col bg-[#F6F5F2] text-[#18181B] overflow-hidden">
-      {/* Top Editorial Navigation Bar */}
+      {/* Top Editorial Navigation Bar (Minimalist) */}
       <TopNav
-        activeProfile={profile}
-        onSwitchProfile={handleSwitchProfileSafe}
         weather={effectiveWeather}
         weatherLoading={weatherLoading}
         selectedCity={selectedCity}
@@ -1351,12 +1423,9 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         onOpenAddItem={() => setShowAddModal(true)}
         onOpenLookbook={() => setShowLookbookModal(true)}
         onOpenSettings={() => setShowSettingsModal(true)}
-        onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((v) => !v)}
         itemCount={items.length}
-        syncStatus={syncStatus}
-        lastSyncedAt={lastSyncedAt}
       />
 
       {/* Desktop Full-Bleed Collapsible 3-Column (30% / 44% / 26%) <-> 2-Column (35% / 65%) Layout */}
@@ -1450,14 +1519,11 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onResetManualTemp={() => setManualTempOverride(null)}
               scenarioText={scenarioText}
               onChangeScenarioText={setScenarioText}
-              geminiApiKey={geminiApiKey}
-              onSaveGeminiApiKey={setGeminiApiKey}
-              geminiModel={geminiModel}
-              onSaveGeminiModel={setGeminiModel}
-              fetchedGeminiModels={fetchedGeminiModels}
-              onSaveFetchedGeminiModels={setFetchedGeminiModels}
+              openaiApiKey={openaiApiKey}
+              openaiBaseUrl={openaiBaseUrl}
+              openaiModel={openaiModel}
+              onSaveOpenAiConfig={handleSaveOpenAiConfig}
               onOpenApiSettings={() => setShowApiSettingsModal(true)}
-              onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
               onNotify={notify}
             />
           </div>
@@ -1542,14 +1608,11 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
               onResetManualTemp={() => setManualTempOverride(null)}
               scenarioText={scenarioText}
               onChangeScenarioText={setScenarioText}
-              geminiApiKey={geminiApiKey}
-              onSaveGeminiApiKey={setGeminiApiKey}
-              geminiModel={geminiModel}
-              onSaveGeminiModel={setGeminiModel}
-              fetchedGeminiModels={fetchedGeminiModels}
-              onSaveFetchedGeminiModels={setFetchedGeminiModels}
+              openaiApiKey={openaiApiKey}
+              openaiBaseUrl={openaiBaseUrl}
+              openaiModel={openaiModel}
+              onSaveOpenAiConfig={handleSaveOpenAiConfig}
               onOpenApiSettings={() => setShowApiSettingsModal(true)}
-              onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
               onNotify={notify}
             />
           </div>
@@ -1593,28 +1656,41 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         <SettingsModal
           itemCount={items.length}
           photoCount={items.filter((i) => Boolean(i.mainImage)).length}
+          profile={profile}
           profileName={profile.name}
-          hasGeminiApiKey={Boolean(geminiApiKey?.trim())}
-          geminiModel={geminiModel}
-          autoTrimmingAll={autoTrimmingAll}
+          syncStatus={syncStatus}
+          lastSyncedAt={lastSyncedAt}
+          syncError={syncError}
+          syncProgressText={syncProgressText}
+          isSupabaseConfigured={isSupabaseConfigured}
+          onUpdateCurrentProfile={onUpdateProfile}
+          onForceCloudPush={handleForceUploadCloud}
+          onForceCloudPull={handleForcePullCloud}
+          onSwitchProfile={handleSwitchProfileSafe}
+          openaiApiKey={openaiApiKey}
+          openaiBaseUrl={openaiBaseUrl}
+          openaiModel={openaiModel}
+          onSaveOpenAiConfig={handleSaveOpenAiConfig}
           onOpenApiSettings={() => setShowApiSettingsModal(true)}
+          autoTrimmingAll={autoTrimmingAll}
           onAutoTrimOldImages={handleAutoTrimOldImages}
           onOpenBatchPaste={() => setShowBatchPasteModal(true)}
           onExportJson={handleExportJson}
           onImportJsonFile={handleImportJsonFile}
+          onNotify={notify}
           onClose={() => setShowSettingsModal(false)}
         />
       )}
 
       {showApiSettingsModal && (
         <ApiSettingsModal
+          openaiApiKey={openaiApiKey}
+          openaiBaseUrl={openaiBaseUrl}
+          openaiModel={openaiModel}
+          onSaveOpenAiConfig={handleSaveOpenAiConfig}
           geminiApiKey={geminiApiKey}
           onSaveGeminiApiKey={setGeminiApiKey}
           geminiModel={geminiModel}
-          onSaveGeminiModel={setGeminiModel}
-          fetchedGeminiModels={fetchedGeminiModels}
-          onSaveFetchedGeminiModels={setFetchedGeminiModels}
-          onOpenCloudSettings={() => setShowCloudSettingsModal(true)}
           onNotify={notify}
           onClose={() => setShowApiSettingsModal(false)}
         />

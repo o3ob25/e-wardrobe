@@ -6,27 +6,31 @@
 
 export const TAXONOMY_MAP = {
   外套: [
-    '夾克／短外套',
-    '大衣／風衣',
+    '短外套／皮褸',
     '運動／機能外套',
     '西裝外套',
-    '針織開襟衫',
+    '大衣／風衣',
+    '開胸針織外套',
+    '連帽／拉鍊衛衣外套',
   ],
   上衣: [
-    '短袖 T 裇',
-    '長袖 T 裇',
-    '短袖裇衫',
-    '長袖裇衫',
+    '素色／打底 T 裇',
+    '印花／造型短袖 T 裇',
+    '長袖／七分袖 T 裇',
+    '休閒長袖裇衫',
+    '休閒短袖裇衫',
+    '商務／正裝裇衫',
     'Polo 裇',
-    '連帽衛衣／衛衣',
-    '針織衫／毛衣',
+    '衛衣／連帽衛衣',
+    '冷衫／針織衫',
   ],
   下身: [
-    '西褲／休閒長褲',
+    '西褲／風琴褲',
+    '休閒長褲／氣球褲',
     '牛仔褲',
+    '短褲／及膝褲',
     '運動棉褲',
     '工裝褲',
-    '短褲／及膝褲',
   ],
   鞋履: [
     '運動鞋',
@@ -36,13 +40,14 @@ export const TAXONOMY_MAP = {
   袋款: [
     '背囊',
     '斜孭袋／側孭袋',
-    '手提袋／其他袋款',
+    '手提袋／Tote Bag',
   ],
   配飾: [
+    '耳機／數碼裝備',
+    '眼鏡／太陽眼鏡',
+    '首飾／其他配飾',
     '帽款',
     '領呔／頸巾',
-    '耳機／數碼裝備',
-    '眼鏡／飾物',
   ],
 };
 
@@ -65,7 +70,7 @@ export function getSubCategoriesForMain(mainCategory) {
 
 export function getDefaultSubCategory(mainCategory) {
   const subs = getSubCategoriesForMain(mainCategory);
-  return subs[0] || '長袖裇衫';
+  return subs[0] || '素色／打底 T 裇';
 }
 
 export function isValidMainCategory(category) {
@@ -174,24 +179,28 @@ export function normalizeSubCategory(rawSub, mainCategory = '') {
   if (/西裝外套|西裝褸|西裝|suit\s*jacket|blazer/.test(lower)) return '西裝外套';
   if (/大衣|風衣|乾濕褸|長外套|overcoat|trench|coat/.test(lower)) return '大衣／風衣';
   if (/運動.*外套|機能|衝鋒|防風|風褸|track\s*jacket|shell|anorak|windbreaker/.test(lower)) return '運動／機能外套';
-  if (/開襟|開衫|cardigan/.test(lower)) return '針織開襟衫';
-  if (/夾克|短外套|皮褸|皮衣|牛仔外套|棒球褸|飛行員|bomber|blouson|jacket/.test(lower)) return '夾克／短外套';
+  if (/開胸|開襟|開衫|cardigan/.test(lower)) return '開胸針織外套';
+  if (/連帽.*拉鍊|拉鍊衛衣|衛衣外套|zip\s*hoodie/.test(lower)) return '連帽／拉鍊衛衣外套';
+  if (/夾克|短外套|皮褸|皮衣|牛仔外套|棒球褸|飛行員|bomber|blouson|jacket/.test(lower)) return '短外套／皮褸';
 
   // Top aliases
   if (/polo/.test(lower)) return 'Polo 裇';
-  if (/連帽衛衣|衛衣|帽\s*t|大學\s*t|hoodie|sweatshirt|crewneck/.test(lower)) return '連帽衛衣／衛衣';
-  if (/針織衫|針織|毛衣|冷衫|麻花|knit|sweater|pullover/.test(lower)) return '針織衫／毛衣';
-  if (/短袖.*(裇衫|襯衫|shirt)|short\s*sleeve\s*shirt/.test(lower)) return '短袖裇衫';
-  if (/長袖.*(裇衫|襯衫|shirt)|牛津裇|牛津襯|格仔裇|oxford|裇衫|襯衫|overshirt/.test(lower)) return '長袖裇衫';
-  if (/長袖.*(t\s*裇|t\s*恤|tee|t-shirt)|薄長袖|long\s*sleeve\s*tee|l\/s\s*tee/.test(lower)) return '長袖 T 裇';
-  if (/短袖.*(t\s*裇|t\s*恤|tee|t-shirt)|t\s*裇|t\s*恤|tee|t-shirt|短袖上衣|素\s*tee|打底/.test(lower)) return '短袖 T 裇';
+  if (/連帽衛衣|衛衣|帽\s*t|大學\s*t|hoodie|sweatshirt|crewneck/.test(lower)) return '衛衣／連帽衛衣';
+  if (/冷衫|針織衫|針織|毛衣|麻花|knit|sweater|pullover/.test(lower)) return '冷衫／針織衫';
+  if (/商務|正裝.*(裇衫|襯衫|shirt)|dress\s*shirt|formal\s*shirt/.test(lower)) return '商務／正裝裇衫';
+  if (/短袖.*(裇衫|襯衫|恤衫|shirt)|short\s*sleeve\s*shirt/.test(lower)) return '休閒短袖裇衫';
+  if (/長袖.*(裇衫|襯衫|恤衫|shirt)|牛津裇|牛津襯|格仔裇|oxford|裇衫|襯衫|overshirt/.test(lower)) return '休閒長袖裇衫';
+  if (/七分袖|長袖.*(t\s*裇|t\s*恤|tee|t-shirt)|薄長袖|long\s*sleeve\s*tee|l\/s\s*tee/.test(lower)) return '長袖／七分袖 T 裇';
+  if (/印花|造型|口袋/.test(lower) && /(t\s*裇|t\s*恤|tee|t-shirt|短袖)/.test(lower)) return '印花／造型短袖 T 裇';
+  if (/素色|打底|內搭|內膽|疊穿/.test(lower) && /(t\s*裇|t\s*恤|tee|t-shirt|短袖)/.test(lower)) return '素色／打底 T 裇';
 
   // Bottom aliases
   if (/短褲|及膝褲|五分褲|七分褲|半褲|shorts|bermuda/.test(lower)) return '短褲／及膝褲';
   if (/牛仔|丹寧|jeans|denim/.test(lower)) return '牛仔褲';
   if (/工裝|多袋|工作褲|cargo|carpenter|work\s*pant/.test(lower)) return '工裝褲';
   if (/運動.*褲|棉褲|衛褲|縮腳褲|sweatpant|track\s*pant|jogger/.test(lower)) return '運動棉褲';
-  if (/西褲|西裝褲|休閒長褲|風琴褲|闊腳褲|打褶褲|直腳褲|長褲|slacks|trouser|chino|pants/.test(lower)) return '西褲／休閒長褲';
+  if (/氣球褲|燈芯絨|休閒長褲|皺褶|棉質長褲|balloon|corduroy|chino/.test(lower)) return '休閒長褲／氣球褲';
+  if (/西褲|西裝褲|風琴褲|雙褶|slacks|suit\s*pant|trouser/.test(lower)) return '西褲／風琴褲';
 
   // Shoes aliases
   if (/拖鞋|涼鞋|勃肯|sandal|slipper|slide|mule|clog|birkenstock/.test(lower)) return '拖鞋／涼鞋';
@@ -201,13 +210,14 @@ export function normalizeSubCategory(rawSub, mainCategory = '') {
   // Bags aliases
   if (/背囊|背包|雙肩|書包|backpack|rucksack/.test(lower)) return '背囊';
   if (/斜孭|斜揹|斜挎|側孭|單肩|郵差|胸包|腰包|crossbody|messenger|sling|shoulder\s*bag/.test(lower)) return '斜孭袋／側孭袋';
-  if (/手提袋|手提包|托特|帆布袋|其他袋|公事包|tote|handbag|duffel|bag/.test(lower)) return '手提袋／其他袋款';
+  if (/手提袋|手提包|托特|帆布袋|其他袋|公事包|tote|handbag|duffel|bag/.test(lower)) return '手提袋／Tote Bag';
 
   // Accessories aliases
   if (/帽|冷帽|漁夫帽|鴨舌帽|棒球帽|cap|beanie|hat/.test(lower)) return '帽款';
   if (/領呔|領帶|頸巾|圍巾|絲巾|tie|scarf/.test(lower)) return '領呔／頸巾';
   if (/耳機|數碼|airpods|headphone|earphone|earbud/.test(lower)) return '耳機／數碼裝備';
-  if (/眼鏡|墨鏡|太陽眼鏡|飾物|頸鏈|項鍊|手錶|錶|皮帶|腰帶|戒指|glasses|sunglasses|watch|belt|jewelry/.test(lower)) return '眼鏡／飾物';
+  if (/眼鏡|太陽眼鏡|墨鏡|鏡框|glasses|sunglasses|eyewear/.test(lower)) return '眼鏡／太陽眼鏡';
+  if (/首飾|飾物|戒指|頸鏈|項鍊|手錶|錶|皮帶|腰帶|jewelry|ring|watch|belt/.test(lower)) return '首飾／其他配飾';
 
   return '';
 }
@@ -221,43 +231,56 @@ export function inferSubCategoryForMain(mainCategory, item = {}) {
 
   if (mainCategory === '外套') {
     if (/西裝外套|西裝褸|suit\s*jacket|blazer|office.*jacket/.test(lower)) return '西裝外套';
-    if (/針織開襟|開襟衫|開衫|cardigan/.test(lower)) return '針織開襟衫';
+    if (/開胸|針織開襟|開襟衫|開衫|cardigan/.test(lower)) return '開胸針織外套';
+    if (/連帽拉鍊外套|拉鍊衛衣|衛衣外套|zip\s*hoodie/.test(lower)) return '連帽／拉鍊衛衣外套';
     if (/大衣|風衣|乾濕褸|長褸|overcoat|trench|mac\s*coat|balmacaan|wool\s*coat/.test(lower)) return '大衣／風衣';
     if (/運動外套|運動拉鍊|拉鍊運動|track\s*jacket|track\s*top|機能|衝鋒|防風|風褸|shell|anorak|windbreaker|gore-?tex|arc'?teryx|salomon|adidas.*外套/.test(lower)) {
       return '運動／機能外套';
     }
-    return '夾克／短外套';
+    return '短外套／皮褸';
   }
 
   if (mainCategory === '上衣') {
     if (/\bpolo\b|polo\s*裇|polo\s*衫|保羅衫/.test(lower)) return 'Polo 裇';
-    if (/針織|冷衫|毛衣|麻花|knit|sweater|pullover|cardigan/.test(lower)) return '針織衫／毛衣';
+    if (/針織|冷衫|毛衣|麻花|knit|sweater|pullover|cardigan/.test(lower)) return '冷衫／針織衫';
     if (/連帽衛衣|衛衣|帽\s*t|大學\s*t|hoodie|sweatshirt|crewneck\s*sweat/.test(lower) && !/裇衫|襯衫|shirt/.test(lower)) {
-      return '連帽衛衣／衛衣';
+      return '衛衣／連帽衛衣';
     }
     // Check button-down shirts before Tees (strip `t-shirt` first)
     const noTshirt = lower.replace(/t-shirt/gi, '');
-    if (/裇衫|襯衫|oxford|牛津|overshirt|\bshirt\b/.test(noTshirt)) {
-      if (/短袖|short\s*sleeve|s\/s\s*shirt|古巴領|camp\s*collar/.test(noTshirt)) {
-        return '短袖裇衫';
+    if (/裇衫|襯衫|恤衫|oxford|牛津|overshirt|cpo|\bshirt\b/.test(noTshirt)) {
+      if (/正裝裇|商務裇|西裝裇|dress\s*shirt|formal\s*shirt/.test(noTshirt) && !/格仔|格紋|牛津|oxford|牛仔|oversize|寬鬆|連帽|工裝|機能|休閒/.test(noTshirt)) {
+        return '商務／正裝裇衫';
       }
-      return '長袖裇衫';
+      if (/短袖|short\s*sleeve|s\/s\s*shirt|古巴領|camp\s*collar/.test(noTshirt)) {
+        return '休閒短袖裇衫';
+      }
+      return '休閒長袖裇衫';
     }
-    if (/長袖|long\s*sleeve|l\/s/.test(lower)) {
-      return '長袖 T 裇';
+    if (/七分袖|長袖|long\s*sleeve|l\/s/.test(lower)) {
+      return '長袖／七分袖 T 裇';
     }
-    if (/(^|[\s/／\-\u4e00-\u9fff])(tee|t-shirt|t恤|t裇)(?=$|[\s/／\-\u4e00-\u9fff])|短袖|打底|背心/.test(lower)) {
-      return '短袖 T 裇';
+    if (/半拉鍊|翻領|印花|圖案|口袋|學院風|brooklyn|iab|ny\s*印花|貓/.test(lower)) {
+      return '印花／造型短袖 T 裇';
     }
-    return '長袖裇衫';
+    if (/純棉圓領|疊穿圓領|華夫格|素色|打底|內搭|內膽|基本款|撞色反摺袖/.test(lower)) {
+      return '素色／打底 T 裇';
+    }
+    if (/(^|[\s/／\-\u4e00-\u9fff])(tee|t-shirt|t恤|t裇)(?=$|[\s/／\-\u4e00-\u9fff])|短袖|背心/.test(lower)) {
+      return '印花／造型短袖 T 裇';
+    }
+    return '休閒長袖裇衫';
   }
 
   if (mainCategory === '下身') {
     if (/短褲|及膝褲|五分褲|七分褲|半褲|shorts|bermuda/.test(lower)) return '短褲／及膝褲';
     if (/牛仔|丹寧|jeans|denim/.test(lower)) return '牛仔褲';
     if (/工裝|工作褲|多袋|cargo|carpenter|fatigue|work\s*pant|dickies|carhartt/.test(lower)) return '工裝褲';
-    if (/運動.*褲|棉褲|衛褲|縮腳|sweatpant|track\s*pant|jogger|fleece\s*pant/.test(lower)) return '運動棉褲';
-    return '西褲／休閒長褲';
+    if (/運動.*褲|衛褲|縮腳|sweatpant|track\s*pant|jogger|fleece\s*pant/.test(lower)) return '運動棉褲';
+    if (/slacks|suit|西褲|西裝褲|風琴褲|雙褶|plaid check elastic-waist pants/.test(lower)) {
+      return '西褲／風琴褲';
+    }
+    return '休閒長褲／氣球褲';
   }
 
   if (mainCategory === '鞋履') {
@@ -273,14 +296,15 @@ export function inferSubCategoryForMain(mainCategory, item = {}) {
     if (/斜孭|斜揹|斜挎|側孭|單肩|郵差|胸包|腰包|crossbody|messenger|sling|shoulder\s*bag|satchel/.test(lower)) {
       return '斜孭袋／側孭袋';
     }
-    return '手提袋／其他袋款';
+    return '手提袋／Tote Bag';
   }
 
   if (mainCategory === '配飾') {
     if (/帽|冷帽|漁夫帽|鴨舌帽|棒球帽|cap|beanie|bucket\s*hat|hat/.test(lower)) return '帽款';
     if (/領呔|領帶|頸巾|圍巾|絲巾|tie|scarf/.test(lower)) return '領呔／頸巾';
-    if (/耳機|數碼|airpods|headphone|earphone|earbud|相機|camera/.test(lower)) return '耳機／數碼裝備';
-    return '眼鏡／飾物';
+    if (/耳機|數碼|airpods|earpods|headphone|earphone|earbud|相機|camera/.test(lower)) return '耳機／數碼裝備';
+    if (/眼鏡|太陽眼鏡|墨鏡|鏡框|glasses|sunglasses|eyewear/.test(lower)) return '眼鏡／太陽眼鏡';
+    return '首飾／其他配飾';
   }
 
   return getDefaultSubCategory(mainCategory);
@@ -305,8 +329,11 @@ export function inferTaxonomyForItem(item = {}) {
   let mainCategory = normalizeMainCategory(item.category, hint);
 
   // If an explicit sub_category was provided, try normalizing it
+  // Note: legacy ambiguous categories (`短袖 T 裇`, `西褲／休閒長褲`, `眼鏡／飾物`) fall through
+  // to `inferSubCategoryForMain` so they split accurately into v1.0.0 sub-categories!
   const rawSub = item.sub_category || item.subCategory || '';
-  if (rawSub) {
+  const AMBIGUOUS_LEGACY_SUBS = new Set(['短袖 T 裇', '西褲／休閒長褲', '眼鏡／飾物']);
+  if (rawSub && !AMBIGUOUS_LEGACY_SUBS.has(String(rawSub).trim())) {
     const normalizedSub = normalizeSubCategory(rawSub, mainCategory);
     if (normalizedSub && SUB_CATEGORY_TO_MAIN[normalizedSub]) {
       // If legacy item had `配件` (or invalid main) and sub maps cleanly to `袋款` or `配飾`, align main!

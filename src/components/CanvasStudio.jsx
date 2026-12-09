@@ -562,8 +562,8 @@ export default function CanvasStudio({
             </div>
           </div>
 
-          {/* 3-Mode Capsule Switcher + Smart Casual Toggle Pill directly underneath IG 平鋪 / 29CM */}
-          <div className="flex flex-col items-start gap-1.5 max-w-full">
+          {/* 3-Mode Capsule Switcher + Smart Casual Toggle Pill (Right-aligned on md+ laptop & desktop) */}
+          <div className="flex flex-col items-start md:items-end md:ml-auto gap-1.5 max-w-full">
             <div className="inline-flex items-center p-0.5 rounded-full bg-[#E9E6DF] border border-[#D8D4CB] max-w-full overflow-x-auto no-scrollbar">
               <button
                 type="button"
@@ -603,8 +603,11 @@ export default function CanvasStudio({
               </button>
             </div>
 
-            {/* Sleek Japanese Editorial Capsule Toggle Pill directly below IG 平鋪 / 29CM */}
-            <div className="flex items-center gap-2">
+            {/* Sleek Japanese Editorial Capsule Toggle Pill directly below switcher (right-aligned on md+) */}
+            <div className="flex items-center md:justify-end gap-2 w-full md:w-auto">
+              <span className="hidden md:inline text-[10px] text-[#71717A] whitespace-nowrap">
+                {isSmartCasual ? '已解鎖斯文／領呔層次' : '日常街頭混搭・去返工感'}
+              </span>
               <button
                 type="button"
                 role="switch"
@@ -629,7 +632,7 @@ export default function CanvasStudio({
                   }`}
                 />
               </button>
-              <span className="text-[10px] text-[#71717A] whitespace-nowrap">
+              <span className="md:hidden text-[10px] text-[#71717A] whitespace-nowrap">
                 {isSmartCasual ? '已解鎖斯文／領呔層次' : '日常街頭混搭・去返工感'}
               </span>
             </div>
@@ -1165,9 +1168,11 @@ export default function CanvasStudio({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#D8B296] shrink-0" />
                     <span className="font-mono text-[10px] tracking-[0.14em] text-[#D8B296] uppercase">
-                      {autoOutfitNote.source === 'gemini'
+                      {autoOutfitNote.source === 'openai'
+                        ? `${(autoOutfitNote.modelName || 'GPT-4O-MINI').toUpperCase()} 造型推薦`
+                        : autoOutfitNote.source === 'gemini'
                         ? `${(autoOutfitNote.modelName || 'GEMINI 2.5 FLASH').toUpperCase()} 造型推薦`
-                        : 'E-WARDROBE 智能輪換搭配'}
+                        : 'E-WARDROBE 本地智能引擎'}
                     </span>
                     {autoOutfitNote.themeLabel && (
                       <span className="px-1.5 py-0.5 bg-[#9A5B32]/30 border border-[#D8B296]/40 text-[#F4EAE2] text-[9.5px] font-semibold">

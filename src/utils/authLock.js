@@ -1,22 +1,19 @@
-const AUTH_SESSION_KEY = 'e_wardrobe_auth_v1';
+const PROFILE_UNLOCK_MAP_KEY = 'e_wardrobe_profile_unlocks_v2';
+const LEGACY_AUTH_SESSION_KEY = 'e_wardrobe_auth_v1';
 const LEGACY_LOCAL_PASS_KEY = 'e_wardrobe_lock_config_v1';
 
-function getEnvAppPassword() {
-  return String(import.meta.env.VITE_APP_PASSWORD || '').trim();
-}
-
-function clearLegacyLocalPassword() {
+function clearLegacyLocks() {
   try {
+    localStorage.removeItem(LEGACY_AUTH_SESSION_KEY);
     localStorage.removeItem(LEGACY_LOCAL_PASS_KEY);
   } catch {
     // ignore storage errors
   }
 }
 
-function fingerprint(secret) {
-  // Deterministic lightweight token (non-plaintext stored in session key)
+function fingerprint(profileId, secret) {
   let hash = 2166136261;
-  const str = `e-wardrobe::${secret}`;
+  const str = `e-wardrobe::${profileId}::${secret}`;
   for (let i = 0; i < str.length; i++) {
     hash ^= str.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
@@ -24,44 +21,72 @@ function fingerprint(secret) {
   return `ew_${(hash >>> 0).toString(36)}_${secret.length}`;
 }
 
-export function getActivePasswordSource() {
-  clearLegacyLocalPassword();
-  const envPass = getEnvAppPassword();
-  if (envPass) {
-    return { required: true, source: 'env', secret: envPass };
-  }
-  return { required: false, source: 'none', secret: '' };
-}
-
-export function isAppUnlocked() {
-  const { required, secret } = getActivePasswordSource();
-  if (!required) return true;
+function readUnlockMap() {
+  clearLegacyLocks();
   try {
-    const savedToken = localStorage.getItem(AUTH_SESSION_KEY);
-    return savedToken === fingerprint(secret);
+    const raw = sessionStorage.getItem(PROFILE_UNLOCK_MAP_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
-    return false;
+    return {};
   }
 }
 
-export function verifyAndUnlockApp(inputPassword) {
-  const { required, secret } = getActivePasswordSource();
-  if (!required) return true;
-  if ((inputPassword || '').trim() === secret) {
-    try {
-      localStorage.setItem(AUTH_SESSION_KEY, fingerprint(secret));
-    } catch {
-      // ignore
-    }
+function writeUnlockMap(map) {
+  try {
+    sessionStorage.setItem(PROFILE_UNLOCK_MAP_KEY, JSON.stringify(map || {}));
+  } catch {
+    // ignore
+  }
+}
+
+export function isProfileUnlocked(profile) {
+  if (!profile?.pinEnabled || !profile?.pinCode) return true;
+  const map = readUnlockMap();
+  return map[profile.id] === fingerprint(profile.id, profile.pinCode);
+}
+
+export function verifyAndUnlockProfile(profile, inputPin) {
+  if (!profile?.pinEnabled || !profile?.pinCode) return true;
+  const cleaned = String(inputPin || '').trim();
+  if (cleaned === String(profile.pinCode).trim()) {
+    const map = readUnlockMap();
+    map[profile.id] = fingerprint(profile.id, profile.pinCode);
+    writeUnlockMap(map);
     return true;
   }
   return false;
 }
 
-export function lockAppNow() {
+export function lockProfileSession(profileId) {
+  if (!profileId) return;
+  const map = readUnlockMap();
+  delete map[profileId];
+  writeUnlockMap(map);
+}
+
+export function clearAllProfileUnlocks() {
   try {
-    localStorage.removeItem(AUTH_SESSION_KEY);
+    sessionStorage.removeItem(PROFILE_UNLOCK_MAP_KEY);
   } catch {
     // ignore
   }
+}
+
+// Compatibility shims (global .env gate replaced by per-profile Netflix PIN lock)
+export function getActivePasswordSource() {
+  clearLegacyLocks();
+  return { required: false, source: 'profile', secret: '' };
+}
+
+export function isAppUnlocked() {
+  return true;
+}
+
+export function verifyAndUnlockApp() {
+  return true;
+}
+
+export function lockAppNow() {
+  clearAllProfileUnlocks();
 }

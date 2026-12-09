@@ -226,7 +226,7 @@ export default function WardrobePanel({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜尋品牌、單品、分類、顏色、標籤（如 Musinsa、長袖裇衫、#待收貨）..."
+            placeholder="搜尋品牌、單品、分類、顏色、標籤（如 Musinsa、休閒長袖裇衫、#待收貨）..."
             className="w-full pl-8 pr-7 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs text-[#18181B] placeholder:text-[#A1A1AA] transition-colors"
           />
           {searchQuery && (
@@ -464,6 +464,8 @@ export default function WardrobePanel({
                       <img
                         src={item.mainImage}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
                         className="max-w-full max-h-full object-contain group-hover:scale-[1.04] transition-transform duration-300"
                       />

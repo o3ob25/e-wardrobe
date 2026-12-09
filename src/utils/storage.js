@@ -5,7 +5,7 @@ import {
   DEFAULT_TRIPS,
   INITIAL_CANVAS_ITEMS,
 } from '../data/defaultWardrobe';
-import { ENV_GEMINI_API_KEY } from './supabaseClient';
+import { ENV_GEMINI_API_KEY, ENV_OPENAI_API_KEY } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
 import {
   ensureItemsHaveSeasons,
@@ -25,6 +25,8 @@ import {
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 const VALID_SORT_MODES = ['custom', 'layer', 'newest', 'oldest', 'color', 'brand'];
 
@@ -141,6 +143,9 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     geminiApiKey: ENV_GEMINI_API_KEY || '',
     geminiModel: DEFAULT_GEMINI_MODEL,
     fetchedGeminiModels: [],
+    openaiApiKey: ENV_OPENAI_API_KEY || '',
+    openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
+    openaiModel: DEFAULT_OPENAI_MODEL,
     selectedCity: 'hongkong',
     scenarioText: '',
     wardrobeSortBy: 'custom',
@@ -226,6 +231,18 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       fetchedGeminiModels: Array.isArray(parsed.fetchedGeminiModels)
         ? parsed.fetchedGeminiModels
         : [],
+      openaiApiKey:
+        typeof parsed.openaiApiKey === 'string' && parsed.openaiApiKey.trim()
+          ? parsed.openaiApiKey.trim()
+          : ENV_OPENAI_API_KEY || '',
+      openaiBaseUrl:
+        typeof parsed.openaiBaseUrl === 'string' && parsed.openaiBaseUrl.trim()
+          ? parsed.openaiBaseUrl.trim()
+          : DEFAULT_OPENAI_BASE_URL,
+      openaiModel:
+        typeof parsed.openaiModel === 'string' && parsed.openaiModel.trim()
+          ? parsed.openaiModel.trim()
+          : DEFAULT_OPENAI_MODEL,
       selectedCity: parsed.selectedCity === 'fukuoka' ? 'fukuoka' : 'hongkong',
       scenarioText: typeof parsed.scenarioText === 'string' ? parsed.scenarioText : '',
       wardrobeSortBy: VALID_SORT_MODES.includes(parsed.wardrobeSortBy)
@@ -308,6 +325,9 @@ export function exportBackupJson(data, profileMeta = null) {
       fetchedGeminiModels: Array.isArray(data.fetchedGeminiModels)
         ? data.fetchedGeminiModels
         : [],
+      openaiApiKey: data.openaiApiKey || '',
+      openaiBaseUrl: data.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL,
+      openaiModel: data.openaiModel || DEFAULT_OPENAI_MODEL,
       selectedCity: data.selectedCity,
       scenarioText: data.scenarioText,
       wardrobeSortBy: data.wardrobeSortBy || 'custom',
@@ -394,6 +414,15 @@ export function parseBackupJson(rawText) {
     fetchedGeminiModels: Array.isArray(source.fetchedGeminiModels)
       ? source.fetchedGeminiModels
       : [],
+    openaiApiKey: typeof source.openaiApiKey === 'string' ? source.openaiApiKey.trim() : '',
+    openaiBaseUrl:
+      typeof source.openaiBaseUrl === 'string' && source.openaiBaseUrl.trim()
+        ? source.openaiBaseUrl.trim()
+        : DEFAULT_OPENAI_BASE_URL,
+    openaiModel:
+      typeof source.openaiModel === 'string' && source.openaiModel.trim()
+        ? source.openaiModel.trim()
+        : DEFAULT_OPENAI_MODEL,
     selectedCity: source.selectedCity === 'fukuoka' ? 'fukuoka' : 'hongkong',
     scenarioText: typeof source.scenarioText === 'string' ? source.scenarioText : '',
     wardrobeSortBy: VALID_SORT_MODES.includes(source.wardrobeSortBy)

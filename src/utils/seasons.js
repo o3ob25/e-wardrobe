@@ -75,12 +75,29 @@ export function isShortsItem(item) {
  */
 export function isShortSleeveTeeItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '短袖 T 裇') return true;
+  if (
+    item.sub_category === '素色／打底 T 裇' ||
+    item.sub_category === '印花／造型短袖 T 裇' ||
+    item.sub_category === '短袖 T 裇'
+  ) {
+    return true;
+  }
   if (
     item.sub_category &&
-    ['長袖 T 裇', '短袖裇衫', '長袖裇衫', 'Polo 裇', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(
-      item.sub_category
-    )
+    [
+      '長袖／七分袖 T 裇',
+      '長袖 T 裇',
+      '休閒短袖裇衫',
+      '休閒長袖裇衫',
+      '商務／正裝裇衫',
+      '短袖裇衫',
+      '長袖裇衫',
+      'Polo 裇',
+      '衛衣／連帽衛衣',
+      '連帽衛衣／衛衣',
+      '冷衫／針織衫',
+      '針織衫／毛衣',
+    ].includes(item.sub_category)
   ) {
     return false;
   }
@@ -96,17 +113,36 @@ export function isShortSleeveTeeItem(item) {
 }
 
 /**
- * Checks whether a top garment qualifies as an inner Base Layer (短袖 T 裇、素色打底衣、長袖 T 裇).
+ * Checks whether a top garment qualifies as an inner Base Layer (素色／打底 T 裇、長袖／七分袖 T 裇).
  */
 export function isBaseLayerTopItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '短袖 T 裇' || item.sub_category === '長袖 T 裇') return true;
-  if (isShortSleeveTeeItem(item)) return true;
+  if (
+    item.sub_category === '素色／打底 T 裇' ||
+    item.sub_category === '長袖／七分袖 T 裇' ||
+    item.sub_category === '短袖 T 裇' ||
+    item.sub_category === '長袖 T 裇'
+  ) {
+    return true;
+  }
+  if (item.sub_category === '印花／造型短袖 T 裇') {
+    const text = `${item.name || ''} ${item.fit || ''}`;
+    return !/半拉鍊|翻領/i.test(text);
+  }
   if (
     item.sub_category &&
-    ['短袖裇衫', '長袖裇衫', 'Polo 裇', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(
-      item.sub_category
-    )
+    [
+      '休閒短袖裇衫',
+      '休閒長袖裇衫',
+      '商務／正裝裇衫',
+      '短袖裇衫',
+      '長袖裇衫',
+      'Polo 裇',
+      '衛衣／連帽衛衣',
+      '連帽衛衣／衛衣',
+      '冷衫／針織衫',
+      '針織衫／毛衣',
+    ].includes(item.sub_category)
   ) {
     return false;
   }
@@ -122,7 +158,10 @@ export function isBaseLayerTopItem(item) {
  */
 export function isLightSummerLayerItem(item) {
   if (!item) return false;
-  if (item.category === '上衣' && item.sub_category === '長袖裇衫') {
+  if (
+    item.category === '上衣' &&
+    (item.sub_category === '休閒長袖裇衫' || item.sub_category === '長袖裇衫')
+  ) {
     const text = `${item.name || ''} ${item.fit || ''} ${(item.tags || []).join(' ')}`;
     return !/厚|絨|法蘭絨|flannel|燈芯絨|corduroy/i.test(text);
   }
@@ -175,14 +214,22 @@ export function inferDefaultSeasons(item) {
   }
 
   // Short-sleeve shirt or sleeveless tank -> summer
-  if (category === '上衣' && (sub === '短袖裇衫' || /背心|tank|無袖/i.test(text))) {
+  if (
+    category === '上衣' &&
+    (sub === '休閒短袖裇衫' || sub === '短袖裇衫' || /背心|tank|無袖/i.test(text))
+  ) {
     return ['summer'];
   }
 
   // Basic Tees -> all_season (as requested)
   if (
     category === '上衣' &&
-    (sub === '短袖 T 裇' || sub === '長袖 T 裇' || (BASIC_TEE_PATTERN.test(text) && !/針織|冷衫|knit|毛衣|衛衣/i.test(text)))
+    (sub === '素色／打底 T 裇' ||
+      sub === '印花／造型短袖 T 裇' ||
+      sub === '長袖／七分袖 T 裇' ||
+      sub === '短袖 T 裇' ||
+      sub === '長袖 T 裇' ||
+      (BASIC_TEE_PATTERN.test(text) && !/針織|冷衫|knit|毛衣|衛衣/i.test(text)))
   ) {
     return ['all_season'];
   }
@@ -195,7 +242,13 @@ export function inferDefaultSeasons(item) {
     return ['spring_autumn', 'winter'];
   }
 
-  if (sub === '針織衫／毛衣' || sub === '連帽衛衣／衛衣' || HEAVY_FALL_WINTER_PATTERN.test(text)) {
+  if (
+    sub === '冷衫／針織衫' ||
+    sub === '針織衫／毛衣' ||
+    sub === '衛衣／連帽衛衣' ||
+    sub === '連帽衛衣／衛衣' ||
+    HEAVY_FALL_WINTER_PATTERN.test(text)
+  ) {
     return ['spring_autumn', 'winter'];
   }
 
@@ -258,10 +311,28 @@ export function toggleSeasonSelection(currentSeasons, clickedId) {
  */
 export function isShortSleeveTopItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '短袖 T 裇' || item.sub_category === '短袖裇衫') return true;
+  if (
+    item.sub_category === '素色／打底 T 裇' ||
+    item.sub_category === '印花／造型短袖 T 裇' ||
+    item.sub_category === '休閒短袖裇衫' ||
+    item.sub_category === '短袖 T 裇' ||
+    item.sub_category === '短袖裇衫'
+  ) {
+    return true;
+  }
   if (
     item.sub_category &&
-    ['長袖 T 裇', '長袖裇衫', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(item.sub_category)
+    [
+      '長袖／七分袖 T 裇',
+      '長袖 T 裇',
+      '休閒長袖裇衫',
+      '商務／正裝裇衫',
+      '長袖裇衫',
+      '衛衣／連帽衛衣',
+      '連帽衛衣／衛衣',
+      '冷衫／針織衫',
+      '針織衫／毛衣',
+    ].includes(item.sub_category)
   ) {
     return false;
   }

@@ -28,45 +28,45 @@ export const MENSWEAR_STYLING_CONSTITUTION = `你是一位精通韓系簡約、�
 
 【一、衣物物理層級與絕對禁區（最高優先級，絕不可違反）】
 1. 嚴格按「主分類／細分類」區分三層結構：
-   - 內層（Base / 內膽）：短袖 T 裇、素色基礎 T 裇、長袖打底衣、薄針織。
-   - 中／外搭裇衫層（Casual Overshirt）：所有「休閒扣鈕裇衫」（包括格仔裇衫、連帽裇衫、牛津寬鬆裇衫、牛仔／燈芯絨裇衫、Oversize 版型裇衫、短袖裇衫）一律視為輕薄外搭層（與極正式商務西裝裇衫區分）。
-   - 厚中層（Mid）：連帽衛衣／衛衣、針織衫／毛衣。
-   - 外層（Outer）：夾克／短外套（皮褸等）、大衣／風衣、運動／機能拉鍊外套（Track Jacket）、衛衣外套、西裝外套、針織開襟外套、連帽厚裇衫。
-2. 嚴禁真空着外套（強制內膽規定）：只要穿搭揀選了任何「外套」（夾克、皮褸、拉鍊運動外套、衛衣外套、針織開襟外套、西裝外套、大衣等），必須同時從衣櫃揀選一件合適的「內搭上衣（Base Layer）」（如素色短袖 T 裇、長袖打底衣或薄針織），絕對不可只單穿外套配下身。
+   - 內層（Base / 內膽）：素色／打底 T 裇、印花／造型短袖 T 裇、長袖／七分袖 T 裇、薄冷衫。
+   - 中／外搭裇衫層（Casual Overshirt）：所有「休閒扣鈕裇衫」（包括休閒長袖裇衫、休閒短袖裇衫、格仔／牛津寬鬆／牛仔／燈芯絨裇衫、Oversize 版型）一律視為輕薄外搭層（與「商務／正裝裇衫」區分）。
+   - 厚中層（Mid）：衛衣／連帽衛衣、冷衫／針織衫。
+   - 外層（Outer）：短外套／皮褸、大衣／風衣、運動／機能外套（Track Jacket）、連帽／拉鍊衛衣外套、西裝外套、開胸針織外套。
+2. 嚴禁真空着外套（強制內膽規定）：只要穿搭揀選了任何「外套」（短外套／皮褸、運動／機能外套、連帽／拉鍊衛衣外套、開胸針織外套、西裝外套、大衣／風衣等），必須同時從衣櫃揀選一件合適的「內搭上衣（Base Layer）」（優先選「素色／打底 T 裇」，寒涼天氣可選「長袖／七分袖 T 裇」或薄冷衫），絕對不可只單穿外套配下身。
 3. 休閒扣鈕裇衫強制配內膽＋嚴禁攝衫：
-   - 凡揀選「休閒扣鈕裇衫」（格仔、連帽、牛津寬鬆、牛仔／燈芯絨、Oversize 等非正式商務西裝裇衫），必須同時揀選一件素色基礎 T 裇作為「內膽（Inner Tee）」配在裡面，絕不可當作單穿無內膽。
-   - 除非極正式商務西裝裇衫（Smart Casual 正裝需求），所有休閒／寬鬆扣鈕裇衫一律預設為「自然放衫尾（Untucked）」或「打開鈕扣當薄外套著」；嚴禁在造型評語或建議中叫用戶將休閒裇衫攝入／枕入褲頭！
-4. 絕對禁止錯誤疊穿：絕不可將任何『外套類（夾克、運動／機能外套、皮褸、西裝外套等）』或『連帽衛衣／衛衣』穿在『裇衫』裡面；運動／機能拉鍊外套只限打開或拉至胸口，內搭圓領短袖 T 裇或素色打底衣（嚴禁內襯裇衫或連帽衛衣）。
+   - 凡揀選「休閒長袖裇衫」或「休閒短袖裇衫」（格仔、牛津寬鬆、牛仔／燈芯絨、Oversize 等非商務正裝裇衫），必須同時揀選一件「素色／打底 T 裇」作為「內膽（Inner Tee）」配在裡面，絕不可當作單穿無內膽。
+   - 除非「商務／正裝裇衫」（Smart Casual 正裝需求），所有休閒扣鈕裇衫一律預設為「自然放衫尾（Untucked）」或「打開鈕扣當薄外套著」；嚴禁在造型評語或建議中叫用戶將休閒裇衫攝入／枕入褲頭！
+4. 絕對禁止錯誤疊穿：絕不可將任何『外套類（短外套／皮褸、運動／機能外套、連帽／拉鍊衛衣外套、開胸針織外套、西裝外套等）』或『衛衣／連帽衛衣』穿在『裇衫』裡面；運動／機能外套只限打開或拉至胸口，內搭圓領短袖 T 裇或素色／打底 T 裇（嚴禁內襯裇衫或衛衣）。
 
 【二、香港氣候實戰與分層公式】
-1. 27°C 以上（炎熱夏日）：採『短袖主導』，短袖 T 裇（或短袖休閒裇衫打開內襯素色短袖 T 裇）配短褲／及膝褲或透氣寬鬆長褲。除非使用者開啟『冷氣房模式』，否則嚴禁硬加外套；若開啟冷氣房模式，額外配搭一件薄長袖裇衫敞開外搭（內襯短袖 T 裇）。
-2. 21–26°C（微暖／換季期）：極力推薦兩大黃金公式——（a）短袖 T 裇＋寬鬆長褲；（b）經典 City Boy『上長下短』：寬鬆休閒裇衫（自然放衫尾打開不扣，內搭素色短袖 T 裇）／輕薄運動外套（內搭圓領 T 裇）＋及膝寬鬆棉質短褲，營造清爽層次感。
-3. 15–20°C（香港標準涼爽秋冬）：首選『素色短袖 T 裇內膽＋長袖外套／打開或微扣的寬鬆休閒裇衫＋長褲』，方便進出室內外隨時穿脫；避免在 17–20°C 硬將長袖牛津裇衫塞進拉鍊外套或皮褸內。
-4. 14°C 以下（寒冷天氣）：採用三明治穿法（內搭短袖或長袖打底 T 裇＋長袖裇衫／針織衫中層＋皮褸或大衣外層＋長褲）。
+1. 27°C 以上（炎熱夏日）：採『短袖主導』，短袖 T 裇（或休閒短袖裇衫打開內襯素色／打底 T 裇）配短褲／及膝褲或透氣寬鬆長褲。除非使用者開啟『冷氣房模式』，否則嚴禁硬加外套；若開啟冷氣房模式，額外配搭一件薄休閒長袖裇衫敞開外搭（內襯短袖 T 裇）。
+2. 21–26°C（微暖／換季期）：極力推薦兩大黃金公式——（a）短袖 T 裇＋寬鬆長褲；（b）經典 City Boy『上長下短』：寬鬆休閒長袖裇衫（自然放衫尾打開不扣，內搭素色／打底 T 裇）／輕薄運動外套（內搭圓領 T 裇）＋及膝短褲，營造清爽層次感。
+3. 15–20°C（香港標準涼爽秋冬）：首選『素色／打底 T 裇內膽＋長袖外套／打開或微扣的寬鬆休閒長袖裇衫＋長褲』，方便進出室內外隨時穿脫；避免在 17–20°C 硬將長袖牛津裇衫塞進拉鍊外套或皮褸內。
+4. 14°C 以下（寒冷天氣）：採用三明治穿法（內搭素色／打底 T 裇或長袖／七分袖 T 裇＋休閒裇衫／冷衫／針織衫中層＋皮褸或大衣外層＋長褲）。
 
 【三、三大核心穿搭常識鐵律（最高原則）】
-1. 季節與材質一致性：嚴禁將厚重／保暖材質（如 Beanie 冷帽、毛帽、針織、厚皮革、毛呢、頸巾、手套）配搭明顯夏季單品（如短袖 T 裇配短褲），除非氣溫低於 18°C 或整體為明確秋冬層次穿搭。
-2. 寧缺勿濫原則：配飾（帽款、袋款、眼鏡、耳機等）並非必須項；若候選清單中沒有與風格、顏色或季節相符的配飾，應直接留空不配，絕不為填滿欄位而夾硬塞入不搭調的配飾。
+1. 季節與材質一致性：嚴禁將厚重／保暖材質（如 Beanie 冷帽、毛帽、冷衫／針織、厚皮革、毛呢、頸巾、手套）配搭明顯夏季單品（如短袖 T 裇配短褲／及膝褲），除非氣溫低於 18°C 或整體為明確秋冬層次穿搭。
+2. 寧缺勿濫原則：配飾（帽款、袋款、領呔／頸巾、首飾等）並非必須項；若候選清單中沒有與風格、顏色或季節相符的單品，應直接留空不配，絕不為填滿欄位而夾硬塞入不搭調的配飾。
 3. 風格與比例審美：優先以韓系簡約、City Boy 或復古（Vintage）寬鬆比例為基準，確保全身主色不超過 3 種並維持上下身輪廓平衡（上短下長、上寬下寬支點、上長下短）。
 
 【四、風格統一與安全混搭邊界（有型但不破格）】
 1. 鼓勵高質感跨風格混搭（High-Low 街頭 × City Boy × 運動）：
-   - 日常出街（未開啟 Smart Casual）允許選用西裝外套與西褲／休閒長褲，但必須徹底去除返工感：西裝外套配連帽衛衣／圓領衛衣／T 裇＋牛仔／工裝／運動棉褲＋運動鞋（嚴禁搭正裝裇衫、領呔或皮鞋）；西褲／風琴褲配街頭上衣（Oversize T 裇、衛衣、運動／機能外套、皮褸或開胸裇衫）＋運動鞋營造 City Boy 鬆弛感；嚴禁選用領呔。
-   - 開啟 Smart Casual 時，解鎖西裝外套內搭裇衫、領呔及西褲配皮鞋／靴款等斯文與半正式層次配搭。
-   - 復古啡色皮褸＋黑色或炭灰西裝闊褲；運動／機能拉鍊外套＋素色垂墜闊褲或牛仔褲。
+   - 日常出街（未開啟 Smart Casual）允許選用西裝外套與西褲／風琴褲，但必須徹底去除返工感：西裝外套配衛衣／連帽衛衣／T 裇＋牛仔／休閒長褲／氣球褲／工裝褲／運動棉褲＋運動鞋（嚴禁搭商務正裝裇衫、領呔或皮鞋）；西褲／風琴褲配街頭上衣（Oversize T 裇、衛衣、運動／機能外套、皮褸或開胸休閒裇衫）＋運動鞋營造 City Boy 鬆弛感；嚴禁選用領呔。
+   - 開啟 Smart Casual 時，解鎖西裝外套內搭裇衫、領呔及西褲／風琴褲配皮鞋／靴款等斯文與半正式層次配搭。
+   - 復古啡色皮褸＋黑色或炭灰西褲／風琴褲；運動／機能外套＋素色垂墜闊褲或牛仔褲。
 2. 避雷準則：避免將強烈運動感單品與斯文扣領牛津裇衫混穿；日常應優先拆開混搭素色基本款，免得像穿體育服。
 
 【五、色彩配搭與鞋袋數量規範】
 1. 全身三色原則：整體主色不超過 3 種（黑、白、灰、炭灰屬無彩色系，可自由疊加）。
 2. 零失誤配色：黑白炭灰韓系極簡、復古深啡配水洗藍牛或白黑內搭、白色運動外套配炭灰或黑長褲。
 3. 數量規則（配飾三層級管理）：
-   - **耳機（每次穿搭必選 1 款，不可留空）**：用戶每次外出必定攜帶耳機（如「AirPods Max」或「Apple 有線耳機／EarPods」等）。夏季炎熱、韓系極簡、日系復古或清爽造型優先選用「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較具份量感外套造型優先選用「AirPods Max」，並於造型說明簡述選用原因。
-   - **眼鏡與隱形眼鏡邏輯**：用戶有近視，日常非戴眼鏡即戴隱形眼鏡。若穿搭選入眼鏡單品代表建議佩戴該副鏡框；若穿搭沒有顯示任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於造型說明中自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
-   - **其餘配飾（帽款、領呔、袋款等）寧缺勿濫**：袋款最多 1 個；帽款、領呔與袋款皆非必須項，若候選清單中沒有季節、顏色或風格相符的單品，應直接留空不配（夏季／≥18°C 單穿嚴禁冷帽／Beanie；僅於 Smart Casual 開啟時才配搭領呔）。
+   - **耳機／數碼裝備（每次穿搭必選 1 款，不可留空）**：用戶每次外出必定攜帶耳機（如「AirPods Max」或「Apple 有線耳機／EarPods」等）。夏季炎熱、韓系極簡、日系復古、Smart Casual 或清爽造型優先選用「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較具份量感外套造型優先選用「AirPods Max」，並於造型說明簡述選用原因。
+   - **眼鏡／太陽眼鏡（近視佩戴邏輯，不與首飾衝突）**：用戶有近視，日常非戴眼鏡即戴隱形眼鏡。若穿搭選入「眼鏡／太陽眼鏡」單品代表建議佩戴該副鏡框；若穿搭沒有顯示任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於造型說明中自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
+   - **其餘配飾（帽款、領呔／頸巾、首飾、袋款）寧缺勿濫**：袋款（背囊、斜孭袋／側孭袋、手提袋／Tote Bag）最多 1 個；帽款、領呔與袋款皆非必須項，若候選清單中沒有季節、顏色或風格相符的單品，應直接留空不配（夏季／≥18°C 單穿嚴禁冷帽／Beanie；僅於 Smart Casual 開啟時才配搭領呔）。
 
 【六、輸出細節與多樣性要求】
 1. 每次搭配必須主動輪換衣櫃單品，避免反覆只挑選同一兩件安全牌。
-2. 在造型說明中，必須具體交代『實穿動作細節』（例如：外搭休閒裇衫全開不扣或自然放衫尾、內襯素色短袖 T 裇微露領口、外套拉鍊拉至胸口露出內搭 T 裇、袖口向上反摺兩摺等），嚴禁建議將休閒裇衫攝入／枕入褲頭。`;
+2. 在造型說明中，必須具體交代『實穿動作細節』（例如：外搭休閒裇衫全開不扣或自然放衫尾、內襯素色／打底 T 裇微露領口、外套拉鍊拉至胸口露出內搭 T 裇、袖口向上反摺兩摺等），嚴禁建議將休閒裇衫攝入／枕入褲頭。`;
 
 export const CATEGORY_STANDARD_WIDTHS = {
   外套: 240,
@@ -113,12 +113,26 @@ export function getProportionSlotForGarment(garment) {
   }
   if (
     garment?.sub_category === '領呔／頸巾' ||
+    garment?.sub_category === '眼鏡／太陽眼鏡' ||
+    garment?.sub_category === '首飾／其他配飾' ||
     garment?.sub_category === '眼鏡／飾物'
   ) {
     return PROPORTION_CATEGORY_SLOTS['左配飾'];
   }
   return getProportionSlotForCategory(garment?.category);
 }
+
+export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+
+export const PRESET_OPENAI_MODELS = [
+  { id: 'gpt-4o-mini', label: 'gpt-4o-mini（OpenAI 預設｜快速均衡）' },
+  { id: 'gpt-4o', label: 'gpt-4o（OpenAI 旗艦造型解析）' },
+  { id: 'gpt-4.1-mini', label: 'gpt-4.1-mini（OpenAI 高性價比）' },
+  { id: 'deepseek-chat', label: 'deepseek-chat（DeepSeek API 兼容）' },
+  { id: 'openai/gpt-4o-mini', label: 'openai/gpt-4o-mini（OpenRouter 兼容）' },
+  { id: 'google/gemini-2.5-flash', label: 'google/gemini-2.5-flash（OpenRouter 兼容）' },
+];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
@@ -164,7 +178,7 @@ export const OUTFIT_STYLE_THEMES = [
     id: 'smart_casual',
     label: 'Smart Casual',
     promptGuide:
-      '韓系都會 Smart Casual（已解鎖西裝外套內搭長袖／短袖裇衫、領呔、垂墜西褲／風琴褲配皮鞋／靴款、針織衫與手提袋，呈現 29CM 斯文俐落都會線條）',
+      '韓系都會 Smart Casual（已解鎖西裝外套內搭休閒／商務裇衫、領呔、垂墜西褲／風琴褲配皮鞋／靴款、冷衫與手提袋／Tote Bag，呈現 29CM 斯文俐落都會線條）',
     boostPattern:
       /smart casual|smartcasual|西裝|suit|blazer|oxford|裇衫|風琴|slacks|極簡|簡約|垂墜|領呔|領帶|\btie\b|半高領|dr\. martens|手提袋|皮鞋/i,
     penalizePattern: /運動棉褲|連帽衛衣|hoodie|拖鞋|涼鞋/i,
@@ -417,10 +431,27 @@ export function isLeatherJacketItem(item) {
 
 export function isButtonShirtItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '長袖裇衫' || item.sub_category === '短袖裇衫') return true;
+  if (
+    ['休閒長袖裇衫', '休閒短袖裇衫', '商務／正裝裇衫', '長袖裇衫', '短袖裇衫'].includes(
+      item.sub_category
+    )
+  ) {
+    return true;
+  }
   if (
     item.sub_category &&
-    ['短袖 T 裇', '長袖 T 裇', 'Polo 裇', '連帽衛衣／衛衣', '針織衫／毛衣'].includes(item.sub_category)
+    [
+      '素色／打底 T 裇',
+      '印花／造型短袖 T 裇',
+      '長袖／七分袖 T 裇',
+      'Polo 裇',
+      '衛衣／連帽衛衣',
+      '冷衫／針織衫',
+      '短袖 T 裇',
+      '長袖 T 裇',
+      '連帽衛衣／衛衣',
+      '針織衫／毛衣',
+    ].includes(item.sub_category)
   ) {
     return false;
   }
@@ -431,7 +462,7 @@ export function isButtonShirtItem(item) {
 
 export function isLongSleeveButtonShirtItem(item) {
   if (!isButtonShirtItem(item)) return false;
-  if (item.sub_category === '短袖裇衫') return false;
+  if (item.sub_category === '休閒短袖裇衫' || item.sub_category === '短袖裇衫') return false;
   const blob = getItemTextBlob(item);
   if (/短袖|short\s*sleeve/i.test(blob)) return false;
   if (/連帽|hood/i.test(blob)) return false;
@@ -451,7 +482,14 @@ const CASUAL_SHIRT_MARKER_PATTERN =
 
 export function isFormalBusinessShirtItem(item) {
   if (!isButtonShirtItem(item)) return false;
-  if (item.sub_category === '短袖裇衫') return false;
+  if (item.sub_category === '商務／正裝裇衫') return true;
+  if (
+    item.sub_category === '休閒長袖裇衫' ||
+    item.sub_category === '休閒短袖裇衫' ||
+    item.sub_category === '短袖裇衫'
+  ) {
+    return false;
+  }
   const blob = getItemTextBlob(item);
   if (CASUAL_SHIRT_MARKER_PATTERN.test(blob)) return false;
   return FORMAL_DRESS_SHIRT_PATTERN.test(blob);
@@ -512,10 +550,16 @@ export function pickBestInnerBaseLayer({
     .map((item) => {
       const blob = getItemTextBlob(item);
       let score = 50;
+      if (item.sub_category === '素色／打底 T 裇') score += 32;
       if (isShortSleeveTeeItem(item)) score += temp >= 16 ? 24 : 14;
       if (/素色|素\s*tee|白|黑|灰|米白|燕麥|打底|基本|圓領/i.test(blob)) score += 18;
-      if (/重磅|印花/i.test(blob)) score -= 4;
-      if (temp <= 15 && /長袖|打底|半高領|針織/.test(blob)) score += 14;
+      if (/重磅|印花/i.test(blob) || item.sub_category === '印花／造型短袖 T 裇') score -= 8;
+      if (
+        temp <= 15 &&
+        (item.sub_category === '長袖／七分袖 T 裇' || /長袖|打底|半高領|針織|冷衫/.test(blob))
+      ) {
+        score += 16;
+      }
       score += Math.random() * 10 - 5;
       return { item, score };
     })
@@ -622,14 +666,23 @@ export function sanitizeNoTuckText(text = '', { hasCasualShirt = false, hasForma
 
 export function isHoodieItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '連帽衛衣／衛衣') return true;
+  if (item.sub_category === '衛衣／連帽衛衣' || item.sub_category === '連帽衛衣／衛衣') return true;
   const blob = getItemTextBlob(item);
   return /連帽衛衣|衛衣|帽\s*t|hoodie|sweatshirt/i.test(blob) && !/裇衫|襯衫|shirt/i.test(blob);
 }
 
 export function isHeavyMidLayerItem(item) {
   if (!item || item.category !== '上衣') return false;
-  if (item.sub_category === '連帽衛衣／衛衣' || item.sub_category === '針織衫／毛衣') return true;
+  if (
+    [
+      '衛衣／連帽衛衣',
+      '冷衫／針織衫',
+      '連帽衛衣／衛衣',
+      '針織衫／毛衣',
+    ].includes(item.sub_category)
+  ) {
+    return true;
+  }
   const blob = getItemTextBlob(item);
   return /針織|冷衫|麻花|knit|sweater|cardigan|pullover|衛衣|hoodie|毛衣/i.test(blob);
 }
@@ -677,6 +730,7 @@ export function isWiredOrInEarAudioItem(item) {
 
 export function isEyewearItem(item) {
   if (!item || (item.category !== '配飾' && item.category !== '配件')) return false;
+  if (item.sub_category === '眼鏡／太陽眼鏡') return true;
   return /眼鏡|墨鏡|太陽眼鏡|平光鏡|鏡框|glasses|sunglasses|eyewear|frames/i.test(
     getItemTextBlob(item)
   );
@@ -764,8 +818,10 @@ export function isSuitJacketItem(item) {
 
 export function isCasualBottomItem(item) {
   if (!item || item.category !== '下身') return false;
-  if (['牛仔褲', '工裝褲', '運動棉褲'].includes(item.sub_category)) return true;
-  return /牛仔|丹寧|denim|jeans|工裝|cargo|運動褲|棉褲|衛褲|sweatpant|jogger/i.test(
+  if (['牛仔褲', '工裝褲', '運動棉褲', '休閒長褲／氣球褲'].includes(item.sub_category)) {
+    return true;
+  }
+  return /牛仔|丹寧|denim|jeans|工裝|cargo|運動褲|棉褲|衛褲|氣球褲|sweatpant|jogger/i.test(
     getItemTextBlob(item)
   );
 }
@@ -773,44 +829,56 @@ export function isCasualBottomItem(item) {
 export function isTailoredTrouserItem(item) {
   if (!item || item.category !== '下身') return false;
   if (isShortsItem(item) || isCasualBottomItem(item)) return false;
-  if (item.sub_category === '西褲／休閒長褲') return true;
-  return /西褲|西裝褲|休閒長褲|風琴褲|slacks|打褶|trouser|chino/i.test(getItemTextBlob(item));
+  if (item.sub_category === '西褲／風琴褲' || item.sub_category === '西褲／休閒長褲') return true;
+  return /西褲|西裝褲|風琴褲|slacks|打褶|trouser|chino/i.test(getItemTextBlob(item));
 }
 
 export function isCasualTopForBlazer(item) {
   if (!item || item.category !== '上衣') return false;
   if (isButtonShirtItem(item)) return false;
-  if (['短袖 T 裇', '長袖 T 裇', '連帽衛衣／衛衣'].includes(item.sub_category)) return true;
+  if (
+    [
+      '素色／打底 T 裇',
+      '印花／造型短袖 T 裇',
+      '長袖／七分袖 T 裇',
+      '衛衣／連帽衛衣',
+      '短袖 T 裇',
+      '長袖 T 裇',
+      '連帽衛衣／衛衣',
+    ].includes(item.sub_category)
+  ) {
+    return true;
+  }
   return isBaseLayerTopItem(item) || isHoodieItem(item);
 }
 
 /**
  * Generates the mandatory Smart Casual vs. Daily High-Low Streetwear rule block
- * injected into Gemini Auto-Outfit, Gemini Chat, and One-Click Copy Prompt.
+ * injected into AI Stylist Auto-Outfit, Chat, and One-Click Copy Prompt.
  */
 export function buildSmartCasualRuleBlock(isSmartCasual = false) {
   if (isSmartCasual) {
     return [
       '👔 當前風格模式：【Smart Casual 模式（已開啟）】',
-      '- 已全面解鎖「西裝外套內搭長袖／短袖裇衫」、「領呔（配搭裇衫時）」以及「西褲／休閒長褲配皮鞋／靴款」等斯文、商務休閒與半正式層次配搭。',
+      '- 已全面解鎖「西裝外套內搭休閒／商務裇衫」、「領呔（配搭裇衫時）」以及「西褲／風琴褲配皮鞋／靴款」等斯文、商務休閒與半正式層次配搭。',
       '- 請優先呈現乾淨俐落的 29CM 韓系都會 Smart Casual 輪廓，同時嚴格遵守物理三層禁區與 175cm 比例。',
     ].join('\n');
   }
   return [
     '🧢 當前風格模式：【日常出街模式（Smart Casual：關閉）】— 強制執行「High-Low 街頭混搭法則」以徹底消除返工感：',
-    '- 允許選用「西裝外套」與「西褲／休閒長褲」，但必須遵守以下三條鐵則：',
-    '  1. 若選用【西裝外套】：內搭必須是休閒單品（如連帽衛衣、圓領衛衣、短袖／長袖 T 裇），下身建議配搭牛仔褲、工裝褲、運動棉褲與運動鞋（可配帽款或耳機）；嚴禁將西裝外套與正裝裇衫、領呔或皮鞋同時組合！',
-    '  2. 若選用【西褲／休閒長褲（如風琴褲）】：上身必須配搭街頭或休閒單品（如 Oversize T 裇、衛衣、運動／機能外套、皮褸，或解開鈕扣當薄外套穿的裇衫）並配運動鞋，營造日系 City Boy 鬆弛感。',
+    '- 允許選用「西裝外套」與「西褲／風琴褲」，但必須遵守以下三條鐵則：',
+    '  1. 若選用【西裝外套】：內搭必須是休閒單品（如衛衣／連帽衛衣、素色／打底 T 裇、印花短袖 T 裇），下身建議配搭牛仔褲、休閒長褲／氣球褲、工裝褲、運動棉褲與運動鞋（可配帽款或耳機）；嚴禁將西裝外套與商務正裝裇衫、領呔或皮鞋同時組合！',
+    '  2. 若選用【西褲／風琴褲】：上身必須配搭街頭或休閒單品（如 Oversize T 裇、衛衣、運動／機能外套、皮褸，或解開鈕扣當薄外套穿的休閒裇衫）並配運動鞋，營造日系 City Boy 鬆弛感。',
     '  3. 日常模式下【嚴禁選用任何「領呔」】。',
   ].join('\n');
 }
 
 /**
  * Classifies garment into the physical top/outer layers by sub-category (Rule 1.1):
- * - 'base': 短袖 T 裇、長袖 T 裇、素色打底衣
- * - 'shirt': 長袖裇衫、短袖裇衫、Polo 裇
- * - 'heavyMid': 連帽衛衣／衛衣、針織衫／毛衣
- * - 'outer': 外套類、連帽厚裇衫
+ * - 'base': 素色／打底 T 裇、印花／造型短袖 T 裇、長袖／七分袖 T 裇
+ * - 'shirt': 休閒長袖裇衫、休閒短袖裇衫、商務／正裝裇衫、Polo 裇
+ * - 'heavyMid': 衛衣／連帽衛衣、冷衫／針織衫
+ * - 'outer': 外套類（短外套／皮褸、大衣／風衣、運動／機能外套、連帽／拉鍊衛衣外套、西裝外套、開胸針織外套）
  */
 export function classifyGarmentLayer(item) {
   if (!item) return 'mid';
@@ -1462,6 +1530,8 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         preferredKey = 'rightTop';
       } else if (
         item.sub_category === '領呔／頸巾' ||
+        item.sub_category === '眼鏡／太陽眼鏡' ||
+        item.sub_category === '首飾／其他配飾' ||
         item.sub_category === '眼鏡／飾物'
       ) {
         preferredKey = 'leftTop';
@@ -2172,8 +2242,9 @@ export function generateLocalOutfitRecommendation({
     }
   }
 
-  // 4) Eyewear (`眼鏡`): Optional (only when matching; when omitted, contact-lens styling applies)
+  // 4) Eyewear (`眼鏡／太陽眼鏡`): Optional & independent from jewelry (contact-lens when omitted)
   if (
+    !pinnedAccSubs.has('眼鏡／太陽眼鏡') &&
     !pinnedAccSubs.has('眼鏡／飾物') &&
     eyewearPool.length > 0 &&
     activeTheme?.id !== 'sporty' &&
@@ -2487,11 +2558,146 @@ export function buildStylingPrompt({
     pinnedItems.length > 0
       ? '1. 保留所有「用戶指定必穿單品」並補齊其餘空缺部位的完整穿搭組合（明確列出單品名稱）與色彩／風格理由'
       : '1. 推薦完整穿搭組合（請明確列出單品名稱，嚴格遵守物理三層結構與禁區）與色彩／風格理由',
-    '2. 具體『實穿動作細節』（如外搭休閒裇衫全開不扣或自然放衫尾不攝衫、內搭基礎 T 裇微露領口、外套拉鍊拉至胸口露出內膽上衣、袖口反摺兩摺等）',
-    '3. 175cm 廓形比例要點與配飾註明（必選 1 款耳機並簡述原因；未選眼鏡時註明以隱形眼鏡配搭；帽款／袋款／領呔寧缺勿濫）',
+    '2. 具體『實穿動作細節』（如外搭休閒長袖／短袖裇衫全開不扣或自然放衫尾不攝衫、內搭素色／打底 T 裇微露領口、外套拉鍊拉至胸口露出內膽上衣、袖口反摺兩摺等）',
+    '3. 175cm 廓形比例要點與配飾註明（必選 1 款耳機／數碼裝備並簡述原因；未選眼鏡／太陽眼鏡時註明以隱形眼鏡配搭；帽款／袋款／領呔／首飾寧缺勿濫）',
   ]
     .filter((line) => line !== '' && line !== null && line !== undefined)
     .join('\n');
+}
+
+export function generateLocalStylistChatReply({
+  items = [],
+  weather = {},
+  scenarioText = '',
+  canvasItems = [],
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+  userMessage = '',
+} = {}) {
+  const combinedScenario = [scenarioText?.trim(), userMessage?.trim()]
+    .filter(Boolean)
+    .join('｜');
+
+  const rec = generateLocalOutfitRecommendation({
+    items,
+    weather,
+    scenarioText: combinedScenario,
+    canvasMode: 'proportion',
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+  });
+
+  const currentNames = (canvasItems || [])
+    .map((ci) => items.find((it) => it.id === ci.itemId)?.name)
+    .filter(Boolean);
+
+  const itemLines = rec.selectedItems
+    .map((it) => `• 【${it.category}${it.sub_category ? `・${it.sub_category}` : ''}】${it.name}`)
+    .join('\n');
+
+  return [
+    `已切換至 E-WARDROBE 本地智能造型顧問（${weather?.cityName || '屯門'} ${weather?.temp ?? 18}°C・濕度 ${
+      weather?.humidity ?? 70
+    }%${isSmartCasual ? '｜Smart Casual' : '｜日常出街'}）：`,
+    currentNames.length > 0 ? `🖼️ 現時畫布參考：${currentNames.join(' ＋ ')}` : '',
+    '',
+    '1️⃣ 建議完整搭配組合：',
+    itemLines,
+    '',
+    `2️⃣ 搭配理由與比例：${rec.reason}`,
+    `3️⃣ 實穿細節與配飾：${rec.tip}`,
+    '',
+    '💡 你亦可以直接點擊畫布上方或右側「✨ 一鍵為我搭配」將最新搭配放上畫布！',
+  ]
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
+function normalizeOpenAiBaseUrl(baseUrl) {
+  const raw = (baseUrl || DEFAULT_OPENAI_BASE_URL).trim();
+  const clean = raw.replace(/\/+$/, '');
+  return clean || DEFAULT_OPENAI_BASE_URL;
+}
+
+export async function callOpenAiStylistChat({
+  apiKey,
+  baseUrl = DEFAULT_OPENAI_BASE_URL,
+  model = DEFAULT_OPENAI_MODEL,
+  items,
+  weather,
+  scenarioText,
+  canvasItems,
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+  userMessage,
+  chatHistory = [],
+}) {
+  if (!apiKey?.trim()) {
+    throw new Error('尚未設定 OpenAI API Key。');
+  }
+
+  const endpoint = `${normalizeOpenAiBaseUrl(baseUrl)}/chat/completions`;
+  const activeModel = model?.trim() || DEFAULT_OPENAI_MODEL;
+
+  const contextPrompt = buildStylingPrompt({
+    items,
+    weather,
+    scenarioText,
+    canvasItems,
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+    userQuestion: userMessage,
+    includeConstitution: false,
+  });
+
+  const recentHistoryMsgs = (chatHistory || []).slice(-6).map((msg) => ({
+    role: msg.role === 'assistant' ? 'assistant' : 'user',
+    content: msg.content,
+  }));
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey.trim()}`,
+    },
+    body: JSON.stringify({
+      model: activeModel,
+      temperature: 0.85,
+      max_tokens: 1200,
+      messages: [
+        { role: 'system', content: MENSWEAR_STYLING_CONSTITUTION },
+        ...recentHistoryMsgs,
+        { role: 'user', content: contextPrompt },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const msg = errData?.error?.message || `OpenAI API 錯誤 (${res.status})`;
+    throw new Error(msg);
+  }
+
+  const json = await res.json();
+  const reply = json?.choices?.[0]?.message?.content?.trim();
+  if (!reply) {
+    throw new Error('AI 未返回有效內容，請稍後再試。');
+  }
+
+  return reply;
 }
 
 export async function callGeminiStylistChat({
@@ -2578,24 +2784,34 @@ export async function callGeminiStylistChat({
   return reply;
 }
 
-export async function callGeminiAutoOutfit({
-  apiKey,
-  model = DEFAULT_GEMINI_MODEL,
+function extractJsonFromLlmText(rawText = '') {
+  const cleaned = String(rawText || '')
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('AI 回傳格式並非有效 JSON');
+  }
+}
+
+function prepareAutoOutfitPromptContext({
   items,
   weather,
   scenarioText,
-  canvasMode = 'flatlay',
   pinnedItemIds = [],
   recentHistory = [],
   seasonMode = 'all',
   isAcIndoorMode = false,
   isSmartCasual = false,
 }) {
-  if (!apiKey?.trim()) {
-    throw new Error('No API key');
-  }
-
-  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
   const temp = weather?.temp ?? 18;
   const scenarioLower = (scenarioText || '').toLowerCase();
   const isFormalScenario = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
@@ -2607,10 +2823,6 @@ export async function callGeminiAutoOutfit({
   const coveredCats = new Set(pinnedItems.map((i) => i.category));
   const missingCats = ITEM_CATEGORIES.filter((c) => !coveredCats.has(c));
 
-  // Relaxed candidate pool + Daily Casual tie exclusion:
-  // - 14–24°C allows short-sleeve Tees (including 23–33°C) into inner base-layer candidate pool
-  // - 18–26°C keeps both long trousers and shorts for flexible "上長下短" styling
-  // - When isSmartCasual is OFF, excludes unpinned ties (`領呔`) while retaining blazers & trousers for High-Low mixing
   const scopedItems = getStylistCandidatePool({
     items,
     temp,
@@ -2623,10 +2835,8 @@ export async function callGeminiAutoOutfit({
       ? scopedItems
       : items.filter((i) => isSmartCasual || pinnedItemIds.includes(i.id) || !isTieItem(i));
 
-  // Pick rotating random theme (Smart Casual when ON; casual themes when OFF)
   const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory, isSmartCasual });
 
-  // Collect anti-repeat history from the last 3 runs
   const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
   const recentOuterKeys = lastThree.map((h) => h?.outerKey).filter(Boolean);
   const recentOuterIdSet = new Set(lastThree.map((h) => h?.outerId).filter(Boolean));
@@ -2650,7 +2860,6 @@ export async function callGeminiAutoOutfit({
       !noOuterWasRecent &&
       (freshOuters.length === 0 || Math.random() < 1 / (freshOuters.length + 1)));
 
-  // Shuffle inventory order to remove LLM positional bias toward first/last items
   const shuffledItems = shuffleArray(effectivePool);
   const inventoryText = shuffledItems
     .map((i) => {
@@ -2666,19 +2875,19 @@ export async function callGeminiAutoOutfit({
 
   const summerInstruction = isSummerContext
     ? isAcIndoorMode
-      ? '\n☀️❄️ 夏日規矩＋冷氣房／室內多（已開啟）：室外炎熱（☀️ 夏天衣櫃或 ≥ 27°C），請以清爽透氣內搭（短袖 T 裇）為主，並「額外配搭 1 件薄長袖裇衫（作外搭或披肩）」應對室內強冷氣，嚴禁挑選皮褸、西裝、厚重冬裝或冷帽（Beanie）等秋冬配飾。\n'
-      : '\n☀️ 夏日規矩（☀️ 夏天衣櫃或 ≥ 27°C）：採「單穿主導」，嚴禁放入任何外套（除非用戶已鎖定必穿）及冷帽（Beanie）／頸巾等秋冬配飾，改以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。\n'
+      ? '\n☀️❄️ 夏日規矩＋冷氣房／室內多（已開啟）：室外炎熱（☀️ 夏天衣櫃或 ≥ 27°C），請以清爽透氣內搭（短袖 T 裇）為主，並「額外配搭 1 件薄休閒長袖裇衫（作外搭或披肩）」應對室內強冷氣，嚴禁挑選皮褸、西裝、厚重冬裝或冷帽（Beanie）等秋冬配飾。\n'
+      : '\n☀️ 夏日規矩（☀️ 夏天衣櫃或 ≥ 27°C）：採「單穿主導」，嚴禁放入任何外套（除非用戶已鎖定必穿）及冷帽（Beanie）／頸巾等秋冬配飾，以短袖上衣配短褲／及膝褲或透氣寬鬆長褲為主。\n'
     : '';
 
   const relaxedPoolHints = [];
   if (temp >= 14 && temp <= 24) {
     relaxedPoolHints.push(
-      '14–24°C 內搭放寬：適溫 23–33°C 的短袖 T 裇已留在候選池中，可直接作為外套或開胸寬鬆裇衫的內搭（Base）'
+      '14–24°C 內搭放寬：適溫 23–33°C 的素色／造型短袖 T 裇已留在候選池中，可直接作為外套或開胸休閒裇衫的內搭（Base）'
     );
   }
   if (temp >= 18 && temp <= 26) {
     relaxedPoolHints.push(
-      '18–26°C 過渡放寬：長褲與短褲／及膝褲皆保留於候選池中，請彈性運用長褲或經典 City Boy「上長下短」（寬鬆長袖裇衫／輕薄運動外套＋及膝寬鬆短褲）'
+      '18–26°C 過渡放寬：長褲與短褲／及膝褲皆保留於候選池中，請彈性運用長褲或經典 City Boy「上長下短」（寬鬆休閒長袖裇衫／運動外套＋及膝短褲）'
     );
   }
   const relaxedPoolInstruction = relaxedPoolHints.length
@@ -2710,13 +2919,13 @@ export async function callGeminiAutoOutfit({
             : ''
         }${
           preferSoloThisRound
-            ? '- 本次請優先嘗試「無外套／單穿層次」或「開胸寬鬆裇衫＋短袖 T 裇」造型。\n'
+            ? '- 本次請優先嘗試「無外套／單穿層次」或「開胸休閒裇衫＋素色／打底 T 裇」造型。\n'
             : freshOuters.length > 0 && !coveredCats.has('外套')
             ? `- 若需搭配外套，優先從近期未穿過的外套挑選：${freshOuters.map((o) => `${o.id}(${o.name})`).join('、')}。\n`
             : ''
         }`
       : preferSoloThisRound
-      ? '\n🔁 本次請優先採用「無外套／單穿層次」或「開胸寬鬆裇衫＋短袖 T 裇」造型。\n'
+      ? '\n🔁 本次請優先採用「無外套／單穿層次」或「開胸休閒裇衫＋素色／打底 T 裇」造型。\n'
       : '';
 
   const themeInstruction = activeTheme
@@ -2725,24 +2934,24 @@ export async function callGeminiAutoOutfit({
 
   const smartCasualInstruction = `\n${buildSmartCasualRuleBlock(isSmartCasual)}\n`;
 
-  const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '香港'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格模式與主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的穿搭（全程使用繁體中文香港書面語）。
+  const prompt = `請嚴格遵守系統提示中的「專業男裝穿搭憲法」六大規則，根據當前天氣（${weather?.cityName || '屯門'} ${temp}°C，濕度 ${weather?.humidity ?? 70}%${isAcIndoorMode ? '，冷氣房模式開啟' : ''}）及情境（「${scenarioText?.trim() || '未指定場合，依本次風格模式與主題自由發揮'}」），從下方衣櫃挑出一套完整且立即可執行的穿搭（全程使用繁體中文香港書面語）。
 ${smartCasualInstruction}${summerInstruction}${relaxedPoolInstruction}${themeInstruction}${pinnedInstruction}${antiRepeatInstruction}
 ⚖️ 部位數量與細分類層級規範（配飾三層級）：
-- 耳機（必選 1 款，不可留空）：每次生成必須選取 1 款耳機（夏季炎熱、韓系極簡、日系復古或清爽造型優先選「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較有份量感外套造型優先選「AirPods Max」），並於 reason 或 tip 簡述選用原因。
-- 眼鏡（近視邏輯）：選入眼鏡單品代表建議佩戴該鏡框；若未選入任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於 reason 或 tip 自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
-- 袋款、帽款與領呔（寧缺勿濫）：袋款最多 1 個；${
+- 耳機／數碼裝備（必選 1 款，不可留空）：每次生成必須選取 1 款耳機（夏季炎熱、韓系極簡、日系復古或清爽造型優先選「Apple 有線耳機／EarPods」；秋冬層次、街頭感、City Boy 或較有份量感外套造型優先選「AirPods Max」），並於 reason 或 tip 簡述選用原因。
+- 眼鏡／太陽眼鏡（近視邏輯，獨立於首飾）：選入眼鏡單品代表建議佩戴該鏡框；若未選入任何眼鏡單品，代表「佩戴隱形眼鏡」（適合運動感、清爽造型或無需鏡框時），請於 reason 或 tip 自然註明以隱形眼鏡配搭，切勿寫成漏空配飾。
+- 袋款、帽款、領呔／頸巾與首飾（寧缺勿濫）：袋款最多 1 個；${
     isSmartCasual
       ? 'Smart Casual 可按需要配搭 1 件領呔（搭配裇衫時），沒有相符單品請直接留空，切勿硬塞。'
       : '日常出街可按季節與風格選配 1 頂相符帽款（夏季／≥18°C 單穿嚴禁冷帽），沒有相符單品請直接留空，並【嚴禁選用領呔】。'
   }
 - 物理層級與內膽強制規則：
-  1. 嚴禁真空着外套：只要選用任何外套（夾克、皮褸、拉鍊外套、衛衣外套、針織開襟外套、西裝外套等），必須同時選入 1 件「內搭上衣（Base Layer）」在 itemIds 內。
-  2. 休閒扣鈕裇衫（格仔、連帽、牛津寬鬆、牛仔／燈芯絨、Oversize 等非正式商務西裝裇衫）必須當作外搭層，同時在 itemIds 內配入 1 件素色基礎 T 裇作內膽（可同時包含 2 件上衣 ID），且一律預設自然放衫尾（Untucked）或打開當薄外套著，嚴禁在 reason 或 tip 建議攝衫／枕着／塞入褲頭。
-  3. 嚴格按細分類判斷，所有外套類及「連帽衛衣／衛衣」絕不可穿在「裇衫」裡面。
+  1. 嚴禁真空着外套：只要選用任何外套（短外套／皮褸、運動／機能外套、連帽／拉鍊衛衣外套、開胸針織外套、西裝外套、大衣／風衣等），必須同時選入 1 件「內搭上衣（Base Layer，優先選 素色／打底 T 裇）」在 itemIds 內。
+  2. 休閒扣鈕裇衫（休閒長袖裇衫／休閒短袖裇衫）必須當作外搭層，同時在 itemIds 內配入 1 件「素色／打底 T 裇」作內膽（可同時包含 2 件上衣 ID），且一律預設自然放衫尾（Untucked）或打開當薄外套著，嚴禁在 reason 或 tip 建議攝衫／枕着／塞入褲頭。
+  3. 嚴格按細分類判斷，所有外套類及「衛衣／連帽衛衣」絕不可穿在「裇衫」裡面。
 - 多樣化：${
     isSmartCasual
-      ? 'Smart Casual 模式可運用西裝外套配裇衫、領呔、西褲配皮鞋／靴款等斯文層次，呈現 29CM 韓系都會質感。'
-      : '日常模式請平均探索各種街頭與休閒單品；若選用西裝外套或西褲／休閒長褲，必須嚴格遵守上方「High-Low 街頭混搭法則」徹底去返工感！'
+      ? 'Smart Casual 模式可運用西裝外套配裇衫、領呔、西褲／風琴褲配皮鞋／靴款等斯文層次，呈現 29CM 韓系都會質感。'
+      : '日常模式請平均探索各種街頭與休閒單品；若選用西裝外套或西褲／風琴褲，必須嚴格遵守上方「High-Low 街頭混搭法則」徹底去返工感！'
   }
 
 衣櫃清單：
@@ -2755,34 +2964,45 @@ ${inventoryText}
   "tip": "具體實穿動作細節（如休閒裇衫全開不扣或自然放衫尾不攝衫、內搭素色 T 裇露出領口、外套拉鍊拉至胸口微露內膽上衣、袖口反摺兩摺等；80字內）"
 }`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    activeModel
-  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  return {
+    temp,
+    isFormalScenario,
+    isSummerContext,
+    pinnedItems,
+    coveredCats,
+    effectivePool,
+    activeTheme,
+    recentOuterIdSet,
+    freshOuters,
+    noOuterWasRecent,
+    allowSoloThisRound,
+    preferSoloThisRound,
+    prompt,
+  };
+}
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      system_instruction: {
-        parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
-      },
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gemini HTTP ${res.status}`);
-  }
-
-  const json = await res.json();
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  const parsed = JSON.parse(cleaned);
-
+function finalizeLlmOutfitResult({
+  parsed,
+  items,
+  effectivePool,
+  pinnedItems,
+  pinnedItemIds,
+  coveredCats,
+  temp,
+  isSummerContext,
+  isAcIndoorMode,
+  isFormalScenario,
+  isSmartCasual,
+  recentOuterIdSet,
+  preferSoloThisRound,
+  freshOuters,
+  allowSoloThisRound,
+  noOuterWasRecent,
+  activeTheme,
+  canvasMode,
+  source,
+  activeModel,
+}) {
   const aiChosenItems = (parsed.itemIds || [])
     .map((id) => items.find((i) => i.id === id))
     .filter(Boolean);
@@ -2818,7 +3038,6 @@ ${inventoryText}
       }
     }
   } else if (!coveredCats.has('外套') && !isFormalScenario) {
-    // Anti-repeat guard on AI outerwear choice (note: blazers ARE allowed in casual mode if paired High-Low!)
     const outerIdx = finalItems.findIndex((i) => i.category === '外套');
     if (outerIdx !== -1) {
       const pickedOuter = finalItems[outerIdx];
@@ -2836,10 +3055,7 @@ ${inventoryText}
     }
   }
 
-  // Daily Casual Mode (Smart Casual OFF) High-Low Post-Validation Guard:
-  // 1. Strictly remove any unpinned ties (`領呔`)
-  // 2. If Blazer selected: swap unpinned dress shirt -> casual Hoodie/Tee, tailored trousers -> Jeans/Cargo/Sweatpants, leather shoes -> Sneakers
-  // 3. If Tailored Trousers selected: swap unpinned leather shoes -> Sneakers
+  // Daily Casual Mode (Smart Casual OFF) High-Low Post-Validation Guard
   if (!isSmartCasual) {
     for (let i = finalItems.length - 1; i >= 0; i--) {
       if (isTieItem(finalItems[i]) && !pinnedItemIds.includes(finalItems[i].id)) {
@@ -2894,8 +3110,7 @@ ${inventoryText}
     }
   }
 
-  // Physical Layering Safety Guard (Rule 1.2 & 1.3):
-  // 1. Never allow Track Jacket + Oxford/collared/heavy top collision (unless user pinned BOTH)
+  // Physical Layering Safety Guard (Rule 1.2 & 1.3)
   const finalOuter = finalItems.find((i) => i.category === '外套');
   if (finalOuter && isTrackJacketItem(finalOuter)) {
     const collidingTopIdx = finalItems.findIndex(
@@ -2923,7 +3138,7 @@ ${inventoryText}
     }
   }
 
-  // 2. Never allow Hoodie/Sweatshirt (`連帽衛衣／衛衣`) paired with an open button-down shirt
+  // Never allow Hoodie/Sweatshirt paired with an open button-down shirt
   const shirtInFinal = finalItems.find((i) => isButtonShirtItem(i));
   if (shirtInFinal) {
     for (let i = finalItems.length - 1; i >= 0; i--) {
@@ -2938,17 +3153,17 @@ ${inventoryText}
     }
   }
 
-  // 2.5 Mandatory No-Bare-Outerwear & Casual-Shirt-Inner-Tee Guard:
-  const enforcedGeminiUpper = enforceUpperLayeringRules({
+  // Mandatory No-Bare-Outerwear & Casual-Shirt-Inner-Tee Guard
+  const enforcedUpper = enforceUpperLayeringRules({
     selectedItems: finalItems,
     candidatePool: effectivePool,
     allItems: items,
     temp,
     isSmartCasual,
   });
-  finalItems.splice(0, finalItems.length, ...enforcedGeminiUpper.items);
+  finalItems.splice(0, finalItems.length, ...enforcedUpper.items);
 
-  // 3. Enforce Bag limit (at most 1 unpinned `袋款`), distinct Accessory sub-categories, and Summer/Warm-Weather Beanie/Winter-Accessory Guard
+  // Enforce Bag limit (max 1 unpinned `袋款`), distinct Accessory sub-categories (`眼鏡／太陽眼鏡` separate from `首飾／其他配飾`), and Winter Accessory Guard
   const finalHasOuter = finalItems.some((i) => i.category === '外套');
   let bagCount = 0;
   const seenAccSubs = new Set();
@@ -2971,7 +3186,17 @@ ${inventoryText}
         finalItems.splice(i, 1);
         continue;
       }
-      const subKey = item.sub_category || (isHatItem(item) ? '帽款' : isAudioGearItem(item) ? '耳機／數碼裝備' : isTieOrScarfItem(item) ? '領呔／頸巾' : '眼鏡／飾物');
+      const subKey =
+        item.sub_category ||
+        (isHatItem(item)
+          ? '帽款'
+          : isAudioGearItem(item)
+          ? '耳機／數碼裝備'
+          : isTieOrScarfItem(item)
+          ? '領呔／頸巾'
+          : isEyewearItem(item)
+          ? '眼鏡／太陽眼鏡'
+          : '首飾／其他配飾');
       if (seenAccSubs.has(subKey) && !isPinned) {
         finalItems.splice(i, 1);
         continue;
@@ -2981,7 +3206,7 @@ ${inventoryText}
     i++;
   }
 
-  // 4. Mandatory Audio Gear Guarantee (every outfit MUST include 1 audio item)
+  // Mandatory Audio Gear Guarantee (every outfit MUST include 1 audio item)
   let injectedAudioNote = '';
   if (!finalItems.some((i) => isAudioGearItem(i))) {
     const audioPool = effectivePool.filter((i) => isAudioGearItem(i));
@@ -3001,14 +3226,15 @@ ${inventoryText}
   }
 
   if (finalItems.length < 2) {
-    throw new Error('Gemini returned insufficient valid item IDs');
+    throw new Error('AI returned insufficient valid item IDs');
   }
 
   const isSoloLayer = !finalItems.some((i) => i.category === '外套');
   const hasCasualShirtInFinal = finalItems.some((i) => isCasualButtonShirtItem(i));
   const hasFormalShirtInFinal = finalItems.some((i) => isFormalBusinessShirtItem(i));
   const reasonPrefix = activeTheme ? `【${activeTheme.label}】` : '';
-  const rawReason = parsed.reason || '已由 Gemini AI 圍繞當前溫濕度與風格主題完成精選搭配。';
+  const engineLabel = source === 'openai' ? 'OpenAI 造型師' : 'Gemini AI';
+  const rawReason = parsed.reason || `已由 ${engineLabel} 圍繞當前溫濕度與風格主題完成精選搭配。`;
   const formattedReason = sanitizeNoTuckText(
     reasonPrefix && !rawReason.includes(activeTheme.label)
       ? `${reasonPrefix}${rawReason}`
@@ -3043,9 +3269,175 @@ ${inventoryText}
     isSummerMode: isSummerContext,
     isAcIndoorMode: isSummerContext && isAcIndoorMode,
     isSmartCasual,
-    source: 'gemini',
+    source,
     modelName: activeModel,
   };
+}
+
+export async function callOpenAiAutoOutfit({
+  apiKey,
+  baseUrl = DEFAULT_OPENAI_BASE_URL,
+  model = DEFAULT_OPENAI_MODEL,
+  items,
+  weather,
+  scenarioText,
+  canvasMode = 'flatlay',
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+}) {
+  if (!apiKey?.trim()) {
+    throw new Error('No OpenAI API key');
+  }
+
+  const activeModel = model?.trim() || DEFAULT_OPENAI_MODEL;
+  const endpoint = `${normalizeOpenAiBaseUrl(baseUrl)}/chat/completions`;
+  const ctx = prepareAutoOutfitPromptContext({
+    items,
+    weather,
+    scenarioText,
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+  });
+
+  const payload = {
+    model: activeModel,
+    temperature: 0.85,
+    messages: [
+      { role: 'system', content: MENSWEAR_STYLING_CONSTITUTION },
+      { role: 'user', content: ctx.prompt },
+    ],
+  };
+
+  if (/openai\.com|openrouter\.ai|deepseek\.com/i.test(endpoint)) {
+    payload.response_format = { type: 'json_object' };
+  }
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey.trim()}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData?.error?.message || `OpenAI HTTP ${res.status}`);
+  }
+
+  const json = await res.json();
+  const rawText = json?.choices?.[0]?.message?.content || '';
+  const parsed = extractJsonFromLlmText(rawText);
+
+  return finalizeLlmOutfitResult({
+    parsed,
+    items,
+    effectivePool: ctx.effectivePool,
+    pinnedItems: ctx.pinnedItems,
+    pinnedItemIds,
+    coveredCats: ctx.coveredCats,
+    temp: ctx.temp,
+    isSummerContext: ctx.isSummerContext,
+    isAcIndoorMode,
+    isFormalScenario: ctx.isFormalScenario,
+    isSmartCasual,
+    recentOuterIdSet: ctx.recentOuterIdSet,
+    preferSoloThisRound: ctx.preferSoloThisRound,
+    freshOuters: ctx.freshOuters,
+    allowSoloThisRound: ctx.allowSoloThisRound,
+    noOuterWasRecent: ctx.noOuterWasRecent,
+    activeTheme: ctx.activeTheme,
+    canvasMode,
+    source: 'openai',
+    activeModel,
+  });
+}
+
+export async function callGeminiAutoOutfit({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  items,
+  weather,
+  scenarioText,
+  canvasMode = 'flatlay',
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+}) {
+  if (!apiKey?.trim()) {
+    throw new Error('No API key');
+  }
+
+  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
+  const ctx = prepareAutoOutfitPromptContext({
+    items,
+    weather,
+    scenarioText,
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+  });
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    activeModel
+  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
+      },
+      contents: [{ role: 'user', parts: [{ text: ctx.prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gemini HTTP ${res.status}`);
+  }
+
+  const json = await res.json();
+  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parsed = extractJsonFromLlmText(rawText);
+
+  return finalizeLlmOutfitResult({
+    parsed,
+    items,
+    effectivePool: ctx.effectivePool,
+    pinnedItems: ctx.pinnedItems,
+    pinnedItemIds,
+    coveredCats: ctx.coveredCats,
+    temp: ctx.temp,
+    isSummerContext: ctx.isSummerContext,
+    isAcIndoorMode,
+    isFormalScenario: ctx.isFormalScenario,
+    isSmartCasual,
+    recentOuterIdSet: ctx.recentOuterIdSet,
+    preferSoloThisRound: ctx.preferSoloThisRound,
+    freshOuters: ctx.freshOuters,
+    allowSoloThisRound: ctx.allowSoloThisRound,
+    noOuterWasRecent: ctx.noOuterWasRecent,
+    activeTheme: ctx.activeTheme,
+    canvasMode,
+    source: 'gemini',
+    activeModel,
+  });
 }
 
 /**
@@ -3146,7 +3538,7 @@ ${taxonomyGuide}
   "brand": "辨識出的英文或正式品牌名稱（例如：Musinsa Standard、Adidas、DRAW FIT、Standard Error、Carhartt；若無法辨識或無明顯品牌則回傳空字串 \"\"）",
   "name": "簡潔具時尚感的繁體中文（香港書面語）單品名稱（不需重複品牌名，例如：復古深啡皮革短身外套、黑色寬鬆牛津長袖裇衫）",
   "category": "必須嚴格為六大主分類之一：外套 | 上衣 | 下身 | 鞋履 | 袋款 | 配飾",
-  "sub_category": "必須嚴格為該主分類下的對應細分類名稱之一（例如：夾克／短外套、長袖裇衫、短袖 T 裇、西褲／休閒長褲、運動鞋、背囊、帽款）",
+  "sub_category": "必須嚴格為該主分類下的對應細分類名稱之一（例如：短外套／皮褸、休閒長袖裇衫、素色／打底 T 裇、印花／造型短袖 T 裇、西褲／風琴褲、運動鞋、背囊、帽款）",
   "color": "簡潔顏色名稱（例如：復古啡、深炭灰、淺藍、黑色、丹寧藍）",
   "tempRange": "建議適溫範圍（例如：10-18°C、15-24°C 或 全年）",
   "fit": "版型判斷（例如：寬鬆剪裁、Oversize、闊腳打褶、厚底皮鞋、單一尺碼）",

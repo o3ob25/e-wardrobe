@@ -3,20 +3,12 @@ import {
   Plus,
   Luggage,
   CloudSun,
-  Droplets,
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
-  Lock,
-  ArrowLeftRight,
 } from 'lucide-react';
-import { isSupabaseConfigured } from '../utils/supabaseClient';
-import { getActivePasswordSource } from '../utils/authLock';
-import { DEFAULT_MAIN_PROFILE, getProfileMonogram } from '../utils/profiles';
 
 export default function TopNav({
-  activeProfile = DEFAULT_MAIN_PROFILE,
-  onSwitchProfile,
   weather,
   weatherLoading,
   selectedCity,
@@ -24,48 +16,18 @@ export default function TopNav({
   onOpenAddItem,
   onOpenLookbook,
   onOpenSettings,
-  onOpenCloudSettings,
   isAiPanelOpen,
   onToggleAiPanel,
   itemCount,
-  syncStatus = 'local',
-  lastSyncedAt,
 }) {
-  const hasLock = getActivePasswordSource().required;
-  const profileMonogram = getProfileMonogram(activeProfile?.name);
-  const profileColor = activeProfile?.avatarColor || '#18181B';
-
-  const renderSyncBadgeContent = (compact = false) => {
-    if (!isSupabaseConfigured) {
-      return <span>{compact ? '💾 本機' : '💾 本機模式'}</span>;
-    }
-    if (syncStatus === 'syncing') {
-      return (
-        <>
-          <RefreshCw className="w-3 h-3 text-[#9A5B32] animate-spin shrink-0" />
-          <span>{compact ? '同步中' : '同步中...'}</span>
-        </>
-      );
-    }
-    if (syncStatus === 'error') {
-      return <span>{compact ? '⚠️ 異常' : '⚠️ 同步異常'}</span>;
-    }
-    return <span>{compact ? '☁️ 已同步' : '☁️ 雲端已同步'}</span>;
-  };
-
-  const syncBadgeStyle = !isSupabaseConfigured
-    ? 'bg-white border-[#E2DFD7] text-[#52525B] hover:border-[#18181B]'
-    : syncStatus === 'error'
-    ? 'bg-red-50 border-red-200 text-red-700 hover:border-red-400'
-    : syncStatus === 'syncing'
-    ? 'bg-[#F4EAE2] border-[#9A5B32]/40 text-[#7C4421]'
-    : 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:border-emerald-400';
+  const cityLabel = selectedCity === 'hongkong' ? '屯門' : '福岡';
+  const tempDisplay = weather?.temp ?? '--';
+  const humidityDisplay = weather?.humidity ?? '--';
 
   return (
     <header className="w-full bg-[#F6F5F2] border-b border-[#E2DFD7] shrink-0 z-30">
-      {/* Main Header Row — flex-wrap & generous gaps prevent E-WARDROBE overlapping + 新增單品 on narrow desktops */}
       <div className="w-full px-3 sm:px-5 py-2 min-h-[56px] sm:min-h-[60px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* Left: Editorial Brand + Weather Badge */}
+        {/* Left: Minimalist Editorial Brand + HKO Tuen Mun / Fukuoka Weather Badge */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 shrink-0">
           <div className="flex flex-col leading-none select-none shrink-0">
             <div className="flex items-baseline gap-2">
@@ -83,31 +45,22 @@ export default function TopNav({
 
           <div className="h-6 w-px bg-[#D8D4CB] hidden sm:block shrink-0" />
 
-          {/* Live Weather Badge (Click to toggle Hong Kong <-> Fukuoka) */}
+          {/* Live Weather Badge (Tuen Mun HKO <-> Fukuoka) */}
           <button
             type="button"
             onClick={onToggleCity}
-            title="點擊切換城市（香港 ⇄ 福岡）"
-            className="group flex items-center gap-1 sm:gap-2 px-2 sm:px-2.5 py-1.5 bg-white border border-[#E2DFD7] hover:border-[#18181B] transition-colors text-left shrink-0 whitespace-nowrap"
+            title="點擊切換城市（屯門 ⇄ 福岡）"
+            className="group flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 bg-white border border-[#E2DFD7] hover:border-[#18181B] transition-colors text-left shrink-0 whitespace-nowrap"
           >
             <CloudSun className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
-            <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs whitespace-nowrap">
-              <span className="font-semibold text-[#18181B]">
-                {selectedCity === 'hongkong' ? '香港' : '福岡'}
+            <span className="text-[11px] sm:text-xs font-semibold text-[#18181B]">
+              {cityLabel} · <span className="font-mono font-medium">{tempDisplay}°C / {humidityDisplay}%</span>
+            </span>
+            {weather?.isManual && (
+              <span className="hidden xl:inline-block text-[9px] font-mono px-1 py-0.2 bg-[#F4EAE2] text-[#9A5B32]">
+                手動
               </span>
-              <span className="font-mono font-medium text-[#18181B]">
-                {weather?.temp ?? '--'}°C
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-[#71717A] font-mono">
-                <Droplets className="w-3 h-3 text-[#9A5B32]/80" />
-                {weather?.humidity ?? '--'}%
-              </span>
-              {weather?.isManual && (
-                <span className="hidden xl:inline-block text-[9px] font-mono px-1 py-0.2 bg-[#F4EAE2] text-[#9A5B32]">
-                  手動
-                </span>
-              )}
-            </div>
+            )}
             {weatherLoading ? (
               <RefreshCw className="w-3 h-3 text-[#71717A] animate-spin" />
             ) : (
@@ -116,51 +69,9 @@ export default function TopNav({
               </span>
             )}
           </button>
-
-          {/* Desktop Cloud Sync Status Badge (Click to open Cloud & Password Lock Settings) */}
-          <button
-            type="button"
-            onClick={onOpenCloudSettings}
-            title={
-              lastSyncedAt
-                ? `點擊開啟雲端同步與密碼鎖設定（最近同步：${new Date(
-                    lastSyncedAt
-                  ).toLocaleTimeString('zh-HK')}）`
-                : '點擊開啟 Supabase 雲端同步與私人密碼鎖設定'
-            }
-            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${syncBadgeStyle}`}
-          >
-            {renderSyncBadgeContent(false)}
-            {hasLock && <Lock className="w-3 h-3 opacity-70 shrink-0" />}
-          </button>
-
-          {/* Desktop Netflix-style Profile Switcher Button */}
-          {onSwitchProfile && (
-            <button
-              type="button"
-              onClick={onSwitchProfile}
-              title={`目前衣櫃：${activeProfile?.name || 'Samuel'}${
-                activeProfile?.isMain ? '（主衣櫃）' : '（獨立衣櫃）'
-              } — 點擊切換使用者`}
-              className="hidden md:inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-[11px] font-medium text-[#18181B] transition-colors whitespace-nowrap shrink-0"
-            >
-              <span
-                className="w-5 h-5 flex items-center justify-center text-white font-serif text-[11px] font-bold shrink-0"
-                style={{ backgroundColor: profileColor }}
-              >
-                {profileMonogram}
-              </span>
-              <span className="font-semibold max-w-[90px] truncate">
-                {activeProfile?.name || 'Samuel'}
-              </span>
-              <span className="text-[#D8D4CB]">|</span>
-              <ArrowLeftRight className="w-3 h-3 text-[#9A5B32] shrink-0" />
-              <span className="text-[#52525B]">切換使用者</span>
-            </button>
-          )}
         </div>
 
-        {/* Right: Desktop Full Actions (flex-wrap safe on narrow screens) */}
+        {/* Right: Desktop Minimalist Actions */}
         <div className="hidden md:flex flex-wrap items-center justify-end gap-2 shrink-0 ml-auto">
           <button
             type="button"
@@ -183,7 +94,7 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="開啟設定（API 設定、圖片維護、JSON 資料備份與還原、更新日誌）"
+            title="開啟設定（用戶與雲端同步、AI 引擎設定、圖片維護、JSON 備份與還原、更新日誌）"
             className="inline-flex items-center gap-1 px-3 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <span>⚙️ 設定</span>
@@ -212,15 +123,6 @@ export default function TopNav({
         <div className="flex md:hidden items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={onOpenCloudSettings}
-            aria-label="雲端同步與密碼鎖設定"
-            className={`inline-flex items-center gap-1 px-2 py-1.5 border text-[10.5px] font-semibold whitespace-nowrap ${syncBadgeStyle}`}
-          >
-            {renderSyncBadgeContent(true)}
-            {hasLock && <Lock className="w-2.5 h-2.5 opacity-75 shrink-0" />}
-          </button>
-          <button
-            type="button"
             onClick={onOpenAddItem}
             aria-label="新增單品"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#18181B] text-white text-[11px] font-medium whitespace-nowrap"
@@ -237,42 +139,13 @@ export default function TopNav({
             <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
             <span>執篋</span>
           </button>
-        </div>
-      </div>
-
-      {/* Mobile Secondary Bar: Profile Switcher + JSON Backup/Restore */}
-      <div className="flex md:hidden items-center justify-between gap-2 px-3 py-1.5 bg-[#EFECE5]/80 border-t border-[#E2DFD7] text-[11px]">
-        {onSwitchProfile ? (
-          <button
-            type="button"
-            onClick={onSwitchProfile}
-            aria-label="切換使用者"
-            className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] font-medium min-w-0 max-w-[58%]"
-          >
-            <span
-              className="w-4 h-4 flex items-center justify-center text-white font-serif text-[10px] font-bold shrink-0"
-              style={{ backgroundColor: profileColor }}
-            >
-              {profileMonogram}
-            </span>
-            <span className="font-semibold truncate">{activeProfile?.name || 'Samuel'}</span>
-            <span className="text-[10px] text-[#9A5B32] font-semibold inline-flex items-center gap-0.5 shrink-0">
-              <ArrowLeftRight className="w-2.5 h-2.5" />
-              切換使用者
-            </span>
-          </button>
-        ) : (
-          <span className="font-mono text-[10px] tracking-[0.12em] text-[#71717A]">
-            藏品 · {itemCount} 件單品
-          </span>
-        )}
-        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] font-medium"
+            aria-label="設定"
+            className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
           >
-            <span>⚙️ 設定</span>
+            <span>⚙️</span>
           </button>
         </div>
       </div>

@@ -304,6 +304,8 @@ export default function LookbookTravelModal({
                           <img
                             src={ootd.coverImage}
                             alt={`${ootd.name} AI 封面圖`}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover"
                           />
                           <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-[#18181B]/80 text-[#F4EAE2] font-mono text-[9px] tracking-wider">
@@ -322,6 +324,8 @@ export default function LookbookTravelModal({
                                 <img
                                   src={g.mainImage}
                                   alt={g.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="max-w-full max-h-full object-contain"
                                 />
                               ) : (
