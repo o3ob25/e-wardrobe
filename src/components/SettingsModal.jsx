@@ -19,6 +19,7 @@ import {
   EyeOff,
   Users,
   Cpu,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   CHANGELOG_ENTRIES,
@@ -26,10 +27,17 @@ import {
   formatVersionLabel,
 } from '../data/changelog';
 import {
+  DEFAULT_GEMINI_MODEL,
+  PRESET_GEMINI_MODELS,
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
   PRESET_OPENAI_MODELS,
+  resolveEffectiveApiKey,
 } from '../utils/stylistEngine';
+import {
+  ENV_GEMINI_API_KEY,
+  ENV_OPENAI_API_KEY,
+} from '../utils/supabaseClient';
 
 const OPENAI_ENDPOINT_PRESETS = [
   { label: 'OpenAI 官方', url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
@@ -51,10 +59,13 @@ export default function SettingsModal({
   onForceCloudPush,
   onForceCloudPull,
   onSwitchProfile,
+  aiProvider = 'openai',
+  geminiApiKey = '',
+  geminiModel = DEFAULT_GEMINI_MODEL,
   openaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
   openaiModel = DEFAULT_OPENAI_MODEL,
-  onSaveOpenAiConfig,
+  onSaveAiConfig,
   onOpenApiSettings,
   autoTrimmingAll = false,
   onAutoTrimOldImages,
@@ -74,11 +85,18 @@ export default function SettingsModal({
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFormError, setProfileFormError] = useState('');
 
-  // OpenAI API states
-  const [keyDraft, setKeyDraft] = useState(openaiApiKey || '');
+  // Dual AI Engine states (Google Gemini + OpenAI Chat Completions)
+  const [providerDraft, setProviderDraft] = useState(
+    aiProvider === 'gemini' ? 'gemini' : 'openai'
+  );
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(geminiApiKey || '');
+  const [geminiModelDraft, setGeminiModelDraft] = useState(geminiModel || DEFAULT_GEMINI_MODEL);
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+
+  const [openAiKeyDraft, setOpenAiKeyDraft] = useState(openaiApiKey || '');
   const [baseUrlDraft, setBaseUrlDraft] = useState(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
-  const [modelDraft, setModelDraft] = useState(openaiModel || DEFAULT_OPENAI_MODEL);
-  const [showKeyText, setShowKeyText] = useState(false);
+  const [openAiModelDraft, setOpenAiModelDraft] = useState(openaiModel || DEFAULT_OPENAI_MODEL);
+  const [showOpenAiKey, setShowOpenAiKey] = useState(false);
 
   useEffect(() => {
     setNameDraft(profile?.name || profileName || 'Samuel');
@@ -88,10 +106,13 @@ export default function SettingsModal({
   }, [profile, profileName]);
 
   useEffect(() => {
-    setKeyDraft(openaiApiKey || '');
+    setProviderDraft(aiProvider === 'gemini' ? 'gemini' : 'openai');
+    setGeminiKeyDraft(geminiApiKey || '');
+    setGeminiModelDraft(geminiModel || DEFAULT_GEMINI_MODEL);
+    setOpenAiKeyDraft(openaiApiKey || '');
     setBaseUrlDraft(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
-    setModelDraft(openaiModel || DEFAULT_OPENAI_MODEL);
-  }, [openaiApiKey, openaiBaseUrl, openaiModel]);
+    setOpenAiModelDraft(openaiModel || DEFAULT_OPENAI_MODEL);
+  }, [aiProvider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -138,21 +159,31 @@ export default function SettingsModal({
 
   const handleSaveAiSettings = (e) => {
     e.preventDefault();
-    const cleanedKey = keyDraft.trim();
+    const nextProvider = providerDraft === 'gemini' ? 'gemini' : 'openai';
+    const cleanedGeminiKey = geminiKeyDraft.trim();
+    const cleanedGeminiModel = geminiModelDraft.trim() || DEFAULT_GEMINI_MODEL;
+    const cleanedOpenAiKey = openAiKeyDraft.trim();
     const cleanedBase = baseUrlDraft.trim().replace(/\/+$/, '') || DEFAULT_OPENAI_BASE_URL;
-    const cleanedModel = modelDraft.trim() || DEFAULT_OPENAI_MODEL;
+    const cleanedOpenAiModel = openAiModelDraft.trim() || DEFAULT_OPENAI_MODEL;
+
+    setGeminiModelDraft(cleanedGeminiModel);
     setBaseUrlDraft(cleanedBase);
-    setModelDraft(cleanedModel);
-    onSaveOpenAiConfig?.({
-      apiKey: cleanedKey,
-      baseUrl: cleanedBase,
-      model: cleanedModel,
+    setOpenAiModelDraft(cleanedOpenAiModel);
+
+    onSaveAiConfig?.({
+      aiProvider: nextProvider,
+      geminiApiKey: cleanedGeminiKey,
+      geminiModel: cleanedGeminiModel,
+      openaiApiKey: cleanedOpenAiKey,
+      openaiBaseUrl: cleanedBase,
+      openaiModel: cleanedOpenAiModel,
     });
-    onNotify?.(
-      cleanedKey
-        ? `🤖 已儲存 AI 造型師設定（${cleanedModel}）`
-        : `🤖 已儲存端點設定（未填 Key 時將自動使用本地智能推薦引擎）`
-    );
+
+    const primaryLabel =
+      nextProvider === 'gemini'
+        ? `Google Gemini (${cleanedGeminiModel})`
+        : `OpenAI (${cleanedOpenAiModel})`;
+    onNotify?.(`🤖 已儲存雙引擎設定｜主力：${primaryLabel}`);
   };
 
   const formattedLastSync = lastSyncedAt
@@ -164,7 +195,11 @@ export default function SettingsModal({
       })
     : '尚未同步';
 
-  const hasOpenAiKey = Boolean(openaiApiKey?.trim());
+  const hasGeminiKey = Boolean(resolveEffectiveApiKey(geminiApiKey, ENV_GEMINI_API_KEY));
+  const hasOpenAiKey = Boolean(resolveEffectiveApiKey(openaiApiKey, ENV_OPENAI_API_KEY));
+  const hasAnyCloudKey = hasGeminiKey || hasOpenAiKey;
+  const primaryLabel = providerDraft === 'gemini' ? 'Google Gemini' : 'OpenAI';
+  const secondaryLabel = providerDraft === 'gemini' ? 'OpenAI' : 'Google Gemini';
 
   return (
     <div
@@ -190,7 +225,7 @@ export default function SettingsModal({
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              用戶管理、雲端同步、AI 設定及版本紀錄
+              用戶管理、雲端同步、雙 AI 引擎及版本紀錄
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-bold text-[#18181B]">⚙️ 設定與更新日誌</h3>
@@ -408,30 +443,30 @@ export default function SettingsModal({
             </div>
           </section>
 
-          {/* Section 2: AI 引擎與 API Key 設定 */}
+          {/* Section 2: 雙 AI 引擎與 API Key 設定 */}
           <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  2. 🤖 AI 引擎與 API Key 設定
+                  2. 🤖 AI 引擎與 API Key 設定（雙引擎＋三層備援）
                 </h4>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 border ${
-                  hasOpenAiKey
+                  hasAnyCloudKey
                     ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
                     : 'bg-[#F4EAE2] border-[#9A5B32]/30 text-[#7C4421]'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    hasOpenAiKey ? 'bg-emerald-500' : 'bg-[#9A5B32]'
+                    hasAnyCloudKey ? 'bg-emerald-500' : 'bg-[#9A5B32]'
                   }`}
                 />
                 <span>
-                  {hasOpenAiKey
-                    ? `OpenAI 已連線 · ${openaiModel || DEFAULT_OPENAI_MODEL}`
+                  {hasAnyCloudKey
+                    ? `主力：${aiProvider === 'gemini' ? 'Gemini' : 'OpenAI'}`
                     : '本地智能後備引擎運作中'}
                 </span>
               </span>
@@ -439,91 +474,256 @@ export default function SettingsModal({
 
             <form
               onSubmit={handleSaveAiSettings}
-              className="bg-[#FAF9F6] border border-[#E2DFD7] p-3.5 space-y-3"
+              className="bg-[#FAF9F6] border border-[#E2DFD7] p-3.5 space-y-3.5"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Primary AI Engine Switcher */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E2DFD7]">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                    OpenAI / 兼容 API Key
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showKeyText ? 'text' : 'password'}
-                      value={keyDraft}
-                      onChange={(e) => setKeyDraft(e.target.value)}
-                      placeholder="貼上 sk-... API Key（留空則用本地引擎）"
-                      className="w-full pr-8 pl-2.5 py-1.5 text-xs bg-white border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowKeyText((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
-                      aria-label={showKeyText ? '隱藏 API Key' : '顯示 API Key'}
-                    >
-                      {showKeyText ? (
-                        <EyeOff className="w-3.5 h-3.5" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
+                  <p className="text-[11px] font-bold text-[#18181B]">主力 AI 引擎（第 1 層優先呼叫）</p>
+                  <p className="text-[10.5px] text-[#71717A] mt-0.5">
+                    一鍵選擇主力供應商；設定頁儲存的 Key 優先於系統環境變數。
+                  </p>
                 </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-                    模型名稱（預設 gpt-4o-mini）
-                  </label>
-                  <input
-                    type="text"
-                    list="settings-openai-model-list"
-                    value={modelDraft}
-                    onChange={(e) => setModelDraft(e.target.value)}
-                    placeholder="gpt-4o-mini"
-                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none font-mono"
-                  />
-                  <datalist id="settings-openai-model-list">
-                    {PRESET_OPENAI_MODELS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </datalist>
+                <div className="inline-flex p-0.5 bg-[#E9E6DF] border border-[#D8D4CB] shrink-0 self-start sm:self-auto">
+                  {[
+                    { id: 'gemini', label: 'Google Gemini' },
+                    { id: 'openai', label: 'OpenAI' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setProviderDraft(opt.id)}
+                      className={`px-3 py-1 text-[11px] font-semibold transition-colors ${
+                        providerDraft === opt.id
+                          ? 'bg-[#18181B] text-white shadow-sm'
+                          : 'text-[#52525B] hover:text-[#18181B]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-                  <label className="text-[11px] font-semibold text-[#18181B]">
-                    API Base URL（支援 OpenRouter / DeepSeek）
-                  </label>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {OPENAI_ENDPOINT_PRESETS.map((preset) => (
+              {/* 3-Tier Auto Fallback Visualization Strip */}
+              <div className="bg-white border border-[#E2DFD7] px-3 py-2 flex items-center gap-2 text-[10.5px] text-[#52525B] flex-wrap">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                <span className="font-semibold text-[#18181B]">三層自動備援：</span>
+                <span>第 1 層 {primaryLabel}</span>
+                <span aria-hidden="true">→</span>
+                <span>第 2 層 {secondaryLabel}（429／失敗自動接手）</span>
+                <span aria-hidden="true">→</span>
+                <span>第 3 層 本地規則引擎</span>
+              </div>
+
+              {/* Two Independent API Key Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Google Gemini Card */}
+                <div
+                  className={`bg-white border p-3 space-y-2.5 ${
+                    providerDraft === 'gemini' ? 'border-[#9A5B32]' : 'border-[#E2DFD7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-[#18181B]">
+                      Google Gemini API
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {ENV_GEMINI_API_KEY && (
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[#71717A]">
+                          含環境變數
+                        </span>
+                      )}
+                      {providerDraft === 'gemini' && (
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F4EAE2] text-[#7C4421] font-semibold">
+                          主力
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[10.5px] font-semibold text-[#52525B]">
+                        Gemini API Key
+                      </label>
+                      {geminiKeyDraft && (
+                        <button
+                          type="button"
+                          onClick={() => setGeminiKeyDraft('')}
+                          className="text-[10px] text-red-600 hover:underline"
+                        >
+                          清除
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showGeminiKey ? 'text' : 'password'}
+                        value={geminiKeyDraft}
+                        onChange={(e) => setGeminiKeyDraft(e.target.value)}
+                        placeholder={
+                          ENV_GEMINI_API_KEY ? '已讀取環境變數（填寫可覆蓋）' : '貼上 AIza... Gemini Key'
+                        }
+                        className="w-full pr-8 pl-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                      />
                       <button
-                        key={preset.label}
                         type="button"
-                        onClick={() => {
-                          setBaseUrlDraft(preset.url);
-                          setModelDraft(preset.model);
-                        }}
-                        className="px-1.5 py-0.5 text-[10px] font-mono bg-white hover:bg-[#F4EAE2] border border-[#D8D4CB] text-[#52525B] hover:text-[#7C4421] transition-colors"
+                        onClick={() => setShowGeminiKey((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
+                        aria-label={showGeminiKey ? '隱藏 Gemini API Key' : '顯示 Gemini API Key'}
                       >
-                        {preset.label}
+                        {showGeminiKey ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
                       </button>
-                    ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-semibold text-[#52525B] mb-1">
+                      Gemini 模型（預設 gemini-2.5-flash）
+                    </label>
+                    <input
+                      type="text"
+                      list="settings-gemini-model-list"
+                      value={geminiModelDraft}
+                      onChange={(e) => setGeminiModelDraft(e.target.value)}
+                      placeholder={DEFAULT_GEMINI_MODEL}
+                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                    />
+                    <datalist id="settings-gemini-model-list">
+                      {PRESET_GEMINI_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </datalist>
                   </div>
                 </div>
-                <input
-                  type="url"
-                  value={baseUrlDraft}
-                  onChange={(e) => setBaseUrlDraft(e.target.value)}
-                  placeholder={DEFAULT_OPENAI_BASE_URL}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none font-mono"
-                />
+
+                {/* OpenAI Chat Completions Card */}
+                <div
+                  className={`bg-white border p-3 space-y-2.5 ${
+                    providerDraft === 'openai' ? 'border-[#9A5B32]' : 'border-[#E2DFD7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-[#18181B]">
+                      OpenAI / 兼容 API
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {ENV_OPENAI_API_KEY && (
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[#71717A]">
+                          含環境變數
+                        </span>
+                      )}
+                      {providerDraft === 'openai' && (
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#F4EAE2] text-[#7C4421] font-semibold">
+                          主力
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[10.5px] font-semibold text-[#52525B]">
+                        OpenAI API Key
+                      </label>
+                      {openAiKeyDraft && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenAiKeyDraft('')}
+                          className="text-[10px] text-red-600 hover:underline"
+                        >
+                          清除
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showOpenAiKey ? 'text' : 'password'}
+                        value={openAiKeyDraft}
+                        onChange={(e) => setOpenAiKeyDraft(e.target.value)}
+                        placeholder={
+                          ENV_OPENAI_API_KEY ? '已讀取環境變數（填寫可覆蓋）' : '貼上 sk-... OpenAI Key'
+                        }
+                        className="w-full pr-8 pl-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowOpenAiKey((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
+                        aria-label={showOpenAiKey ? '隱藏 OpenAI API Key' : '顯示 OpenAI API Key'}
+                      >
+                        {showOpenAiKey ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-semibold text-[#52525B] mb-1">
+                      OpenAI 模型（預設 gpt-4o-mini）
+                    </label>
+                    <input
+                      type="text"
+                      list="settings-openai-model-list"
+                      value={openAiModelDraft}
+                      onChange={(e) => setOpenAiModelDraft(e.target.value)}
+                      placeholder={DEFAULT_OPENAI_MODEL}
+                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                    />
+                    <datalist id="settings-openai-model-list">
+                      {PRESET_OPENAI_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-1 flex-wrap mb-1">
+                      <label className="text-[10.5px] font-semibold text-[#52525B]">
+                        Base URL
+                      </label>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {OPENAI_ENDPOINT_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              setBaseUrlDraft(preset.url);
+                              setOpenAiModelDraft(preset.model);
+                            }}
+                            className="px-1.5 py-0.5 text-[9.5px] font-mono bg-[#FAF9F6] hover:bg-[#F4EAE2] border border-[#D8D4CB] text-[#52525B] hover:text-[#7C4421] transition-colors"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="url"
+                      value={baseUrlDraft}
+                      onChange={(e) => setBaseUrlDraft(e.target.value)}
+                      placeholder={DEFAULT_OPENAI_BASE_URL}
+                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <p className="text-[10.5px] text-[#71717A] leading-relaxed">
-                  未填 API Key、額度用盡或網絡異常時，會自動無縫切換至本地智能規則引擎，保證一鍵搭配正常運作。
+                  儲存後即時生效無須重整；兩組皆留空或額度爆滿時，自動轉用本地智能規則引擎。
                 </p>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {onOpenApiSettings && (
@@ -536,29 +736,12 @@ export default function SettingsModal({
                       className="px-2.5 py-1.5 bg-white hover:bg-[#F4EAE2] border border-[#D8D4CB] text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1"
                     >
                       <KeyRound className="w-3 h-3 text-[#9A5B32]" />
-                      <span>進階設定</span>
-                    </button>
-                  )}
-                  {openaiApiKey && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setKeyDraft('');
-                        onSaveOpenAiConfig?.({
-                          apiKey: '',
-                          baseUrl: baseUrlDraft.trim() || DEFAULT_OPENAI_BASE_URL,
-                          model: modelDraft.trim() || DEFAULT_OPENAI_MODEL,
-                        });
-                        onNotify?.('已清除 OpenAI API Key，改用本地智能規則引擎');
-                      }}
-                      className="px-2.5 py-1.5 text-[11px] text-red-600 hover:bg-red-50 border border-transparent"
-                    >
-                      清除 Key
+                      <span>快速切換視窗</span>
                     </button>
                   )}
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
+                    className="px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
                   >
                     儲存 AI 設定
                   </button>

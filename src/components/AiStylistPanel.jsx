@@ -19,13 +19,18 @@ import {
   Info,
 } from 'lucide-react';
 import {
+  DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
   PRESET_OPENAI_MODELS,
   buildStylingPrompt,
-  callOpenAiStylistChat,
-  generateLocalStylistChatReply,
+  resolveEffectiveApiKey,
+  runStylistChatWithFallback,
 } from '../utils/stylistEngine';
+import {
+  ENV_GEMINI_API_KEY,
+  ENV_OPENAI_API_KEY,
+} from '../utils/supabaseClient';
 
 const CUSTOM_MODEL_OPTION = '__custom__';
 
@@ -55,10 +60,13 @@ export default function AiStylistPanel({
   onResetManualTemp,
   scenarioText,
   onChangeScenarioText,
+  aiProvider = 'openai',
+  geminiApiKey = '',
+  geminiModel = DEFAULT_GEMINI_MODEL,
   openaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
   openaiModel = DEFAULT_OPENAI_MODEL,
-  onSaveOpenAiConfig,
+  onSaveAiConfig,
   onOpenApiSettings,
   onNotify,
 }) {
@@ -76,7 +84,7 @@ export default function AiStylistPanel({
       id: 'welcome',
       role: 'assistant',
       content:
-        '你好！我是你的 29CM 專屬 AI 造型師。我會自動讀取你的電子衣櫃、香港天文台屯門實時溫濕度與目前畫布單品。\n\n已內建本地智能規則引擎（無須 Key 即可對話與搭配），你亦可在「API 設定」填寫 OpenAI / OpenRouter / DeepSeek Key 啟用雲端對話！',
+        '你好！我是你的 29CM 專屬 AI 造型師。我會自動讀取你的電子衣櫃、香港天文台屯門實時溫濕度與目前畫布單品。\n\n現已支援 Google Gemini ＋ OpenAI 雙引擎與三層自動備援（額度滿或未填 Key 時自動轉用本地智能引擎）！',
     },
   ]);
 
@@ -131,16 +139,19 @@ export default function AiStylistPanel({
     const cleanedModel = modelDraft.trim() || DEFAULT_OPENAI_MODEL;
     setBaseUrlDraft(cleanedBase);
     setModelDraft(cleanedModel);
-    onSaveOpenAiConfig?.({
-      apiKey: cleanedKey,
-      baseUrl: cleanedBase,
-      model: cleanedModel,
+    onSaveAiConfig?.({
+      aiProvider,
+      geminiApiKey,
+      geminiModel,
+      openaiApiKey: cleanedKey,
+      openaiBaseUrl: cleanedBase,
+      openaiModel: cleanedModel,
     });
     setShowSettings(false);
     onNotify?.(
       cleanedKey
         ? `🤖 已儲存 OpenAI 設定（模型：${cleanedModel}）`
-        : `🤖 已更新模型為 ${cleanedModel}（目前使用本地智能後備引擎）`
+        : `🤖 已更新模型為 ${cleanedModel}`
     );
   };
 
@@ -187,6 +198,19 @@ export default function AiStylistPanel({
     }
   };
 
+  const hasEffectiveGemini = Boolean(resolveEffectiveApiKey(geminiApiKey, ENV_GEMINI_API_KEY));
+  const hasEffectiveOpenAi = Boolean(resolveEffectiveApiKey(openaiApiKey, ENV_OPENAI_API_KEY));
+  const hasAnyEffectiveKey = hasEffectiveGemini || hasEffectiveOpenAi;
+  const activeEngineBadge = !hasAnyEffectiveKey
+    ? '本地智能引擎'
+    : aiProvider === 'gemini'
+    ? hasEffectiveGemini
+      ? `Gemini · ${geminiModel || DEFAULT_GEMINI_MODEL}`
+      : `備援 OpenAI · ${openaiModel || DEFAULT_OPENAI_MODEL}`
+    : hasEffectiveOpenAi
+    ? `OpenAI · ${openaiModel || DEFAULT_OPENAI_MODEL}`
+    : `備援 Gemini · ${geminiModel || DEFAULT_GEMINI_MODEL}`;
+
   const handleSendChat = async (customText) => {
     const question = (typeof customText === 'string' ? customText : chatInput).trim();
     if (!question || chatLoading) return;
@@ -195,32 +219,17 @@ export default function AiStylistPanel({
     setMessages((prev) => [...prev, userMsg]);
     setChatInput('');
 
-    if (!openaiApiKey?.trim()) {
-      const localReply = generateLocalStylistChatReply({
-        items,
-        weather,
-        scenarioText,
-        canvasItems,
-        pinnedItemIds,
-        recentHistory,
-        seasonMode,
-        isAcIndoorMode,
-        isSmartCasual,
-        userMessage: question,
-      });
-      setMessages((prev) => [
-        ...prev,
-        { id: `a-${Date.now()}`, role: 'assistant', content: localReply },
-      ]);
-      return;
-    }
-
     setChatLoading(true);
     try {
-      const reply = await callOpenAiStylistChat({
-        apiKey: openaiApiKey,
-        baseUrl: openaiBaseUrl,
-        model: openaiModel,
+      const result = await runStylistChatWithFallback({
+        primaryProvider: aiProvider,
+        geminiApiKey,
+        envGeminiApiKey: ENV_GEMINI_API_KEY,
+        geminiModel,
+        openaiApiKey,
+        envOpenaiApiKey: ENV_OPENAI_API_KEY,
+        openaiBaseUrl,
+        openaiModel,
         items,
         weather,
         scenarioText,
@@ -233,30 +242,12 @@ export default function AiStylistPanel({
         userMessage: question,
         chatHistory: messages.filter((m) => m.id !== 'welcome'),
       });
+      const content = result.fallbackNotice
+        ? `（${result.fallbackNotice}）\n\n${result.reply}`
+        : result.reply;
       setMessages((prev) => [
         ...prev,
-        { id: `a-${Date.now()}`, role: 'assistant', content: reply },
-      ]);
-    } catch (err) {
-      const localFallback = generateLocalStylistChatReply({
-        items,
-        weather,
-        scenarioText,
-        canvasItems,
-        pinnedItemIds,
-        recentHistory,
-        seasonMode,
-        isAcIndoorMode,
-        isSmartCasual,
-        userMessage: question,
-      });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `fallback-${Date.now()}`,
-          role: 'assistant',
-          content: `（雲端 API 暫時無法連線：${err?.message || '請檢查額度或 Key'}，已自動轉用本地智能引擎回覆）\n\n${localFallback}`,
-        },
+        { id: `a-${Date.now()}`, role: 'assistant', content },
       ]);
     } finally {
       setChatLoading(false);
@@ -291,8 +282,8 @@ export default function AiStylistPanel({
         >
           <Settings2 className="w-3 h-3" />
           <span>API 設定</span>
-          {openaiApiKey?.trim() && (
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="已設定 OpenAI API Key" />
+          {hasAnyEffectiveKey && (
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title={activeEngineBadge} />
           )}
         </button>
       </div>
@@ -369,10 +360,13 @@ export default function AiStylistPanel({
                   type="button"
                   onClick={() => {
                     setApiKeyDraft('');
-                    onSaveOpenAiConfig?.({
-                      apiKey: '',
-                      baseUrl: baseUrlDraft.trim() || DEFAULT_OPENAI_BASE_URL,
-                      model: modelDraft.trim() || DEFAULT_OPENAI_MODEL,
+                    onSaveAiConfig?.({
+                      aiProvider,
+                      geminiApiKey,
+                      geminiModel,
+                      openaiApiKey: '',
+                      openaiBaseUrl: baseUrlDraft.trim() || DEFAULT_OPENAI_BASE_URL,
+                      openaiModel: modelDraft.trim() || DEFAULT_OPENAI_MODEL,
                     });
                     onNotify?.('已移除 OpenAI API Key');
                   }}
@@ -710,10 +704,10 @@ export default function AiStylistPanel({
               內置 AI 造型顧問
             </span>
             <span
-              className="font-mono text-[9.5px] text-[#71717A] truncate max-w-[140px]"
-              title={openaiModel}
+              className="font-mono text-[9.5px] text-[#71717A] truncate max-w-[165px]"
+              title={activeEngineBadge}
             >
-              {openaiApiKey?.trim() ? openaiModel || DEFAULT_OPENAI_MODEL : '本地智能引擎'}
+              {activeEngineBadge}
             </span>
           </div>
 

@@ -2687,8 +2687,8 @@ export async function callOpenAiStylistChat({
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    const msg = errData?.error?.message || `OpenAI API 錯誤 (${res.status})`;
-    throw new Error(msg);
+    const msg = errData?.error?.message || `OpenAI API 錯誤`;
+    throw new Error(`OpenAI HTTP ${res.status}: ${msg}`);
   }
 
   const json = await res.json();
@@ -2767,8 +2767,8 @@ export async function callGeminiStylistChat({
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    const msg = errData?.error?.message || `API 錯誤 (${res.status})`;
-    throw new Error(msg);
+    const msg = errData?.error?.message || 'Gemini API 錯誤';
+    throw new Error(`Gemini HTTP ${res.status}: ${msg}`);
   }
 
   const json = await res.json();
@@ -3329,7 +3329,8 @@ export async function callOpenAiAutoOutfit({
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    throw new Error(errData?.error?.message || `OpenAI HTTP ${res.status}`);
+    const msg = errData?.error?.message || `OpenAI API 錯誤`;
+    throw new Error(`OpenAI HTTP ${res.status}: ${msg}`);
   }
 
   const json = await res.json();
@@ -3409,7 +3410,9 @@ export async function callGeminiAutoOutfit({
   });
 
   if (!res.ok) {
-    throw new Error(`Gemini HTTP ${res.status}`);
+    const errData = await res.json().catch(() => ({}));
+    const msg = errData?.error?.message || 'Gemini API 錯誤';
+    throw new Error(`Gemini HTTP ${res.status}: ${msg}`);
   }
 
   const json = await res.json();
@@ -3438,6 +3441,278 @@ export async function callGeminiAutoOutfit({
     source: 'gemini',
     activeModel,
   });
+}
+
+export function resolveEffectiveApiKey(savedKey, envKey = '') {
+  const saved = String(savedKey || '').trim();
+  if (saved) return saved;
+  return String(envKey || '').trim();
+}
+
+export function isApiQuotaError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return /429|quota|rate\s*limit|exceeded|insufficient_quota|resource_exhausted/.test(msg);
+}
+
+const PROVIDER_DISPLAY_NAMES = {
+  gemini: 'Google Gemini',
+  openai: 'OpenAI',
+};
+
+/**
+ * 3-Tier Auto-Fallback Auto-Outfit Orchestrator:
+ * Tier 1: Primary provider selected in Settings (`gemini` or `openai`)
+ * Tier 2: Secondary provider if its API key is available
+ * Tier 3: Built-in local smart styling rules (`generateLocalOutfitRecommendation`)
+ */
+export async function runAutoOutfitWithFallback({
+  primaryProvider = 'openai',
+  geminiApiKey = '',
+  envGeminiApiKey = '',
+  geminiModel = DEFAULT_GEMINI_MODEL,
+  openaiApiKey = '',
+  envOpenaiApiKey = '',
+  openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
+  openaiModel = DEFAULT_OPENAI_MODEL,
+  items = [],
+  weather,
+  scenarioText,
+  canvasMode = 'flatlay',
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+} = {}) {
+  const normalizedPrimary = primaryProvider === 'gemini' ? 'gemini' : 'openai';
+  const orderedProviders =
+    normalizedPrimary === 'gemini' ? ['gemini', 'openai'] : ['openai', 'gemini'];
+
+  const keys = {
+    gemini: resolveEffectiveApiKey(geminiApiKey, envGeminiApiKey),
+    openai: resolveEffectiveApiKey(openaiApiKey, envOpenaiApiKey),
+  };
+
+  const invokeProvider = (provider) => {
+    const commonArgs = {
+      items,
+      weather,
+      scenarioText,
+      canvasMode,
+      pinnedItemIds,
+      recentHistory,
+      seasonMode,
+      isAcIndoorMode,
+      isSmartCasual,
+    };
+    if (provider === 'gemini') {
+      return callGeminiAutoOutfit({
+        ...commonArgs,
+        apiKey: keys.gemini,
+        model: geminiModel || DEFAULT_GEMINI_MODEL,
+      });
+    }
+    return callOpenAiAutoOutfit({
+      ...commonArgs,
+      apiKey: keys.openai,
+      baseUrl: openaiBaseUrl || DEFAULT_OPENAI_BASE_URL,
+      model: openaiModel || DEFAULT_OPENAI_MODEL,
+    });
+  };
+
+  let primaryError = null;
+  let secondaryError = null;
+
+  // Tier 1: Primary Engine
+  const first = orderedProviders[0];
+  if (keys[first]) {
+    try {
+      const result = await invokeProvider(first);
+      return {
+        ...result,
+        fallbackTriggered: false,
+        fallbackFrom: null,
+        fallbackNotice: '',
+      };
+    } catch (err) {
+      primaryError = err;
+      console.warn(`[AutoOutfit] Tier 1 (${first}) failed:`, err?.message);
+    }
+  }
+
+  // Tier 2: Secondary Engine Auto-Takeover
+  const second = orderedProviders[1];
+  if (keys[second]) {
+    try {
+      const result = await invokeProvider(second);
+      const fromLabel = PROVIDER_DISPLAY_NAMES[first];
+      const toLabel = PROVIDER_DISPLAY_NAMES[second];
+      const notice = primaryError
+        ? `${fromLabel}${isApiQuotaError(primaryError) ? '額度已滿' : '連線異常'}，已自動切換至 ${toLabel}`
+        : `主力 ${fromLabel} 未設 Key，已自動切換至 ${toLabel}`;
+      return {
+        ...result,
+        fallbackTriggered: true,
+        fallbackFrom: first,
+        fallbackNotice: notice,
+      };
+    } catch (err) {
+      secondaryError = err;
+      console.warn(`[AutoOutfit] Tier 2 (${second}) failed:`, err?.message);
+    }
+  }
+
+  // Tier 3: Local Smart Rule Engine Fallback
+  const localResult = generateLocalOutfitRecommendation({
+    items,
+    weather,
+    scenarioText,
+    canvasMode,
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+  });
+
+  const hadCloudFailure = Boolean(primaryError || secondaryError);
+  const quotaHit = isApiQuotaError(primaryError) || isApiQuotaError(secondaryError);
+
+  return {
+    ...localResult,
+    fallbackTriggered: hadCloudFailure,
+    fallbackFrom: primaryError ? first : secondaryError ? second : null,
+    fallbackNotice: hadCloudFailure
+      ? quotaHit
+        ? '雲端 AI 額度已滿，已自動切換本地智能引擎'
+        : '雲端 AI 暫無法連線，已自動切換本地智能引擎'
+      : '',
+  };
+}
+
+/**
+ * 3-Tier Auto-Fallback Stylist Chat Orchestrator:
+ * Tier 1: Primary provider -> Tier 2: Secondary provider -> Tier 3: Local Rule Chat Reply
+ */
+export async function runStylistChatWithFallback({
+  primaryProvider = 'openai',
+  geminiApiKey = '',
+  envGeminiApiKey = '',
+  geminiModel = DEFAULT_GEMINI_MODEL,
+  openaiApiKey = '',
+  envOpenaiApiKey = '',
+  openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
+  openaiModel = DEFAULT_OPENAI_MODEL,
+  items = [],
+  weather,
+  scenarioText,
+  canvasItems = [],
+  pinnedItemIds = [],
+  recentHistory = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+  userMessage = '',
+  chatHistory = [],
+} = {}) {
+  const normalizedPrimary = primaryProvider === 'gemini' ? 'gemini' : 'openai';
+  const orderedProviders =
+    normalizedPrimary === 'gemini' ? ['gemini', 'openai'] : ['openai', 'gemini'];
+
+  const keys = {
+    gemini: resolveEffectiveApiKey(geminiApiKey, envGeminiApiKey),
+    openai: resolveEffectiveApiKey(openaiApiKey, envOpenaiApiKey),
+  };
+
+  const invokeChat = (provider) => {
+    const commonArgs = {
+      items,
+      weather,
+      scenarioText,
+      canvasItems,
+      pinnedItemIds,
+      recentHistory,
+      seasonMode,
+      isAcIndoorMode,
+      isSmartCasual,
+      userMessage,
+      chatHistory,
+    };
+    if (provider === 'gemini') {
+      return callGeminiStylistChat({
+        ...commonArgs,
+        apiKey: keys.gemini,
+        model: geminiModel || DEFAULT_GEMINI_MODEL,
+      });
+    }
+    return callOpenAiStylistChat({
+      ...commonArgs,
+      apiKey: keys.openai,
+      baseUrl: openaiBaseUrl || DEFAULT_OPENAI_BASE_URL,
+      model: openaiModel || DEFAULT_OPENAI_MODEL,
+    });
+  };
+
+  let primaryError = null;
+  let secondaryError = null;
+
+  const first = orderedProviders[0];
+  if (keys[first]) {
+    try {
+      const reply = await invokeChat(first);
+      return {
+        reply,
+        source: first,
+        modelName: first === 'gemini' ? geminiModel || DEFAULT_GEMINI_MODEL : openaiModel || DEFAULT_OPENAI_MODEL,
+        fallbackTriggered: false,
+        fallbackNotice: '',
+      };
+    } catch (err) {
+      primaryError = err;
+    }
+  }
+
+  const second = orderedProviders[1];
+  if (keys[second]) {
+    try {
+      const reply = await invokeChat(second);
+      const fromLabel = PROVIDER_DISPLAY_NAMES[first];
+      const toLabel = PROVIDER_DISPLAY_NAMES[second];
+      return {
+        reply,
+        source: second,
+        modelName: second === 'gemini' ? geminiModel || DEFAULT_GEMINI_MODEL : openaiModel || DEFAULT_OPENAI_MODEL,
+        fallbackTriggered: true,
+        fallbackNotice: primaryError
+          ? `${fromLabel}${isApiQuotaError(primaryError) ? '額度已滿' : '連線異常'}，已自動切換至 ${toLabel}`
+          : `已自動切換至備援 ${toLabel}`,
+      };
+    } catch (err) {
+      secondaryError = err;
+    }
+  }
+
+  const localReply = generateLocalStylistChatReply({
+    items,
+    weather,
+    scenarioText,
+    canvasItems,
+    pinnedItemIds,
+    recentHistory,
+    seasonMode,
+    isAcIndoorMode,
+    isSmartCasual,
+    userMessage,
+  });
+
+  const hadCloudFailure = Boolean(primaryError || secondaryError);
+  return {
+    reply: localReply,
+    source: 'local',
+    modelName: 'local-rules',
+    fallbackTriggered: hadCloudFailure,
+    fallbackNotice: hadCloudFailure ? '雲端 AI 額度已滿或暫無法連線，已自動切換本地智能引擎回覆' : '',
+  };
 }
 
 /**

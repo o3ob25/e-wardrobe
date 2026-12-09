@@ -21,6 +21,8 @@ import {
   parseBackupJson,
   mergeNewPurchaseItems,
   deleteProfileLocalData,
+  DEFAULT_AI_PROVIDER,
+  DEFAULT_GEMINI_MODEL,
 } from './utils/storage';
 import {
   MAIN_PROFILE_ID,
@@ -42,6 +44,8 @@ import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
 import {
   isSupabaseConfigured,
+  ENV_GEMINI_API_KEY,
+  ENV_OPENAI_API_KEY,
   fetchCloudWardrobe,
   pushCloudWardrobe,
   deleteCloudWardrobe,
@@ -57,8 +61,7 @@ import {
 import {
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
-  generateLocalOutfitRecommendation,
-  callOpenAiAutoOutfit,
+  runAutoOutfitWithFallback,
   layoutOutfitItemsOnCanvas,
   getProportionSlotForGarment,
   recordRecommendationHistory,
@@ -280,6 +283,9 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
   const [savedOotds, setSavedOotds] = useState(initialData.current.savedOotds);
   const [trips, setTrips] = useState(initialData.current.trips);
   const [canvasItems, setCanvasItems] = useState(initialData.current.canvasItems);
+  const [aiProvider, setAiProvider] = useState(
+    initialData.current.aiProvider || DEFAULT_AI_PROVIDER
+  );
   const [geminiApiKey, setGeminiApiKey] = useState(initialData.current.geminiApiKey);
   const [geminiModel, setGeminiModel] = useState(initialData.current.geminiModel);
   const [fetchedGeminiModels, setFetchedGeminiModels] = useState(
@@ -401,6 +407,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         savedOotds,
         trips,
         canvasItems,
+        aiProvider,
         geminiApiKey,
         geminiModel,
         fetchedGeminiModels,
@@ -429,6 +436,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     savedOotds,
     trips,
     canvasItems,
+    aiProvider,
     geminiApiKey,
     geminiModel,
     fetchedGeminiModels,
@@ -453,6 +461,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     savedOotds,
     trips,
     canvasItems,
+    aiProvider,
     geminiApiKey,
     geminiModel,
     fetchedGeminiModels,
@@ -593,6 +602,9 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
       }
       if (typeof cloudPayload.scenarioText === 'string') {
         setScenarioText(cloudPayload.scenarioText);
+      }
+      if (cloudPayload.aiProvider === 'gemini' || cloudPayload.aiProvider === 'openai') {
+        setAiProvider(cloudPayload.aiProvider);
       }
       if (typeof cloudPayload.geminiModel === 'string' && cloudPayload.geminiModel.trim()) {
         setGeminiModel(cloudPayload.geminiModel.trim());
@@ -749,6 +761,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     pinnedItemIds,
     selectedCity,
     scenarioText,
+    aiProvider,
     geminiModel,
     fetchedGeminiModels,
     openaiBaseUrl,
@@ -847,6 +860,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         savedOotds,
         trips,
         canvasItems,
+        aiProvider,
         geminiApiKey,
         geminiModel,
         fetchedGeminiModels,
@@ -877,6 +891,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
       setSavedOotds(restored.savedOotds);
       setTrips(restored.trips);
       setCanvasItems(restored.canvasItems);
+      setAiProvider(restored.aiProvider || DEFAULT_AI_PROVIDER);
       setGeminiApiKey(restored.geminiApiKey);
       setGeminiModel(restored.geminiModel);
       setFetchedGeminiModels(restored.fetchedGeminiModels || []);
@@ -1222,14 +1237,35 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     });
   }, [notify]);
 
-  const handleSaveOpenAiConfig = ({ apiKey, baseUrl, model }) => {
-    setOpenaiApiKey((apiKey || '').trim());
-    setOpenaiBaseUrl((baseUrl || DEFAULT_OPENAI_BASE_URL).trim() || DEFAULT_OPENAI_BASE_URL);
-    setOpenaiModel((model || DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL);
+  const handleSaveAiConfig = ({
+    aiProvider: nextProvider,
+    geminiApiKey: nextGeminiKey,
+    geminiModel: nextGeminiModel,
+    openaiApiKey: nextOpenAiKey,
+    openaiBaseUrl: nextBaseUrl,
+    openaiModel: nextOpenAiModel,
+  } = {}) => {
+    if (nextProvider === 'gemini' || nextProvider === 'openai') {
+      setAiProvider(nextProvider);
+    }
+    if (nextGeminiKey !== undefined) {
+      setGeminiApiKey(String(nextGeminiKey || '').trim());
+    }
+    if (nextGeminiModel !== undefined) {
+      setGeminiModel(String(nextGeminiModel || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
+    }
+    if (nextOpenAiKey !== undefined) {
+      setOpenaiApiKey(String(nextOpenAiKey || '').trim());
+    }
+    if (nextBaseUrl !== undefined) {
+      setOpenaiBaseUrl(String(nextBaseUrl || DEFAULT_OPENAI_BASE_URL).trim() || DEFAULT_OPENAI_BASE_URL);
+    }
+    if (nextOpenAiModel !== undefined) {
+      setOpenaiModel(String(nextOpenAiModel || DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL);
+    }
   };
 
-  // One-Click Auto-Outfit (Prefers OpenAI Chat Completions if API Key exists, seamlessly falls back to local smart rules)
-  // Tracks the last 3 recommendations (outerwear + main items + no-outerwear solo layer) for anti-repeat rotation
+  // One-Click Auto-Outfit with 3-Tier Auto Fallback (Primary AI -> Secondary AI -> Local Smart Engine)
   const handleAutoOutfit = async () => {
     if (items.length === 0) {
       notify('衣櫃目前是空的，請先新增單品', 'error');
@@ -1250,54 +1286,15 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     };
 
     try {
-      if (openaiApiKey?.trim()) {
-        try {
-          const aiResult = await callOpenAiAutoOutfit({
-            apiKey: openaiApiKey,
-            baseUrl: openaiBaseUrl,
-            model: openaiModel,
-            items,
-            weather: effectiveWeather,
-            scenarioText,
-            canvasMode,
-            pinnedItemIds,
-            recentHistory: currentHistory,
-            seasonMode: wardrobeSeasonMode,
-            isAcIndoorMode,
-            isSmartCasual,
-          });
-          setCanvasItems(aiResult.canvasItems);
-          commitHistory(aiResult);
-          setAutoOutfitNote({
-            reason: aiResult.reason,
-            tip: aiResult.tip,
-            source: 'openai',
-            modelName: aiResult.modelName,
-            themeLabel: aiResult.themeLabel,
-            isSoloLayer: aiResult.isSoloLayer,
-            isSummerMode: aiResult.isSummerMode,
-            isAcIndoorMode: aiResult.isAcIndoorMode,
-            isSmartCasual: aiResult.isSmartCasual,
-          });
-          setIsOutfitNoteOpen(true);
-          notify(
-            pinnedItemIds.length > 0
-              ? `📌 AI (${aiResult.modelName}) 已圍繞必穿單品補齊全套造型！`
-              : aiResult.isSummerMode
-              ? `☀️ AI 已依香港夏日${aiResult.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
-              : aiResult.isSmartCasual
-              ? `👔 AI 已依 Smart Casual 模式完成斯文層次搭配！`
-              : aiResult.themeLabel
-              ? `✨ AI 已切換【${aiResult.themeLabel}】風格完成搭配！`
-              : `✨ AI (${aiResult.modelName}) 已為你完成穿搭並擺上畫布！`
-          );
-          return;
-        } catch (err) {
-          console.warn('[AutoOutfit] OpenAI fallback to local engine:', err?.message);
-        }
-      }
-
-      const localResult = generateLocalOutfitRecommendation({
+      const result = await runAutoOutfitWithFallback({
+        primaryProvider: aiProvider,
+        geminiApiKey,
+        envGeminiApiKey: ENV_GEMINI_API_KEY,
+        geminiModel,
+        openaiApiKey,
+        envOpenaiApiKey: ENV_OPENAI_API_KEY,
+        openaiBaseUrl,
+        openaiModel,
         items,
         weather: effectiveWeather,
         scenarioText,
@@ -1308,32 +1305,53 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         isAcIndoorMode,
         isSmartCasual,
       });
-      setCanvasItems(localResult.canvasItems);
-      commitHistory(localResult);
+
+      setCanvasItems(result.canvasItems);
+      commitHistory(result);
       setAutoOutfitNote({
-        reason: localResult.reason,
-        tip: localResult.tip,
-        source: 'local',
-        themeLabel: localResult.themeLabel,
-        isSoloLayer: localResult.isSoloLayer,
-        isSummerMode: localResult.isSummerMode,
-        isAcIndoorMode: localResult.isAcIndoorMode,
-        isSmartCasual: localResult.isSmartCasual,
+        reason: result.reason,
+        tip: result.tip,
+        source: result.source,
+        modelName: result.modelName,
+        fallbackNotice: result.fallbackNotice || '',
+        themeLabel: result.themeLabel,
+        isSoloLayer: result.isSoloLayer,
+        isSummerMode: result.isSummerMode,
+        isAcIndoorMode: result.isAcIndoorMode,
+        isSmartCasual: result.isSmartCasual,
       });
       setIsOutfitNoteOpen(true);
-      notify(
-        pinnedItemIds.length > 0
-          ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
-          : localResult.isSummerMode
-          ? `☀️ 已套用香港夏日${localResult.isAcIndoorMode ? '＋❄️ 冷氣房薄外搭' : '清爽單穿'}搭配！`
-          : localResult.isSmartCasual
-          ? `👔 已依 Smart Casual 模式完成都會層次配搭！`
-          : localResult.themeLabel
-          ? `✨ 已切換【${localResult.themeLabel}】${
-              localResult.isSoloLayer ? '（單穿層次）' : ''
-            }並避開近期重複單品！`
-          : `✨ 已根據 ${effectiveWeather.cityName} ${effectiveWeather.temp}°C 完成智能配搭！`
-      );
+
+      if (result.fallbackNotice) {
+        notify(`🔄 ${result.fallbackNotice}並完成搭配！`);
+      } else if (result.source === 'gemini' || result.source === 'openai') {
+        const tag = result.source === 'gemini' ? 'Gemini' : 'OpenAI';
+        notify(
+          pinnedItemIds.length > 0
+            ? `📌 ${tag} (${result.modelName}) 已圍繞必穿單品補齊全套造型！`
+            : result.isSummerMode
+            ? `☀️ ${tag} 已依香港夏日${result.isAcIndoorMode ? '冷氣房薄外搭' : '單穿'}規則完成搭配！`
+            : result.isSmartCasual
+            ? `👔 ${tag} 已依 Smart Casual 模式完成斯文層次搭配！`
+            : result.themeLabel
+            ? `✨ ${tag} 已切換【${result.themeLabel}】風格完成搭配！`
+            : `✨ ${tag} (${result.modelName}) 已為你完成穿搭並擺上畫布！`
+        );
+      } else {
+        notify(
+          pinnedItemIds.length > 0
+            ? `📌 已保留 ${pinnedItemIds.length} 件必穿單品並智能輪換補齊其餘部位！`
+            : result.isSummerMode
+            ? `☀️ 已套用香港夏日${result.isAcIndoorMode ? '＋❄️ 冷氣房薄外搭' : '清爽單穿'}搭配！`
+            : result.isSmartCasual
+            ? `👔 已依 Smart Casual 模式完成都會層次配搭！`
+            : result.themeLabel
+            ? `✨ 已切換【${result.themeLabel}】${
+                result.isSoloLayer ? '（單穿層次）' : ''
+              }並避開近期重複單品！`
+            : `✨ 已根據 ${effectiveWeather.cityName} ${effectiveWeather.temp}°C 完成智能配搭！`
+        );
+      }
     } finally {
       setAutoOutfitLoading(false);
     }
@@ -1519,10 +1537,13 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
               onResetManualTemp={() => setManualTempOverride(null)}
               scenarioText={scenarioText}
               onChangeScenarioText={setScenarioText}
+              aiProvider={aiProvider}
+              geminiApiKey={geminiApiKey}
+              geminiModel={geminiModel}
               openaiApiKey={openaiApiKey}
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
-              onSaveOpenAiConfig={handleSaveOpenAiConfig}
+              onSaveAiConfig={handleSaveAiConfig}
               onOpenApiSettings={() => setShowApiSettingsModal(true)}
               onNotify={notify}
             />
@@ -1608,10 +1629,13 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
               onResetManualTemp={() => setManualTempOverride(null)}
               scenarioText={scenarioText}
               onChangeScenarioText={setScenarioText}
+              aiProvider={aiProvider}
+              geminiApiKey={geminiApiKey}
+              geminiModel={geminiModel}
               openaiApiKey={openaiApiKey}
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
-              onSaveOpenAiConfig={handleSaveOpenAiConfig}
+              onSaveAiConfig={handleSaveAiConfig}
               onOpenApiSettings={() => setShowApiSettingsModal(true)}
               onNotify={notify}
             />
@@ -1667,10 +1691,13 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           onForceCloudPush={handleForceUploadCloud}
           onForceCloudPull={handleForcePullCloud}
           onSwitchProfile={handleSwitchProfileSafe}
+          aiProvider={aiProvider}
+          geminiApiKey={geminiApiKey}
+          geminiModel={geminiModel}
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
-          onSaveOpenAiConfig={handleSaveOpenAiConfig}
+          onSaveAiConfig={handleSaveAiConfig}
           onOpenApiSettings={() => setShowApiSettingsModal(true)}
           autoTrimmingAll={autoTrimmingAll}
           onAutoTrimOldImages={handleAutoTrimOldImages}
@@ -1684,13 +1711,13 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
 
       {showApiSettingsModal && (
         <ApiSettingsModal
+          aiProvider={aiProvider}
+          geminiApiKey={geminiApiKey}
+          geminiModel={geminiModel}
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
-          onSaveOpenAiConfig={handleSaveOpenAiConfig}
-          geminiApiKey={geminiApiKey}
-          onSaveGeminiApiKey={setGeminiApiKey}
-          geminiModel={geminiModel}
+          onSaveAiConfig={handleSaveAiConfig}
           onNotify={notify}
           onClose={() => setShowApiSettingsModal(false)}
         />

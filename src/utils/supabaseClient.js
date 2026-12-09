@@ -331,6 +331,7 @@ export async function pushCloudWardrobe(
       : [],
     selectedCity: migratedPayload.selectedCity || 'hongkong',
     scenarioText: migratedPayload.scenarioText || '',
+    aiProvider: migratedPayload.aiProvider === 'gemini' ? 'gemini' : 'openai',
     geminiModel: migratedPayload.geminiModel || 'gemini-2.5-flash',
     fetchedGeminiModels: migratedPayload.fetchedGeminiModels || [],
     openaiBaseUrl: migratedPayload.openaiBaseUrl || 'https://api.openai.com/v1',

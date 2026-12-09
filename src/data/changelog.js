@@ -4,10 +4,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '1.0.1',
+    stage: 'Release',
+    date: '2026-12-10 02:15',
+    commit: '最新',
+    title: '補回 Google Gemini API 支援，實現雙 AI 引擎切換與三層自動備援機制',
+    changes: [
+      '於 AI 造型師及對話引擎補回 Google Gemini API 支援，並與現有 OpenAI Chat Completions API（預設 gpt-4o-mini）共用同一套 v1.0.0 穿搭鐵律（29 個標準細分類、強制外套／休閒裇衫內膽、禁攝衫、必配耳機、近視隱形眼鏡及秋冬配飾規則）。',
+      '升級「⚙️ 設定」及「API 設定」為雙引擎管理介面：新增「Google Gemini／OpenAI」主力引擎切換掣，以及兩個獨立可顯示密碼的 API Key 欄位（設定頁儲存優先於環境變數 VITE_GEMINI_API_KEY / VITE_OPENAI_API_KEY）。',
+      '實作「第 1 層主力引擎 → 第 2 層副引擎自動接手 → 第 3 層本地智能規則引擎」三層自動備援機制，單一 API 額度爆滿（429）或連線異常時自動無縫轉接，保證一鍵搭配與對話永不中斷。',
+    ],
+  },
+  {
     version: '1.0.0',
     stage: 'Release',
     date: '2026-12-10 01:30',
-    commit: '最新',
+    commit: 'efef8d6',
     title: 'v1.0.0 正式版發佈：香港繁體標準分類遷移、天文台屯門實時天氣、Netflix 式多用戶密碼鎖及 OpenAI＋本地雙引擎',
     changes: [
       '完成 113 件雲端單品全面升級至 6 大主分類／29 個香港慣用語細分類（統一「裇衫／T 裇／冷衫／斜孭袋／手提袋／Tote Bag」用語），並精細拆分素色打底 T 裇、休閒裇衫、開胸針織外套及連帽／拉鍊衛衣外套，確保內膽搭配與鏡框配飾互不衝突。',

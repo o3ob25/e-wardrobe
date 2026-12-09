@@ -1174,6 +1174,14 @@ export default function CanvasStudio({
                         ? `${(autoOutfitNote.modelName || 'GEMINI 2.5 FLASH').toUpperCase()} 造型推薦`
                         : 'E-WARDROBE 本地智能引擎'}
                     </span>
+                    {autoOutfitNote.fallbackNotice && (
+                      <span
+                        title={autoOutfitNote.fallbackNotice}
+                        className="px-1.5 py-0.5 bg-amber-500/20 border border-amber-300/45 text-amber-100 text-[9.5px] font-semibold"
+                      >
+                        已自動切換備援
+                      </span>
+                    )}
                     {autoOutfitNote.themeLabel && (
                       <span className="px-1.5 py-0.5 bg-[#9A5B32]/30 border border-[#D8B296]/40 text-[#F4EAE2] text-[9.5px] font-semibold">
                         {autoOutfitNote.themeLabel}
