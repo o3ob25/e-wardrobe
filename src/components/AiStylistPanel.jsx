@@ -699,7 +699,7 @@ export default function AiStylistPanel({
               <p className="text-[10px] text-[#71717A] leading-snug mt-0.5">
                 {isAcIndoorMode
                   ? '已開啟：夏日／≥27°C 會額外配搭薄長袖裇衫或輕薄外搭擋冷氣'
-                  : '關閉中：夏日／≥27°C 預設單穿（短袖 T 裇／短袖裇衫），著重版型、紮衫與鞋袋配搭'}
+                  : '關閉中：夏日／≥27°C 預設單穿（短袖 T 裇／短袖裇衫內搭基礎 T 裇），著重版型、層次與鞋袋配搭'}
               </p>
             </div>
             <button
@@ -867,7 +867,7 @@ export default function AiStylistPanel({
           {/* Quick Question Chips */}
           <div className="px-2.5 py-1.5 border-t border-[#F0EDE6] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              '點評目前畫布穿搭與捲袖/攝衫細節',
+              '點評目前畫布穿搭與捲袖/層次細節',
               '用這批單品給我 2 套顯瘦方案',
             ].map((q) => (
               <button

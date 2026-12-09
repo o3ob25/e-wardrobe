@@ -986,20 +986,25 @@ function WardrobeStudio({ profile, onSwitchProfile, onLockNow }) {
         ? garment.category === '鞋履' && sameCatCount > 0
           ? 14
           : slot.x
+        : garment.category === '上衣' && sameCatCount > 0
+        ? 54
         : slot.x + sameCatCount * 3;
       y = isSideSlot
         ? garment.category === '鞋履'
           ? slot.y
           : Math.min(76, slot.y + sameCatCount * 22)
         : slot.y;
-      zIndex = slot.zIndex;
+      zIndex = slot.zIndex + sameCatCount;
     } else if (canvasMode === 'editorialOffset') {
+      const sameCatCount = canvasItems.filter(
+        (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
+      ).length;
       if (garment.category === '上衣') {
-        x = 30;
-        y = 24;
+        x = 29 + sameCatCount * 11;
+        y = 23 + sameCatCount * 8;
       } else if (garment.category === '外套') {
-        x = 45;
-        y = 36;
+        x = 45 + sameCatCount * 4;
+        y = 36 + sameCatCount * 4;
       } else if (garment.category === '下身') {
         x = 68;
         y = 62;
