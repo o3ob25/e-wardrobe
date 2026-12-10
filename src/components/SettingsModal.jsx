@@ -33,6 +33,9 @@ import {
   DEFAULT_OPENAI_MODEL,
   PRESET_OPENAI_MODELS,
   resolveEffectiveApiKey,
+  normalizeGeminiModelId,
+  testGeminiConnection,
+  testOpenAiConnection,
 } from '../utils/stylistEngine';
 import {
   ENV_GEMINI_API_KEY,
@@ -65,6 +68,7 @@ export default function SettingsModal({
   openaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
   openaiModel = DEFAULT_OPENAI_MODEL,
+  onSelectAiProvider,
   onSaveAiConfig,
   onOpenApiSettings,
   autoTrimmingAll = false,
@@ -97,6 +101,11 @@ export default function SettingsModal({
   const [baseUrlDraft, setBaseUrlDraft] = useState(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
   const [openAiModelDraft, setOpenAiModelDraft] = useState(openaiModel || DEFAULT_OPENAI_MODEL);
   const [showOpenAiKey, setShowOpenAiKey] = useState(false);
+
+  const [testingGemini, setTestingGemini] = useState(false);
+  const [geminiTestResult, setGeminiTestResult] = useState(null);
+  const [testingOpenAi, setTestingOpenAi] = useState(false);
+  const [openAiTestResult, setOpenAiTestResult] = useState(null);
 
   useEffect(() => {
     setNameDraft(profile?.name || profileName || 'Samuel');
@@ -161,7 +170,7 @@ export default function SettingsModal({
     e.preventDefault();
     const nextProvider = providerDraft === 'gemini' ? 'gemini' : 'openai';
     const cleanedGeminiKey = geminiKeyDraft.trim();
-    const cleanedGeminiModel = geminiModelDraft.trim() || DEFAULT_GEMINI_MODEL;
+    const cleanedGeminiModel = normalizeGeminiModelId(geminiModelDraft);
     const cleanedOpenAiKey = openAiKeyDraft.trim();
     const cleanedBase = baseUrlDraft.trim().replace(/\/+$/, '') || DEFAULT_OPENAI_BASE_URL;
     const cleanedOpenAiModel = openAiModelDraft.trim() || DEFAULT_OPENAI_MODEL;
@@ -184,6 +193,48 @@ export default function SettingsModal({
         ? `Google Gemini (${cleanedGeminiModel})`
         : `OpenAI (${cleanedOpenAiModel})`;
     onNotify?.(`🤖 已儲存雙引擎設定｜主力：${primaryLabel}`);
+  };
+
+  const handleSelectEngineClick = (nextId) => {
+    const cleanId = nextId === 'gemini' ? 'gemini' : 'openai';
+    setProviderDraft(cleanId);
+    onSelectAiProvider?.(cleanId);
+    onNotify?.(
+      `⚡ 已將主力 AI 引擎切換為 ${cleanId === 'gemini' ? 'Google Gemini' : 'OpenAI'}（即時生效並已保存）`
+    );
+  };
+
+  const handleTestGeminiClick = async () => {
+    setTestingGemini(true);
+    setGeminiTestResult(null);
+    const healedModel = normalizeGeminiModelId(geminiModelDraft);
+    setGeminiModelDraft(healedModel);
+    try {
+      const res = await testGeminiConnection({
+        apiKey: geminiKeyDraft,
+        envApiKey: ENV_GEMINI_API_KEY,
+        model: healedModel,
+      });
+      setGeminiTestResult(res);
+    } finally {
+      setTestingGemini(false);
+    }
+  };
+
+  const handleTestOpenAiClick = async () => {
+    setTestingOpenAi(true);
+    setOpenAiTestResult(null);
+    try {
+      const res = await testOpenAiConnection({
+        apiKey: openAiKeyDraft,
+        envApiKey: ENV_OPENAI_API_KEY,
+        baseUrl: baseUrlDraft,
+        model: openAiModelDraft,
+      });
+      setOpenAiTestResult(res);
+    } finally {
+      setTestingOpenAi(false);
+    }
   };
 
   const formattedLastSync = lastSyncedAt
@@ -476,32 +527,63 @@ export default function SettingsModal({
               onSubmit={handleSaveAiSettings}
               className="bg-[#FAF9F6] border border-[#E2DFD7] p-3.5 space-y-3.5"
             >
-              {/* Primary AI Engine Switcher */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E2DFD7]">
-                <div>
-                  <p className="text-[11px] font-bold text-[#18181B]">主力 AI 引擎（第 1 層優先呼叫）</p>
-                  <p className="text-[10.5px] text-[#71717A] mt-0.5">
-                    一鍵選擇主力供應商；設定頁儲存的 Key 優先於系統環境變數。
-                  </p>
+              {/* Primary AI Engine Switcher (Always enabled, persists immediately on click) */}
+              <div className="flex flex-col gap-2 pb-3 border-b border-[#E2DFD7]">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <p className="text-[11px] font-bold text-[#18181B]">
+                      主力 AI 引擎選擇（第 1 層優先呼叫）
+                    </p>
+                    <p className="text-[10.5px] text-[#71717A] mt-0.5">
+                      隨時自由點選切換並即時保存；設定頁儲存的 Key 優先於系統環境變數。
+                    </p>
+                  </div>
                 </div>
-                <div className="inline-flex p-0.5 bg-[#E9E6DF] border border-[#D8D4CB] shrink-0 self-start sm:self-auto">
+                <div
+                  role="radiogroup"
+                  aria-label="主力 AI 引擎"
+                  className="grid grid-cols-2 gap-2"
+                >
                   {[
-                    { id: 'gemini', label: 'Google Gemini' },
-                    { id: 'openai', label: 'OpenAI' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setProviderDraft(opt.id)}
-                      className={`px-3 py-1 text-[11px] font-semibold transition-colors ${
-                        providerDraft === opt.id
-                          ? 'bg-[#18181B] text-white shadow-sm'
-                          : 'text-[#52525B] hover:text-[#18181B]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                    { id: 'gemini', label: 'Google Gemini', sub: 'gemini-2.5-flash' },
+                    { id: 'openai', label: 'OpenAI', sub: 'gpt-4o-mini / 兼容' },
+                  ].map((opt) => {
+                    const isSelected = providerDraft === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => handleSelectEngineClick(opt.id)}
+                        className={`px-3 py-2 border text-left transition-all flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-[#18181B] text-white border-[#18181B] shadow-sm'
+                            : 'bg-white text-[#18181B] border-[#D8D4CB] hover:border-[#9A5B32]'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-bold leading-tight">{opt.label}</div>
+                          <div
+                            className={`font-mono text-[9.5px] mt-0.5 ${
+                              isSelected ? 'text-[#D8B296]' : 'text-[#71717A]'
+                            }`}
+                          >
+                            {opt.sub}
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 shrink-0 ${
+                            isSelected
+                              ? 'bg-[#9A5B32] text-white'
+                              : 'bg-[#F6F5F2] text-[#71717A]'
+                          }`}
+                        >
+                          {isSelected ? '✓ 目前主力' : '設為主力'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -543,25 +625,41 @@ export default function SettingsModal({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-1 mb-1">
                       <label className="text-[10.5px] font-semibold text-[#52525B]">
                         Gemini API Key
                       </label>
-                      {geminiKeyDraft && (
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setGeminiKeyDraft('')}
-                          className="text-[10px] text-red-600 hover:underline"
+                          onClick={handleTestGeminiClick}
+                          disabled={testingGemini}
+                          className="px-2 py-0.5 text-[10px] font-semibold bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/35 transition-colors disabled:opacity-50"
                         >
-                          清除
+                          {testingGemini ? '測試中...' : '測試連線'}
                         </button>
-                      )}
+                        {geminiKeyDraft && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGeminiKeyDraft('');
+                              setGeminiTestResult(null);
+                            }}
+                            className="text-[10px] text-red-600 hover:underline"
+                          >
+                            清除
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="relative">
                       <input
                         type={showGeminiKey ? 'text' : 'password'}
                         value={geminiKeyDraft}
-                        onChange={(e) => setGeminiKeyDraft(e.target.value)}
+                        onChange={(e) => {
+                          setGeminiKeyDraft(e.target.value);
+                          setGeminiTestResult(null);
+                        }}
                         placeholder={
                           ENV_GEMINI_API_KEY ? '已讀取環境變數（填寫可覆蓋）' : '貼上 AIza... Gemini Key'
                         }
@@ -580,6 +678,15 @@ export default function SettingsModal({
                         )}
                       </button>
                     </div>
+                    {geminiTestResult && (
+                      <p
+                        className={`mt-1 text-[10.5px] leading-snug ${
+                          geminiTestResult.ok ? 'text-emerald-700' : 'text-red-600'
+                        }`}
+                      >
+                        {geminiTestResult.message}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -629,25 +736,41 @@ export default function SettingsModal({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-1 mb-1">
                       <label className="text-[10.5px] font-semibold text-[#52525B]">
                         OpenAI API Key
                       </label>
-                      {openAiKeyDraft && (
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setOpenAiKeyDraft('')}
-                          className="text-[10px] text-red-600 hover:underline"
+                          onClick={handleTestOpenAiClick}
+                          disabled={testingOpenAi}
+                          className="px-2 py-0.5 text-[10px] font-semibold bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/35 transition-colors disabled:opacity-50"
                         >
-                          清除
+                          {testingOpenAi ? '測試中...' : '測試連線'}
                         </button>
-                      )}
+                        {openAiKeyDraft && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenAiKeyDraft('');
+                              setOpenAiTestResult(null);
+                            }}
+                            className="text-[10px] text-red-600 hover:underline"
+                          >
+                            清除
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="relative">
                       <input
                         type={showOpenAiKey ? 'text' : 'password'}
                         value={openAiKeyDraft}
-                        onChange={(e) => setOpenAiKeyDraft(e.target.value)}
+                        onChange={(e) => {
+                          setOpenAiKeyDraft(e.target.value);
+                          setOpenAiTestResult(null);
+                        }}
                         placeholder={
                           ENV_OPENAI_API_KEY ? '已讀取環境變數（填寫可覆蓋）' : '貼上 sk-... OpenAI Key'
                         }
@@ -666,6 +789,15 @@ export default function SettingsModal({
                         )}
                       </button>
                     </div>
+                    {openAiTestResult && (
+                      <p
+                        className={`mt-1 text-[10.5px] leading-snug ${
+                          openAiTestResult.ok ? 'text-emerald-700' : 'text-red-600'
+                        }`}
+                      >
+                        {openAiTestResult.message}
+                      </p>
+                    )}
                   </div>
 
                   <div>

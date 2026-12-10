@@ -363,6 +363,7 @@ export function inferDefaultWardrobeBin(item) {
     return 'autumn_winter';
   }
   if (category === '上衣') {
+    if (sub === '素色／打底 T 裇') return 'both';
     return isShortSleeveTopItem(item) ? 'summer' : 'autumn_winter';
   }
   if (category === '下身') {
@@ -449,6 +450,19 @@ export function itemMatchesSeasonMode(item, seasonMode = 'all') {
     return bin === 'autumn_winter';
   }
   return true;
+}
+
+export function filterItemsByStrictSeasonMode(
+  items = [],
+  seasonMode = 'all',
+  pinnedItemIds = []
+) {
+  if (!Array.isArray(items)) return [];
+  if (!seasonMode || seasonMode === 'all') return items.filter(Boolean);
+  const pinnedSet = new Set(pinnedItemIds || []);
+  return items.filter(
+    (item) => Boolean(item) && (pinnedSet.has(item.id) || itemMatchesSeasonMode(item, seasonMode))
+  );
 }
 
 export function formatItemSeasonLabels(item) {

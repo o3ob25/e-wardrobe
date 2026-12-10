@@ -23,6 +23,9 @@ import {
   deleteProfileLocalData,
   DEFAULT_AI_PROVIDER,
   DEFAULT_GEMINI_MODEL,
+  saveAiProviderPreference,
+  loadAiProviderPreference,
+  sanitizeGeminiModelId,
 } from './utils/storage';
 import {
   MAIN_PROFILE_ID,
@@ -603,11 +606,12 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
       if (typeof cloudPayload.scenarioText === 'string') {
         setScenarioText(cloudPayload.scenarioText);
       }
-      if (cloudPayload.aiProvider === 'gemini' || cloudPayload.aiProvider === 'openai') {
+      const savedLocalProvider = loadAiProviderPreference(profileId);
+      if (!savedLocalProvider && (cloudPayload.aiProvider === 'gemini' || cloudPayload.aiProvider === 'openai')) {
         setAiProvider(cloudPayload.aiProvider);
       }
       if (typeof cloudPayload.geminiModel === 'string' && cloudPayload.geminiModel.trim()) {
-        setGeminiModel(cloudPayload.geminiModel.trim());
+        setGeminiModel(sanitizeGeminiModelId(cloudPayload.geminiModel));
       }
       if (Array.isArray(cloudPayload.fetchedGeminiModels)) {
         setFetchedGeminiModels(cloudPayload.fetchedGeminiModels);
@@ -1237,6 +1241,15 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     });
   }, [notify]);
 
+  const handleSelectAiProvider = useCallback(
+    (nextProvider) => {
+      if (nextProvider !== 'gemini' && nextProvider !== 'openai') return;
+      saveAiProviderPreference(profileId, nextProvider);
+      setAiProvider(nextProvider);
+    },
+    [profileId]
+  );
+
   const handleSaveAiConfig = ({
     aiProvider: nextProvider,
     geminiApiKey: nextGeminiKey,
@@ -1246,13 +1259,14 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     openaiModel: nextOpenAiModel,
   } = {}) => {
     if (nextProvider === 'gemini' || nextProvider === 'openai') {
+      saveAiProviderPreference(profileId, nextProvider);
       setAiProvider(nextProvider);
     }
     if (nextGeminiKey !== undefined) {
       setGeminiApiKey(String(nextGeminiKey || '').trim());
     }
     if (nextGeminiModel !== undefined) {
-      setGeminiModel(String(nextGeminiModel || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
+      setGeminiModel(sanitizeGeminiModelId(nextGeminiModel));
     }
     if (nextOpenAiKey !== undefined) {
       setOpenaiApiKey(String(nextOpenAiKey || '').trim());
@@ -1697,6 +1711,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
+          onSelectAiProvider={handleSelectAiProvider}
           onSaveAiConfig={handleSaveAiConfig}
           onOpenApiSettings={() => setShowApiSettingsModal(true)}
           autoTrimmingAll={autoTrimmingAll}
@@ -1717,6 +1732,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
+          onSelectAiProvider={handleSelectAiProvider}
           onSaveAiConfig={handleSaveAiConfig}
           onNotify={notify}
           onClose={() => setShowApiSettingsModal(false)}

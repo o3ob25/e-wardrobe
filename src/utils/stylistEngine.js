@@ -12,6 +12,7 @@ import {
   isLightSummerLayerItem,
   isAutumnWinterAccessoryItem,
   itemMatchesSeasonMode,
+  filterItemsByStrictSeasonMode,
   formatItemSeasonLabels,
 } from './seasons.js';
 import {
@@ -135,7 +136,175 @@ export const PRESET_OPENAI_MODELS = [
 ];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const FALLBACK_GEMINI_MODEL = 'gemini-2.0-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
+
+export function normalizeGeminiModelId(model) {
+  const raw = String(model || '').trim();
+  if (!raw) return DEFAULT_GEMINI_MODEL;
+  if (/gemini-1\.[05]|gemini-pro|^gemini-3\./i.test(raw)) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return raw;
+}
+
+const GEMINI_FRIENDLY_ERROR_HINT = (status, rawMsg = '') => {
+  const lower = String(rawMsg || '').toLowerCase();
+  if (status === 400 && /api[_ ]?key|invalid/i.test(lower)) {
+    return '❌ API Key 無效（請檢查有否多餘空格或未啟用 Generative Language API）';
+  }
+  if (status === 401 || status === 403) {
+    return '❌ API Key 無效或權限不足（403）';
+  }
+  if (status === 404) {
+    return `❌ 找不到指定模型（404）：${rawMsg || '請轉用 gemini-2.5-flash'}`;
+  }
+  if (status === 429 || /quota|rate|exhausted/i.test(lower)) {
+    return '❌ 額度已滿或請求過頻（429 Quota Exceeded）';
+  }
+  return `❌ 連線失敗（HTTP ${status || 'Network'}）：${rawMsg || '請檢查網絡連線'}`;
+};
+
+async function fetchGeminiGenerateContent({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  body,
+  allowDowngrade = true,
+}) {
+  const cleanedKey = String(apiKey || '').trim();
+  if (!cleanedKey) {
+    throw new Error('請先填寫 Gemini API Key');
+  }
+
+  const primaryModel = normalizeGeminiModelId(model);
+  const candidates =
+    allowDowngrade && primaryModel !== FALLBACK_GEMINI_MODEL
+      ? [primaryModel, FALLBACK_GEMINI_MODEL]
+      : [primaryModel];
+
+  let lastError = null;
+  for (let idx = 0; idx < candidates.length; idx++) {
+    const candidateModel = candidates[idx];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      candidateModel
+    )}:generateContent?key=${encodeURIComponent(cleanedKey)}`;
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (res.ok) {
+      const json = await res.json();
+      return { json, usedModel: candidateModel, downgraded: idx > 0 };
+    }
+
+    const errData = await res.json().catch(() => ({}));
+    const rawMsg = errData?.error?.message || `HTTP ${res.status}`;
+    lastError = new Error(`Gemini HTTP ${res.status}: ${rawMsg}`);
+    lastError.httpStatus = res.status;
+    lastError.rawMessage = rawMsg;
+
+    // Auto downgrade from gemini-2.5-flash -> gemini-2.0-flash on 404 or 429
+    if (idx === 0 && candidates.length > 1 && (res.status === 404 || res.status === 429)) {
+      console.warn(
+        `[Gemini] ${candidateModel} returned ${res.status}, auto-downgrading to ${candidates[1]}`
+      );
+      continue;
+    }
+    break;
+  }
+
+  throw lastError || new Error('Gemini API 請求失敗');
+}
+
+export async function testGeminiConnection({
+  apiKey = '',
+  envApiKey = '',
+  model = DEFAULT_GEMINI_MODEL,
+} = {}) {
+  const effectiveKey = resolveEffectiveApiKey(apiKey, envApiKey);
+  if (!effectiveKey) {
+    return { ok: false, model: normalizeGeminiModelId(model), message: '❌ 請先填寫 Gemini API Key' };
+  }
+  try {
+    const { usedModel, downgraded } = await fetchGeminiGenerateContent({
+      apiKey: effectiveKey,
+      model,
+      body: {
+        contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }],
+        generationConfig: { maxOutputTokens: 8, temperature: 0 },
+      },
+      allowDowngrade: true,
+    });
+    return {
+      ok: true,
+      model: usedModel,
+      downgraded,
+      message: downgraded
+        ? `✅ 連線成功（已自動降級至 ${usedModel}）`
+        : `✅ 連線成功（${usedModel}）`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      model: normalizeGeminiModelId(model),
+      message: GEMINI_FRIENDLY_ERROR_HINT(err?.httpStatus || 0, err?.rawMessage || err?.message),
+    };
+  }
+}
+
+export async function testOpenAiConnection({
+  apiKey = '',
+  envApiKey = '',
+  baseUrl = DEFAULT_OPENAI_BASE_URL,
+  model = DEFAULT_OPENAI_MODEL,
+} = {}) {
+  const effectiveKey = resolveEffectiveApiKey(apiKey, envApiKey);
+  if (!effectiveKey) {
+    return { ok: false, model: model || DEFAULT_OPENAI_MODEL, message: '❌ 請先填寫 OpenAI API Key' };
+  }
+  const activeModel = String(model || '').trim() || DEFAULT_OPENAI_MODEL;
+  const endpoint = `${normalizeOpenAiBaseUrl(baseUrl)}/chat/completions`;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${effectiveKey}`,
+      },
+      body: JSON.stringify({
+        model: activeModel,
+        max_tokens: 8,
+        temperature: 0,
+        messages: [{ role: 'user', content: 'Reply OK' }],
+      }),
+    });
+    if (res.ok) {
+      return {
+        ok: true,
+        model: activeModel,
+        message: `✅ 連線成功（${activeModel}）`,
+      };
+    }
+    const errData = await res.json().catch(() => ({}));
+    const rawMsg = errData?.error?.message || `HTTP ${res.status}`;
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, model: activeModel, message: `❌ API Key 無效（${res.status}）` };
+    }
+    if (res.status === 429 || /quota|insufficient|rate/i.test(rawMsg)) {
+      return { ok: false, model: activeModel, message: '❌ 額度已滿（429 Quota Exceeded）' };
+    }
+    return { ok: false, model: activeModel, message: `❌ 連線失敗（HTTP ${res.status}）：${rawMsg}` };
+  } catch (err) {
+    return {
+      ok: false,
+      model: activeModel,
+      message: `❌ 網絡異常：${err?.message || '無法連線至端點'}`,
+    };
+  }
+}
 
 export const NO_OUTER_SLOT_ID = '__NO_OUTER__';
 export const MAX_RECENT_RECOMMENDATIONS = 3;
@@ -260,9 +429,9 @@ export function recordRecommendationHistory(
 }
 
 export const PRESET_GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（預設）' },
-  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
-  { id: 'gemini-3-flash-preview', label: 'gemini-3-flash-preview' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（預設穩定）' },
+  { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash（自動降級備援）' },
+  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro（旗艦解析）' },
 ];
 
 export const IMAGE_GEN_AUTO_MODEL = 'auto';
@@ -510,7 +679,12 @@ export function pickBestInnerBaseLayer({
   temp = 18,
   isSmartCasual = false,
   requireBasicTee = false,
+  seasonMode = 'all',
+  pinnedItemIds = [],
 } = {}) {
+  const seasonSafePool = filterItemsByStrictSeasonMode(candidatePool, seasonMode, pinnedItemIds);
+  const seasonSafeAll = filterItemsByStrictSeasonMode(allItems, seasonMode, pinnedItemIds);
+
   const filterEligible = (list, { preferBasicTee = false, allowAnyTop = false } = {}) =>
     (list || []).filter((t) => {
       if (!t || t.category !== '上衣' || excludeIds.has(t.id)) return false;
@@ -529,20 +703,20 @@ export function pickBestInnerBaseLayer({
 
   let pool = [];
   if (requireBasicTee) {
-    pool = filterEligible(candidatePool, { preferBasicTee: true });
-    if (!pool.length) pool = filterEligible(allItems, { preferBasicTee: true });
+    pool = filterEligible(seasonSafePool, { preferBasicTee: true });
+    if (!pool.length) pool = filterEligible(seasonSafeAll, { preferBasicTee: true });
   }
   if (!pool.length) {
-    pool = filterEligible(candidatePool);
+    pool = filterEligible(seasonSafePool);
   }
   if (!pool.length) {
-    pool = filterEligible(allItems);
+    pool = filterEligible(seasonSafeAll);
   }
   if (!pool.length) {
-    pool = filterEligible(candidatePool, { allowAnyTop: true });
+    pool = filterEligible(seasonSafePool, { allowAnyTop: true });
   }
   if (!pool.length) {
-    pool = filterEligible(allItems, { allowAnyTop: true });
+    pool = filterEligible(seasonSafeAll, { allowAnyTop: true });
   }
   if (!pool.length) return null;
 
@@ -579,15 +753,20 @@ export function enforceUpperLayeringRules({
   allItems = [],
   temp = 18,
   isSmartCasual = false,
+  seasonMode = 'all',
+  pinnedItemIds = [],
 } = {}) {
   const result = [...(selectedItems || [])];
   const addedNotes = [];
   const usedIds = new Set(result.map((i) => i.id));
+  const pinnedSet = new Set(pinnedItemIds || []);
+  const seasonSafeAll = filterItemsByStrictSeasonMode(allItems, seasonMode, pinnedItemIds);
+  const seasonSafePool = filterItemsByStrictSeasonMode(candidatePool, seasonMode, pinnedItemIds);
 
   const outerItem = result.find((i) => i.category === '外套') || null;
   const casualShirt = result.find((i) => isCasualButtonShirtItem(i)) || null;
 
-  // Rule 2: Casual button-up shirt MUST wear a plain basic Inner Tee underneath
+  // Rule 2: Casual button-up shirt MUST wear a plain basic Inner Tee underneath (strictly inside active seasonMode)
   if (casualShirt) {
     const hasInnerBaseTee = result.some(
       (t) =>
@@ -597,39 +776,61 @@ export function enforceUpperLayeringRules({
     );
     if (!hasInnerBaseTee) {
       const innerTee = pickBestInnerBaseLayer({
-        candidatePool,
-        allItems,
+        candidatePool: seasonSafePool,
+        allItems: seasonSafeAll,
         excludeIds: usedIds,
         outerItem,
         temp,
         isSmartCasual,
         requireBasicTee: true,
+        seasonMode,
+        pinnedItemIds,
       });
       if (innerTee) {
         const shirtIdx = result.findIndex((i) => i.id === casualShirt.id);
         result.splice(Math.max(0, shirtIdx), 0, innerTee);
         usedIds.add(innerTee.id);
         addedNotes.push('innerTeeForShirt');
+      } else if (!pinnedSet.has(casualShirt.id) && seasonMode && seasonMode !== 'all') {
+        // Strict Season Box Isolation: never cross-season for an inner tee; swap casual shirt to standalone hoodie/knit/top
+        const shirtIdx = result.findIndex((i) => i.id === casualShirt.id);
+        const standaloneTop = seasonSafePool
+          .concat(seasonSafeAll)
+          .find(
+            (t) =>
+              t.category === '上衣' &&
+              !usedIds.has(t.id) &&
+              !isCasualButtonShirtItem(t) &&
+              !isHoodedThickShirtItem(t) &&
+              (!outerItem || !hasInvalidLayerCollision(outerItem, t, temp, { isSmartCasual }))
+          );
+        if (standaloneTop && shirtIdx !== -1) {
+          result[shirtIdx] = standaloneTop;
+          usedIds.add(standaloneTop.id);
+        }
       }
     }
   }
 
-  // Rule 1: Outerwear MUST have an inner Base Layer top (嚴禁真空着外套)
+  // Rule 1: Outerwear MUST have an inner Base Layer top (嚴禁真空着外套 & strictly inside active seasonMode)
+  const activeOuter = result.find((i) => i.category === '外套') || null;
   const hasAnyOuter = result.some(
     (i) => i.category === '外套' || isHoodedThickShirtItem(i)
   );
   const hasInnerTopForOuter = result.some(
-    (i) => i.category === '上衣' && i.id !== outerItem?.id && !isHoodedThickShirtItem(i)
+    (i) => i.category === '上衣' && i.id !== activeOuter?.id && !isHoodedThickShirtItem(i)
   );
   if (hasAnyOuter && !hasInnerTopForOuter) {
     const baseTop = pickBestInnerBaseLayer({
-      candidatePool,
-      allItems,
+      candidatePool: seasonSafePool,
+      allItems: seasonSafeAll,
       excludeIds: usedIds,
-      outerItem,
+      outerItem: activeOuter,
       temp,
       isSmartCasual,
-      requireBasicTee: Boolean(outerItem && isTrackJacketItem(outerItem)),
+      requireBasicTee: Boolean(activeOuter && isTrackJacketItem(activeOuter)),
+      seasonMode,
+      pinnedItemIds,
     });
     if (baseTop) {
       const outerIdx = result.findIndex((i) => i.category === '外套');
@@ -640,6 +841,24 @@ export function enforceUpperLayeringRules({
       }
       usedIds.add(baseTop.id);
       addedNotes.push('baseForOuter');
+    } else if (activeOuter && !pinnedSet.has(activeOuter.id) && seasonMode && seasonMode !== 'all') {
+      // No season-safe base top found for unpinned outerwear -> remove outer and use standalone sweatshirt/knit
+      const outerIdx = result.findIndex((i) => i.id === activeOuter.id);
+      if (outerIdx !== -1) result.splice(outerIdx, 1);
+      if (!result.some((t) => t.category === '上衣')) {
+        const standaloneTop = seasonSafePool
+          .concat(seasonSafeAll)
+          .find(
+            (t) =>
+              t.category === '上衣' &&
+              !usedIds.has(t.id) &&
+              (isHoodieItem(t) || isHeavyMidLayerItem(t) || !isCasualButtonShirtItem(t))
+          );
+        if (standaloneTop) {
+          result.unshift(standaloneTop);
+          usedIds.add(standaloneTop.id);
+        }
+      }
     }
   }
 
@@ -980,6 +1199,10 @@ export function getStylistCandidatePool({
   return (items || []).filter((item) => {
     if (!item) return false;
     if (pinnedSet.has(item.id)) return true;
+    // STRICT Season Box Isolation FIRST: never leak summer-only items into ❄️ 秋冬衣櫃 or vice versa!
+    if (seasonMode && seasonMode !== 'all' && !itemMatchesSeasonMode(item, seasonMode)) {
+      return false;
+    }
     // Daily casual mode (Smart Casual OFF): strictly forbid ties (`領呔`)!
     if (!isSmartCasual && isTieItem(item)) return false;
     // Summer rule (`夏日規矩`): exclude autumn/winter accessories (Beanie, knit cap, scarf, gloves)
@@ -987,12 +1210,10 @@ export function getStylistCandidatePool({
     if (isSummerContext && isAutumnWinterAccessoryItem(item) && item.wardrobeBin !== 'summer') {
       return false;
     }
-    // Relaxed Rule 1: 14–24°C base-layer short-sleeve Tee exemption
+    // Relaxed Rules inside allowed season (or when seasonMode === 'all')
     if (isRelaxedBaseTeeCandidate(item, temp)) return true;
-    // Relaxed Rule 2: 18–26°C transitional shorts exemption ("上長下短")
     if (isRelaxedTransitionalShortsCandidate(item, temp)) return true;
-    if (!seasonMode || seasonMode === 'all') return true;
-    return itemMatchesSeasonMode(item, seasonMode);
+    return true;
   });
 }
 
@@ -1658,6 +1879,9 @@ export function generateLocalOutfitRecommendation({
   // - 14–24°C keeps short-sleeve Tees (even 23–33°C / summer-tagged) for inner base layering
   // - 18–26°C keeps shorts alongside long trousers for "上長下短" transitional styling
   // - When isSmartCasual is OFF, strictly excludes unpinned ties (`領呔`)
+  // STRICT Season Box Isolation: never allow fallback outside active seasonMode (except pinned items)
+  const seasonAllowedItems = filterItemsByStrictSeasonMode(items, seasonMode, pinnedItemIds);
+
   const scopedItems = getStylistCandidatePool({
     items,
     temp,
@@ -1671,12 +1895,11 @@ export function generateLocalOutfitRecommendation({
       (i) => i.category === category && !pinnedIdSet.has(i.id)
     );
     if (inScope.length > 0 || isSummerContext) {
-      // Under Summer Rules (`夏日規矩`), never fall back to unfiltered winter outerwear or accessories
       if (inScope.length > 0 || category === '外套' || category === '配飾' || category === '配件') {
         return inScope;
       }
     }
-    return items.filter(
+    return seasonAllowedItems.filter(
       (i) =>
         i.category === category &&
         !pinnedIdSet.has(i.id) &&
@@ -1723,8 +1946,8 @@ export function generateLocalOutfitRecommendation({
 
   if (isSummerContext && !coveredCategories.has('外套')) {
     if (isAcIndoorMode) {
-      // ❄️ 冷氣房／室內多 ON: suggest ONE light thin outer layer (or breathable long-sleeve shirt)
-      const lightOuters = items.filter(
+      // ❄️ 冷氣房／室內多 ON: suggest ONE light thin outer layer (strictly within active season pool)
+      const lightOuters = seasonAllowedItems.filter(
         (i) => i.category === '外套' && !pinnedIdSet.has(i.id) && isLightSummerLayerItem(i)
       );
       if (lightOuters.length > 0) {
@@ -1921,7 +2144,9 @@ export function generateLocalOutfitRecommendation({
       const fallbackBaseTees =
         baseTeeCandidates.length > 0
           ? baseTeeCandidates
-          : items.filter((i) => i.category === '上衣' && !pinnedIdSet.has(i.id) && isBaseLayerTopItem(i));
+          : seasonAllowedItems.filter(
+              (i) => i.category === '上衣' && !pinnedIdSet.has(i.id) && isBaseLayerTopItem(i)
+            );
       const baseTee =
         fallbackBaseTees.length > 0
           ? pickBest('上衣', {
@@ -2081,9 +2306,11 @@ export function generateLocalOutfitRecommendation({
   const enforcedUpper = enforceUpperLayeringRules({
     selectedItems: selected,
     candidatePool: scopedItems,
-    allItems: items,
+    allItems: seasonAllowedItems,
     temp,
     isSmartCasual,
+    seasonMode,
+    pinnedItemIds,
   });
   selected.splice(0, selected.length, ...enforcedUpper.items);
   if (enforcedUpper.addedNotes.includes('innerTeeForShirt')) {
@@ -2201,7 +2428,7 @@ export function generateLocalOutfitRecommendation({
   } else {
     const { item: audioPick, reasonText } = pickMandatoryAudioItem({
       audioPool,
-      allItems: items,
+      allItems: seasonAllowedItems,
       temp,
       isSummerContext,
       isSmartCasual,
@@ -2262,6 +2489,15 @@ export function generateLocalOutfitRecommendation({
 
   if (addedAnyAcc) {
     filledCategories.push('耳機／配飾');
+  }
+
+  // Final Strict Season Box Guard: guarantee zero unpinned out-of-season items remain
+  if (seasonMode && seasonMode !== 'all') {
+    for (let i = selected.length - 1; i >= 0; i--) {
+      if (!pinnedIdSet.has(selected[i].id) && !itemMatchesSeasonMode(selected[i], seasonMode)) {
+        selected.splice(i, 1);
+      }
+    }
   }
 
   const outerItem = selected.find((i) => i.category === '外套');
@@ -2715,11 +2951,9 @@ export async function callGeminiStylistChat({
   userMessage,
   chatHistory = [],
 }) {
-  if (!apiKey?.trim()) {
+  if (!String(apiKey || '').trim()) {
     throw new Error('尚未設定 Gemini API Key。');
   }
-
-  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
 
   const contextPrompt = buildStylingPrompt({
     items,
@@ -2740,14 +2974,10 @@ export async function callGeminiStylistChat({
     parts: [{ text: msg.content }],
   }));
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    activeModel
-  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const { json } = await fetchGeminiGenerateContent({
+    apiKey,
+    model,
+    body: {
       system_instruction: {
         parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
       },
@@ -2762,16 +2992,10 @@ export async function callGeminiStylistChat({
         temperature: 0.9,
         maxOutputTokens: 1536,
       },
-    }),
+    },
+    allowDowngrade: true,
   });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    const msg = errData?.error?.message || 'Gemini API 錯誤';
-    throw new Error(`Gemini HTTP ${res.status}: ${msg}`);
-  }
-
-  const json = await res.json();
   const reply = json?.candidates?.[0]?.content?.parts
     ?.map((p) => p.text)
     .filter(Boolean)
@@ -2823,6 +3047,8 @@ function prepareAutoOutfitPromptContext({
   const coveredCats = new Set(pinnedItems.map((i) => i.category));
   const missingCats = ITEM_CATEGORIES.filter((c) => !coveredCats.has(c));
 
+  const seasonAllowedItems = filterItemsByStrictSeasonMode(items, seasonMode, pinnedItemIds);
+
   const scopedItems = getStylistCandidatePool({
     items,
     temp,
@@ -2833,7 +3059,9 @@ function prepareAutoOutfitPromptContext({
   const effectivePool =
     scopedItems.length >= 2
       ? scopedItems
-      : items.filter((i) => isSmartCasual || pinnedItemIds.includes(i.id) || !isTieItem(i));
+      : seasonAllowedItems.filter(
+          (i) => isSmartCasual || pinnedItemIds.includes(i.id) || !isTieItem(i)
+        );
 
   const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory, isSmartCasual });
 
@@ -2993,6 +3221,7 @@ function finalizeLlmOutfitResult({
   isAcIndoorMode,
   isFormalScenario,
   isSmartCasual,
+  seasonMode = 'all',
   recentOuterIdSet,
   preferSoloThisRound,
   freshOuters,
@@ -3003,9 +3232,21 @@ function finalizeLlmOutfitResult({
   source,
   activeModel,
 }) {
-  const aiChosenItems = (parsed.itemIds || [])
+  const seasonAllowedItems = filterItemsByStrictSeasonMode(items, seasonMode, pinnedItemIds);
+  const allowedSeasonIdSet = new Set(seasonAllowedItems.map((i) => i.id));
+  const rawAiItems = (parsed.itemIds || [])
     .map((id) => items.find((i) => i.id === id))
     .filter(Boolean);
+
+  // Strict Season Box Whitelist Guard: discard any unpinned LLM pick outside current seasonMode & track rejected categories for replacement
+  const rejectedCats = new Set();
+  const aiChosenItems = rawAiItems.filter((item) => {
+    if (allowedSeasonIdSet.has(item.id) || pinnedItemIds.includes(item.id)) {
+      return true;
+    }
+    rejectedCats.add(item.category);
+    return false;
+  });
 
   // Strictly guarantee ALL pinned items stay intact and only missing categories (or complementary Base<->Open Shirt layers) are filled
   const finalItems = [];
@@ -3028,6 +3269,18 @@ function finalizeLlmOutfitResult({
     }
     finalItems.push(g);
     usedIds.add(g.id);
+  }
+
+  // Replace any rejected out-of-season category slots with valid same-category items from current season pool
+  for (const rejCat of rejectedCats) {
+    if (finalItems.some((i) => i.category === rejCat)) continue;
+    const sameSeasonReplacement = effectivePool.find(
+      (i) => i.category === rejCat && !usedIds.has(i.id) && allowedSeasonIdSet.has(i.id)
+    );
+    if (sameSeasonReplacement) {
+      finalItems.push(sameSeasonReplacement);
+      usedIds.add(sameSeasonReplacement.id);
+    }
   }
 
   // HK Summer hard guard: when Summer mode / >=27°C and AC mode OFF, remove unrequested outerwear
@@ -3122,12 +3375,14 @@ function finalizeLlmOutfitResult({
     if (collidingTopIdx !== -1) {
       const fallbackInner = pickBestInnerBaseLayer({
         candidatePool: effectivePool,
-        allItems: items,
+        allItems: seasonAllowedItems,
         excludeIds: usedIds,
         outerItem: finalOuter,
         temp,
         isSmartCasual,
         requireBasicTee: true,
+        seasonMode,
+        pinnedItemIds,
       });
       if (fallbackInner) {
         finalItems[collidingTopIdx] = fallbackInner;
@@ -3153,13 +3408,15 @@ function finalizeLlmOutfitResult({
     }
   }
 
-  // Mandatory No-Bare-Outerwear & Casual-Shirt-Inner-Tee Guard
+  // Mandatory No-Bare-Outerwear & Casual-Shirt-Inner-Tee Guard (strictly within active seasonMode)
   const enforcedUpper = enforceUpperLayeringRules({
     selectedItems: finalItems,
     candidatePool: effectivePool,
-    allItems: items,
+    allItems: seasonAllowedItems,
     temp,
     isSmartCasual,
+    seasonMode,
+    pinnedItemIds,
   });
   finalItems.splice(0, finalItems.length, ...enforcedUpper.items);
 
@@ -3212,7 +3469,7 @@ function finalizeLlmOutfitResult({
     const audioPool = effectivePool.filter((i) => isAudioGearItem(i));
     const { item: audioPick, reasonText } = pickMandatoryAudioItem({
       audioPool,
-      allItems: items,
+      allItems: seasonAllowedItems,
       temp,
       isSummerContext,
       isSmartCasual,
@@ -3222,6 +3479,15 @@ function finalizeLlmOutfitResult({
     if (audioPick) {
       finalItems.push(audioPick);
       injectedAudioNote = reasonText;
+    }
+  }
+
+  // Final Strict Season Box Whitelist Sweep: guarantee zero unpinned out-of-season items remain
+  if (seasonMode && seasonMode !== 'all') {
+    for (let i = finalItems.length - 1; i >= 0; i--) {
+      if (!pinnedItemIds.includes(finalItems[i].id) && !allowedSeasonIdSet.has(finalItems[i].id)) {
+        finalItems.splice(i, 1);
+      }
     }
   }
 
@@ -3349,6 +3615,7 @@ export async function callOpenAiAutoOutfit({
     isAcIndoorMode,
     isFormalScenario: ctx.isFormalScenario,
     isSmartCasual,
+    seasonMode,
     recentOuterIdSet: ctx.recentOuterIdSet,
     preferSoloThisRound: ctx.preferSoloThisRound,
     freshOuters: ctx.freshOuters,
@@ -3374,11 +3641,10 @@ export async function callGeminiAutoOutfit({
   isAcIndoorMode = false,
   isSmartCasual = false,
 }) {
-  if (!apiKey?.trim()) {
+  if (!String(apiKey || '').trim()) {
     throw new Error('No API key');
   }
 
-  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
   const ctx = prepareAutoOutfitPromptContext({
     items,
     weather,
@@ -3390,14 +3656,10 @@ export async function callGeminiAutoOutfit({
     isSmartCasual,
   });
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    activeModel
-  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const { json, usedModel } = await fetchGeminiGenerateContent({
+    apiKey,
+    model,
+    body: {
       system_instruction: {
         parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
       },
@@ -3406,16 +3668,10 @@ export async function callGeminiAutoOutfit({
         temperature: 0.9,
         responseMimeType: 'application/json',
       },
-    }),
+    },
+    allowDowngrade: true,
   });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    const msg = errData?.error?.message || 'Gemini API 錯誤';
-    throw new Error(`Gemini HTTP ${res.status}: ${msg}`);
-  }
-
-  const json = await res.json();
   const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const parsed = extractJsonFromLlmText(rawText);
 
@@ -3431,6 +3687,7 @@ export async function callGeminiAutoOutfit({
     isAcIndoorMode,
     isFormalScenario: ctx.isFormalScenario,
     isSmartCasual,
+    seasonMode,
     recentOuterIdSet: ctx.recentOuterIdSet,
     preferSoloThisRound: ctx.preferSoloThisRound,
     freshOuters: ctx.freshOuters,
@@ -3439,7 +3696,7 @@ export async function callGeminiAutoOutfit({
     activeTheme: ctx.activeTheme,
     canvasMode,
     source: 'gemini',
-    activeModel,
+    activeModel: usedModel,
   });
 }
 

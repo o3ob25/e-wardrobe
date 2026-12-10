@@ -24,6 +24,7 @@ import {
 } from './taxonomy';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
+export const AI_PROVIDER_PREF_KEY_PREFIX = 'e_wardrobe_ai_provider_v1';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -31,6 +32,38 @@ export const DEFAULT_AI_PROVIDER =
   ENV_GEMINI_API_KEY && !ENV_OPENAI_API_KEY ? 'gemini' : 'openai';
 
 const VALID_AI_PROVIDERS = new Set(['gemini', 'openai']);
+
+export function sanitizeGeminiModelId(model) {
+  const raw = String(model || '').trim();
+  if (!raw) return DEFAULT_GEMINI_MODEL;
+  if (/gemini-1\.[05]|gemini-pro|^gemini-3\./i.test(raw)) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return raw;
+}
+
+export function getAiProviderPrefKey(profileId = MAIN_PROFILE_ID) {
+  const cleanId = profileId || MAIN_PROFILE_ID;
+  return `${AI_PROVIDER_PREF_KEY_PREFIX}_${cleanId}`;
+}
+
+export function saveAiProviderPreference(profileId = MAIN_PROFILE_ID, provider) {
+  if (!VALID_AI_PROVIDERS.has(provider)) return;
+  try {
+    localStorage.setItem(getAiProviderPrefKey(profileId), provider);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadAiProviderPreference(profileId = MAIN_PROFILE_ID) {
+  try {
+    const val = localStorage.getItem(getAiProviderPrefKey(profileId));
+    return VALID_AI_PROVIDERS.has(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
 
 const VALID_SORT_MODES = ['custom', 'layer', 'newest', 'oldest', 'color', 'brand'];
 
@@ -225,17 +258,14 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       savedOotds: Array.isArray(parsed.savedOotds) ? parsed.savedOotds : defaults.savedOotds,
       trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
-      aiProvider: VALID_AI_PROVIDERS.has(parsed.aiProvider)
-        ? parsed.aiProvider
-        : DEFAULT_AI_PROVIDER,
+      aiProvider:
+        loadAiProviderPreference(profileId) ||
+        (VALID_AI_PROVIDERS.has(parsed.aiProvider) ? parsed.aiProvider : DEFAULT_AI_PROVIDER),
       geminiApiKey:
         typeof parsed.geminiApiKey === 'string' && parsed.geminiApiKey.trim()
           ? parsed.geminiApiKey.trim()
           : ENV_GEMINI_API_KEY || '',
-      geminiModel:
-        typeof parsed.geminiModel === 'string' && parsed.geminiModel.trim()
-          ? parsed.geminiModel.trim()
-          : DEFAULT_GEMINI_MODEL,
+      geminiModel: sanitizeGeminiModelId(parsed.geminiModel),
       fetchedGeminiModels: Array.isArray(parsed.fetchedGeminiModels)
         ? parsed.fetchedGeminiModels
         : [],
@@ -421,10 +451,7 @@ export function parseBackupJson(rawText) {
       ? source.aiProvider
       : DEFAULT_AI_PROVIDER,
     geminiApiKey: typeof source.geminiApiKey === 'string' ? source.geminiApiKey.trim() : '',
-    geminiModel:
-      typeof source.geminiModel === 'string' && source.geminiModel.trim()
-        ? source.geminiModel.trim()
-        : DEFAULT_GEMINI_MODEL,
+    geminiModel: sanitizeGeminiModelId(source.geminiModel),
     fetchedGeminiModels: Array.isArray(source.fetchedGeminiModels)
       ? source.fetchedGeminiModels
       : [],

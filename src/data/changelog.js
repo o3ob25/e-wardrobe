@@ -4,10 +4,22 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '1.0.2',
+    stage: 'Release',
+    date: '2026-12-10 14:15',
+    commit: '最新',
+    title: '修復 Google Gemini API 模型配置與連線測試、解鎖雙引擎即時切換保存、鎖定季節衣櫃單品隔離',
+    changes: [
+      '修復 Google Gemini API 端點與模型自動修正機制：自動將過時／失效型號統一修正為 gemini-2.5-flash（遇到 404／429 自動降級嘗試 gemini-2.0-flash），並嚴格清除 Key 首尾空格；於「⚙️ 設定」及「API 設定」加入「測試連線」按鈕即時排查 API 狀態。',
+      '全面解鎖「⚙️ 設定」主力 AI 引擎切換掣（Google Gemini／OpenAI 永遠可見且不受未填 Key 鎖定），點選後同步即時寫入本機 localStorage，重新整理網頁後穩固保留所選引擎，配合三層自動備援無縫運作。',
+      '實作嚴格季節衣櫃單品池隔離（Strict Season Box Isolation）：「素色／打底 T 裇」預設納入四季通用以兼任秋冬內膽；無論雲端 AI 或本地規則引擎，在「☀️ 夏天衣櫃」或「❄️ 秋冬衣櫃」下均加入單品白名單校驗，杜絕秋冬模式混入夏天專屬衣物。',
+    ],
+  },
+  {
     version: '1.0.1',
     stage: 'Release',
     date: '2026-12-10 02:15',
-    commit: '最新',
+    commit: '2ab08da',
     title: '補回 Google Gemini API 支援，實現雙 AI 引擎切換與三層自動備援機制',
     changes: [
       '於 AI 造型師及對話引擎補回 Google Gemini API 支援，並與現有 OpenAI Chat Completions API（預設 gpt-4o-mini）共用同一套 v1.0.0 穿搭鐵律（29 個標準細分類、強制外套／休閒裇衫內膽、禁攝衫、必配耳機、近視隱形眼鏡及秋冬配飾規則）。',
