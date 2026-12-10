@@ -5,7 +5,11 @@ import {
   DEFAULT_TRIPS,
   INITIAL_CANVAS_ITEMS,
 } from '../data/defaultWardrobe';
-import { ENV_GEMINI_API_KEY, ENV_OPENAI_API_KEY } from './supabaseClient';
+import {
+  ENV_GEMINI_API_KEY,
+  ENV_GEMINI_MODEL,
+  ENV_OPENAI_API_KEY,
+} from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
 import {
   ensureItemsHaveSeasons,
@@ -25,7 +29,7 @@ import {
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const AI_PROVIDER_PREF_KEY_PREFIX = 'e_wardrobe_ai_provider_v1';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = ENV_GEMINI_MODEL || 'gemini-3.8-flash';
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 export const DEFAULT_AI_PROVIDER =
@@ -36,7 +40,7 @@ const VALID_AI_PROVIDERS = new Set(['gemini', 'openai']);
 export function sanitizeGeminiModelId(model) {
   const raw = String(model || '').trim();
   if (!raw) return DEFAULT_GEMINI_MODEL;
-  if (/gemini-1\.[05]|gemini-pro|^gemini-3\./i.test(raw)) {
+  if (/^gemini-(?:1\.[05].*|2\.0-flash.*|2\.5-flash|pro.*|3\.5.*)$/i.test(raw)) {
     return DEFAULT_GEMINI_MODEL;
   }
   return raw;

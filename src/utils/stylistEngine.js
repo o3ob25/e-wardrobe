@@ -132,17 +132,17 @@ export const PRESET_OPENAI_MODELS = [
   { id: 'gpt-4.1-mini', label: 'gpt-4.1-mini（OpenAI 高性價比）' },
   { id: 'deepseek-chat', label: 'deepseek-chat（DeepSeek API 兼容）' },
   { id: 'openai/gpt-4o-mini', label: 'openai/gpt-4o-mini（OpenRouter 兼容）' },
-  { id: 'google/gemini-2.5-flash', label: 'google/gemini-2.5-flash（OpenRouter 兼容）' },
+  { id: 'google/gemini-3.8-flash', label: 'google/gemini-3.8-flash（OpenRouter 兼容）' },
 ];
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const FALLBACK_GEMINI_MODEL = 'gemini-2.0-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
 
 export function normalizeGeminiModelId(model) {
   const raw = String(model || '').trim();
   if (!raw) return DEFAULT_GEMINI_MODEL;
-  if (/gemini-1\.[05]|gemini-pro|^gemini-3\./i.test(raw)) {
+  if (/^gemini-(?:1\.[05].*|2\.0-flash.*|2\.5-flash|pro.*|3\.5.*)$/i.test(raw)) {
     return DEFAULT_GEMINI_MODEL;
   }
   return raw;
@@ -157,7 +157,7 @@ const GEMINI_FRIENDLY_ERROR_HINT = (status, rawMsg = '') => {
     return '❌ API Key 無效或權限不足（403）';
   }
   if (status === 404) {
-    return `❌ 找不到指定模型（404）：${rawMsg || '請轉用 gemini-2.5-flash'}`;
+    return `❌ 找不到指定模型（404）：${rawMsg || '請轉用 gemini-3.8-flash'}`;
   }
   if (status === 429 || /quota|rate|exhausted/i.test(lower)) {
     return '❌ 額度已滿或請求過頻（429 Quota Exceeded）';
@@ -206,7 +206,7 @@ async function fetchGeminiGenerateContent({
     lastError.httpStatus = res.status;
     lastError.rawMessage = rawMsg;
 
-    // Auto downgrade from gemini-2.5-flash -> gemini-2.0-flash on 404 or 429
+    // Auto fallback to FALLBACK_GEMINI_MODEL (gemini-3.8-flash) when a custom model returns 404 or 429
     if (idx === 0 && candidates.length > 1 && (res.status === 404 || res.status === 429)) {
       console.warn(
         `[Gemini] ${candidateModel} returned ${res.status}, auto-downgrading to ${candidates[1]}`
@@ -429,8 +429,8 @@ export function recordRecommendationHistory(
 }
 
 export const PRESET_GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（預設穩定）' },
-  { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash（自動降級備援）' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（預設穩定）' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（備用快速）' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro（旗艦解析）' },
 ];
 
@@ -3986,7 +3986,7 @@ export async function analyzeGarmentAnchorsWithGemini({
   const imgPart = await resolveInlineImagePart(imageDataUrl);
   if (!imgPart) return null;
 
-  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
+  const activeModel = normalizeGeminiModelId(model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     activeModel
   )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
@@ -4047,7 +4047,7 @@ export async function recognizeGarmentMetadataWithGemini({
     throw new Error('圖片格式無法解析或受跨網域限制，請重新貼上或上傳圖片。');
   }
 
-  const activeModel = model?.trim() || DEFAULT_GEMINI_MODEL;
+  const activeModel = normalizeGeminiModelId(model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     activeModel
   )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;

@@ -545,7 +545,7 @@ export default function SettingsModal({
                   className="grid grid-cols-2 gap-2"
                 >
                   {[
-                    { id: 'gemini', label: 'Google Gemini', sub: 'gemini-2.5-flash' },
+                    { id: 'gemini', label: 'Google Gemini', sub: 'gemini-3.8-flash' },
                     { id: 'openai', label: 'OpenAI', sub: 'gpt-4o-mini / 兼容' },
                   ].map((opt) => {
                     const isSelected = providerDraft === opt.id;
@@ -691,7 +691,7 @@ export default function SettingsModal({
 
                   <div>
                     <label className="block text-[10.5px] font-semibold text-[#52525B] mb-1">
-                      Gemini 模型（預設 gemini-2.5-flash）
+                      Gemini 模型（預設 gemini-3.8-flash）
                     </label>
                     <input
                       type="text"

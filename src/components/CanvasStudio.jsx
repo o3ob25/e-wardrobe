@@ -1171,7 +1171,7 @@ export default function CanvasStudio({
                       {autoOutfitNote.source === 'openai'
                         ? `${(autoOutfitNote.modelName || 'GPT-4O-MINI').toUpperCase()} 造型推薦`
                         : autoOutfitNote.source === 'gemini'
-                        ? `${(autoOutfitNote.modelName || 'GEMINI 2.5 FLASH').toUpperCase()} 造型推薦`
+                        ? `${(autoOutfitNote.modelName || 'GEMINI 3.8 FLASH').toUpperCase()} 造型推薦`
                         : 'E-WARDROBE 本地智能引擎'}
                     </span>
                     {autoOutfitNote.fallbackNotice && (
