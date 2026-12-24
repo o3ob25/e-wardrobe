@@ -40,6 +40,13 @@ import {
   toggleSeasonSelection,
 } from '../utils/seasons';
 import { recognizeGarmentMetadataWithGemini } from '../utils/stylistEngine';
+import {
+  MATERIAL_OPTIONS,
+  THICKNESS_OPTIONS,
+  generateNextItemCode,
+  inferDefaultMaterial,
+  inferDefaultThickness,
+} from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
 
@@ -48,6 +55,7 @@ const SAMPLE_PASTE =
 
 export default function AddItemModal({
   profileId = MAIN_PROFILE_ID,
+  existingItems = [],
   geminiApiKey,
   geminiModel,
   geminiLiteModel = '',
@@ -67,6 +75,10 @@ export default function AddItemModal({
   const [tempRange, setTempRange] = useState('15-24°C');
   const [fit, setFit] = useState('寬鬆剪裁');
   const [tagsText, setTagsText] = useState('');
+  const [material, setMaterial] = useState('');
+  const [thickness, setThickness] = useState('');
+  const [reservedNote, setReservedNote] = useState('');
+  const [reservedDate, setReservedDate] = useState('');
   const [seasons, setSeasons] = useState(['summer', 'spring_autumn']);
   const [wardrobeBin, setWardrobeBin] = useState('');
   const [productUrl, setProductUrl] = useState('');
@@ -684,8 +696,17 @@ export default function AddItemModal({
       ? subCategory
       : inferSubCategoryForMain(category, { brand, name, fit, tags });
 
+    const nextCode = generateNextItemCode(existingItems, category);
+    const resolvedMaterial =
+      material.trim() ||
+      inferDefaultMaterial({ brand, name, category, sub_category: resolvedSub, fit, tempRange, tags });
+    const resolvedThickness =
+      thickness.trim() ||
+      inferDefaultThickness({ brand, name, category, sub_category: resolvedSub, fit, tempRange, tags });
+
     const newItem = {
       id: `item-${Date.now()}`,
+      item_code: nextCode,
       brand: brand.trim(),
       name: name.trim(),
       category,
@@ -693,6 +714,10 @@ export default function AddItemModal({
       color: color.trim() || '未指定',
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
+      material: resolvedMaterial,
+      thickness: resolvedThickness,
+      reserved_note: reservedNote.trim(),
+      reserved_date: reservedDate.trim(),
       tags: tags.length > 0 ? tags : ['韓系日常'],
       seasons:
         seasons.length > 0
@@ -1420,6 +1445,72 @@ export default function AddItemModal({
                       </button>
                     );
                   })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    物料（選填）
+                  </label>
+                  <input
+                    type="text"
+                    list="ewardrobe-material-options"
+                    value={material}
+                    onChange={(e) => setMaterial(e.target.value)}
+                    placeholder="留空將自動推斷（如純棉、尼龍）"
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                  />
+                  <datalist id="ewardrobe-material-options">
+                    {MATERIAL_OPTIONS.map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    厚薄（選填）
+                  </label>
+                  <select
+                    aria-label="厚薄"
+                    value={thickness}
+                    onChange={(e) => setThickness(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                  >
+                    <option value="">自動推斷／不指定</option>
+                    {THICKNESS_OPTIONS.map((th) => (
+                      <option key={th} value={th}>
+                        {th}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    預留備註（選填）
+                  </label>
+                  <input
+                    type="text"
+                    value={reservedNote}
+                    onChange={(e) => setReservedNote(e.target.value)}
+                    placeholder="例：預留福岡 Day 1"
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                    預留日期（選填）
+                  </label>
+                  <input
+                    type="date"
+                    value={reservedDate}
+                    onChange={(e) => setReservedDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                  />
                 </div>
               </div>
 

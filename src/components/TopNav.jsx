@@ -6,6 +6,8 @@ import {
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
+  Table2,
+  Lock,
 } from 'lucide-react';
 
 export default function TopNav({
@@ -15,6 +17,9 @@ export default function TopNav({
   onToggleCity,
   onOpenAddItem,
   onOpenLookbook,
+  onOpenTravelCloset,
+  activeTrip = null,
+  onOpenCatalogView,
   onOpenSettings,
   isAiPanelOpen,
   onToggleAiPanel,
@@ -72,11 +77,11 @@ export default function TopNav({
         </div>
 
         {/* Right: Desktop Minimalist Actions */}
-        <div className="hidden md:flex flex-wrap items-center justify-end gap-2 shrink-0 ml-auto">
+        <div className="hidden md:flex flex-wrap items-center justify-end gap-1.5 lg:gap-2 shrink-0 ml-auto">
           <button
             type="button"
             onClick={onOpenAddItem}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#18181B] text-white text-xs font-medium tracking-wide hover:bg-[#9A5B32] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 bg-[#18181B] text-white text-xs font-medium tracking-wide hover:bg-[#9A5B32] transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>新增單品</span>
@@ -84,18 +89,52 @@ export default function TopNav({
 
           <button
             type="button"
-            onClick={onOpenLookbook}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#18181B] border border-[#18181B]/20 hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            onClick={onOpenTravelCloset}
+            title={
+              activeTrip
+                ? `目前鎖定旅行衣櫃：${activeTrip.name}（點擊管理執箱清單與每日 OOTD）`
+                : '開啟旅行衣櫃（執箱清單、每日 OOTD 與重複穿著統計）'
+            }
+            className={`inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+              activeTrip
+                ? 'bg-[#9A5B32] text-white border-[#9A5B32] hover:bg-[#7C4421]'
+                : 'bg-white text-[#18181B] border-[#9A5B32]/40 hover:border-[#9A5B32] hover:bg-[#F4EAE2]/60'
+            }`}
           >
-            <Luggage className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
-            <span>旅行執篋／造型庫</span>
+            {activeTrip ? (
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Luggage className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+            )}
+            <span className="max-w-[120px] truncate">
+              {activeTrip ? activeTrip.name : '旅行衣櫃'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCatalogView}
+            title="切換至 AI 清單總覽模式（純文字表格・一鍵複製 Markdown／JSON）"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+          >
+            <Table2 className="w-3.5 h-3.5 text-[#52525B] shrink-0" />
+            <span>清單總覽</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenLookbook}
+            title="開啟常用造型庫"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>造型庫</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSettings}
             title="開啟設定（用戶與雲端同步、AI 引擎設定、圖片維護、JSON 備份與還原、更新日誌）"
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <span>⚙️ 設定</span>
           </button>
@@ -104,13 +143,13 @@ export default function TopNav({
           <button
             type="button"
             onClick={onToggleAiPanel}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
               isAiPanelOpen
                 ? 'bg-[#F4EAE2] border-[#9A5B32] text-[#7C4421]'
                 : 'bg-white border-[#18181B] text-[#18181B] hover:bg-[#18181B] hover:text-white'
             }`}
           >
-            <span>{isAiPanelOpen ? '✨ 收起 AI 造型師' : '✨ AI 造型師'}</span>
+            <span>{isAiPanelOpen ? '✨ 收起 AI' : '✨ AI 造型師'}</span>
             {isAiPanelOpen ? (
               <PanelRightClose className="w-3.5 h-3.5 ml-0.5 opacity-80 shrink-0" />
             ) : (
@@ -120,30 +159,46 @@ export default function TopNav({
         </div>
 
         {/* Right: Mobile Compact Actions */}
-        <div className="flex md:hidden items-center gap-1.5 shrink-0">
+        <div className="flex md:hidden items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={onOpenAddItem}
             aria-label="新增單品"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#18181B] text-white text-[11px] font-medium whitespace-nowrap"
+            className="inline-flex items-center gap-0.5 px-2 py-1.5 bg-[#18181B] text-white text-[11px] font-medium whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>新增</span>
           </button>
           <button
             type="button"
-            onClick={onOpenLookbook}
-            aria-label="旅行執篋與造型庫"
-            className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
+            onClick={onOpenTravelCloset}
+            aria-label="旅行衣櫃"
+            className={`inline-flex items-center gap-0.5 px-2 py-1.5 border text-[11px] font-medium whitespace-nowrap ${
+              activeTrip
+                ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                : 'bg-white border-[#D8D4CB] text-[#18181B]'
+            }`}
           >
-            <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
-            <span>執篋</span>
+            {activeTrip ? (
+              <Lock className="w-3 h-3" />
+            ) : (
+              <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
+            )}
+            <span>旅行</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCatalogView}
+            aria-label="清單總覽"
+            className="inline-flex items-center px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
+          >
+            <Table2 className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
             aria-label="設定"
-            className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
+            className="inline-flex items-center px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
           >
             <span>⚙️</span>
           </button>

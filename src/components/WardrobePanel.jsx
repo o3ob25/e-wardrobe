@@ -8,6 +8,9 @@ import {
   Crosshair,
   GripVertical,
   ArrowUpDown,
+  Lock,
+  Unlock,
+  Luggage,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
@@ -19,6 +22,18 @@ import {
   getItemWardrobeBin,
   getWardrobeBinMeta,
 } from '../utils/seasons';
+import { normalizeItemCode, hasItemReservedMarker } from '../utils/itemMeta';
+import {
+  getTripItemsForTrip,
+  getTripCodeSet,
+  getPackingStatusMeta,
+} from '../utils/travelCloset';
+import {
+  DEFAULT_ADVANCED_FILTERS,
+  countActiveAdvancedFilters,
+  itemMatchesAdvancedFilters,
+} from '../utils/wardrobeFilter';
+import AdvancedFilterBar from './AdvancedFilterBar';
 import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
 
 export default function WardrobePanel({
@@ -30,6 +45,11 @@ export default function WardrobePanel({
   onChangeSortBy,
   seasonMode = 'all',
   onChangeSeasonMode,
+  activeTrip = null,
+  tripItems = [],
+  tripUsageMap = {},
+  onOpenTravelCloset,
+  onUnlockTripMode,
   onReorderItems,
   onSelectItemDetail,
   onAddToCanvas,
@@ -38,11 +58,32 @@ export default function WardrobePanel({
   const [activeCategory, setActiveCategory] = useState('全部');
   const [activeSubCategory, setActiveSubCategory] = useState('全部');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState({ ...DEFAULT_ADVANCED_FILTERS });
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const draggingIdRef = useRef(null);
 
-  const canDragReorder = sortBy === 'custom';
+  const canDragReorder = sortBy === 'custom' && !activeTrip;
+
+  const activeTripCodeSet = useMemo(
+    () => (activeTrip ? getTripCodeSet(tripItems, activeTrip.id) : null),
+    [activeTrip, tripItems]
+  );
+
+  const activeTripItemByCode = useMemo(() => {
+    const map = {};
+    if (!activeTrip) return map;
+    for (const ti of getTripItemsForTrip(tripItems, activeTrip.id)) {
+      map[normalizeItemCode(ti.item_code)] = ti;
+    }
+    return map;
+  }, [activeTrip, tripItems]);
+
+  const activeAdvFilterCount = useMemo(
+    () => countActiveAdvancedFilters(advancedFilters),
+    [advancedFilters]
+  );
 
   const canvasCountMap = useMemo(() => {
     const map = {};
@@ -52,18 +93,29 @@ export default function WardrobePanel({
     return map;
   }, [canvasItems]);
 
+  const baseScopedItems = useMemo(() => {
+    if (!activeTrip || !activeTripCodeSet) return items;
+    return items.filter((i) => {
+      const code = normalizeItemCode(i?.item_code);
+      return code && activeTripCodeSet.has(code);
+    });
+  }, [items, activeTrip, activeTripCodeSet]);
+
   const seasonModeCounts = useMemo(
     () => ({
-      all: items.length,
-      summer: items.filter((i) => itemMatchesSeasonMode(i, 'summer')).length,
-      autumn_winter: items.filter((i) => itemMatchesSeasonMode(i, 'autumn_winter')).length,
+      all: baseScopedItems.length,
+      summer: baseScopedItems.filter((i) => itemMatchesSeasonMode(i, 'summer')).length,
+      autumn_winter: baseScopedItems.filter((i) => itemMatchesSeasonMode(i, 'autumn_winter')).length,
     }),
-    [items]
+    [baseScopedItems]
   );
 
   const seasonScopedItems = useMemo(
-    () => items.filter((i) => itemMatchesSeasonMode(i, seasonMode)),
-    [items, seasonMode]
+    () =>
+      activeTrip
+        ? baseScopedItems
+        : baseScopedItems.filter((i) => itemMatchesSeasonMode(i, seasonMode)),
+    [baseScopedItems, activeTrip, seasonMode]
   );
 
   const categoryCounts = useMemo(() => {
@@ -111,13 +163,20 @@ export default function WardrobePanel({
         activeSubCategory === '全部' ||
         item.sub_category === activeSubCategory;
       if (!subMatch) return false;
+      if (
+        !itemMatchesAdvancedFilters(item, advancedFilters, {
+          activeTripCodeSet,
+        })
+      ) {
+        return false;
+      }
       if (!q) return true;
       const tagsJoined = (item.tags || []).map((t) => `${t} #${t}`).join(' ');
       const seasonJoined = formatItemSeasonLabels(item).join(' ');
-      const haystack = `${item.brand || ''} ${item.name} ${item.category} ${item.sub_category || ''} ${item.color} ${item.fit} ${item.tempRange} ${tagsJoined} ${seasonJoined}`.toLowerCase();
+      const haystack = `${item.item_code || ''} ${item.brand || ''} ${item.name} ${item.category} ${item.sub_category || ''} ${item.color} ${item.material || ''} ${item.thickness || ''} ${item.fit} ${item.tempRange} ${item.reserved_note || ''} ${tagsJoined} ${seasonJoined}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [sortedItems, activeCategory, activeSubCategory, searchQuery]);
+  }, [sortedItems, activeCategory, activeSubCategory, advancedFilters, activeTripCodeSet, searchQuery]);
 
   const handleDragStart = (e, itemId) => {
     if (!canDragReorder) return;
@@ -184,40 +243,77 @@ export default function WardrobePanel({
           </button>
         </div>
 
-        {/* Seasonal Quick-Switch Bar (全部 / ☀️ 夏天衣櫃 / ❄️ 秋冬衣櫃) */}
-        <div
-          role="group"
-          aria-label="衣櫃換季分類切換"
-          className="grid grid-cols-3 gap-1 mb-2 bg-[#EFECE5] p-0.5 border border-[#E2DFD7]"
-        >
-          {WARDROBE_SEASON_MODES.map((m) => {
-            const isActive = seasonMode === m.id;
-            const count = seasonModeCounts[m.id] ?? 0;
-            return (
+        {/* Active Travel Closet Lock Banner */}
+        {activeTrip ? (
+          <div className="mb-2 px-2.5 py-2 bg-[#F4EAE2] border border-[#9A5B32]/50 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Lock className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                <span className="text-[11px] font-bold text-[#7C4421] truncate">
+                  旅行衣櫃模式：{activeTrip.name}（{baseScopedItems.length} 件）
+                </span>
+              </div>
+              {activeTrip.expectedTemp && (
+                <span className="font-mono text-[9.5px] text-[#9A5B32] shrink-0">
+                  {activeTrip.expectedTemp}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
-                key={m.id}
                 type="button"
-                onClick={() => onChangeSeasonMode?.(m.id)}
-                className={`px-1 py-1 text-[10px] font-semibold transition-all whitespace-nowrap flex items-center justify-center gap-0.5 ${
-                  isActive
-                    ? m.id === 'summer'
-                      ? 'bg-[#9A5B32] text-white shadow-sm'
-                      : 'bg-[#18181B] text-white shadow-sm'
-                    : 'bg-transparent text-[#52525B] hover:bg-white/80 hover:text-[#18181B]'
-                }`}
+                onClick={onOpenTravelCloset}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#9A5B32] hover:bg-[#7C4421] text-white text-[10px] font-semibold transition-colors whitespace-nowrap"
               >
-                <span>{m.label}</span>
-                <span
-                  className={`font-mono text-[9px] ${
-                    isActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                <Luggage className="w-3 h-3" />
+                <span>管理執箱＆OOTD</span>
+              </button>
+              <button
+                type="button"
+                onClick={onUnlockTripMode}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-white hover:bg-[#18181B] hover:text-white border border-[#9A5B32]/40 text-[#7C4421] text-[10px] font-semibold transition-colors whitespace-nowrap"
+              >
+                <Unlock className="w-3 h-3" />
+                <span>返回全衣櫃</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Seasonal Quick-Switch Bar (全部 / ☀️ 夏天衣櫃 / ❄️ 秋冬衣櫃) */
+          <div
+            role="group"
+            aria-label="衣櫃換季分類切換"
+            className="grid grid-cols-3 gap-1 mb-2 bg-[#EFECE5] p-0.5 border border-[#E2DFD7]"
+          >
+            {WARDROBE_SEASON_MODES.map((m) => {
+              const isActive = seasonMode === m.id;
+              const count = seasonModeCounts[m.id] ?? 0;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChangeSeasonMode?.(m.id)}
+                  className={`px-1 py-1 text-[10px] font-semibold transition-all whitespace-nowrap flex items-center justify-center gap-0.5 ${
+                    isActive
+                      ? m.id === 'summer'
+                        ? 'bg-[#9A5B32] text-white shadow-sm'
+                        : 'bg-[#18181B] text-white shadow-sm'
+                      : 'bg-transparent text-[#52525B] hover:bg-white/80 hover:text-[#18181B]'
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{m.label}</span>
+                  <span
+                    className={`font-mono text-[9px] ${
+                      isActive ? 'text-[#F4EAE2]' : 'text-[#A1A1AA]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Search Bar */}
         <div className="relative mb-2">
@@ -226,7 +322,7 @@ export default function WardrobePanel({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜尋品牌、單品、分類、顏色、標籤（如 Musinsa、休閒長袖裇衫、#待收貨）..."
+            placeholder="搜尋短 ID（如 OUT-001）、品牌、單品、物料、標籤..."
             className="w-full pl-8 pr-7 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs text-[#18181B] placeholder:text-[#A1A1AA] transition-colors"
           />
           {searchQuery && (
@@ -238,6 +334,19 @@ export default function WardrobePanel({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+
+        {/* Multi-Condition Advanced Filter Bar */}
+        <div className="mb-2">
+          <AdvancedFilterBar
+            filters={advancedFilters}
+            onChangeFilters={setAdvancedFilters}
+            isOpen={showAdvancedFilters}
+            onToggleOpen={() => setShowAdvancedFilters((v) => !v)}
+            showTripMembershipFilter={Boolean(activeTrip)}
+            tripName={activeTrip?.name || ''}
+            compact
+          />
         </div>
 
         {/* Tier 1: Main Category Filter Strip + Sort Dropdown on the Right */}
@@ -391,7 +500,10 @@ export default function WardrobePanel({
                 setActiveCategory('全部');
                 setActiveSubCategory('全部');
                 setSearchQuery('');
-                if (seasonMode !== 'all') onChangeSeasonMode?.('all');
+                if (activeAdvFilterCount > 0) {
+                  setAdvancedFilters({ ...DEFAULT_ADVANCED_FILTERS });
+                }
+                if (!activeTrip && seasonMode !== 'all') onChangeSeasonMode?.('all');
               }}
               className="px-3 py-1 bg-[#18181B] text-white text-[11px]"
             >
@@ -409,6 +521,14 @@ export default function WardrobePanel({
               const isPendingDelivery = (item.tags || []).includes('待收貨');
               const binId = getItemWardrobeBin(item);
               const binMeta = getWardrobeBinMeta(binId);
+              const itemCode = normalizeItemCode(item.item_code) || item.item_code || '';
+              const isReserved = hasItemReservedMarker(item);
+              const tripItemEntry = activeTrip && itemCode ? activeTripItemByCode[itemCode] : null;
+              const packingMeta = tripItemEntry
+                ? getPackingStatusMeta(tripItemEntry.packing_status)
+                : null;
+              const usageCount =
+                activeTrip && itemCode ? tripUsageMap[itemCode]?.wearCount ?? 0 : null;
 
               return (
                 <article
@@ -432,10 +552,10 @@ export default function WardrobePanel({
                       : 'border-[#E2DFD7] hover:border-[#18181B]'
                   }`}
                 >
-                  {/* Top Editorial Strip: Category + Pure Static Non-Clickable Seasonal Label */}
+                  {/* Top Editorial Strip: item_code + Category + Pure Static Non-Clickable Seasonal Label */}
                   <div className="px-2 pt-2 pb-1 flex items-center justify-between gap-1 min-w-0">
                     <span
-                      className={`font-mono text-[9.5px] tracking-[0.06em] text-[#71717A] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
+                      className={`font-mono text-[9px] tracking-[0.04em] text-[#52525B] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
                         canDragReorder ? 'cursor-grab active:cursor-grabbing' : ''
                       }`}
                       title={canDragReorder ? '按住拖拉調整順序' : undefined}
@@ -443,7 +563,10 @@ export default function WardrobePanel({
                       {canDragReorder && (
                         <GripVertical className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#9A5B32] -ml-0.5 shrink-0" />
                       )}
-                      {item.category}
+                      {itemCode && (
+                        <span className="font-semibold text-[#18181B] mr-0.5">{itemCode}</span>
+                      )}
+                      <span className="text-[#A1A1AA]">{item.category}</span>
                     </span>
                     <span
                       className={`pointer-events-none select-none px-1.5 py-0.5 border text-[9px] font-medium whitespace-nowrap shrink-0 ${
@@ -476,8 +599,8 @@ export default function WardrobePanel({
                       />
                     )}
 
-                    {/* Top-Left Status Badges: 📌 必穿 + 待收貨 */}
-                    {(isPinned || isPendingDelivery) && (
+                    {/* Top-Left Status Badges: 📌 必穿 + 待收貨 + 預留 */}
+                    {(isPinned || isPendingDelivery || isReserved) && (
                       <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
                         {isPinned && (
                           <span className="px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2] text-[8.5px] font-semibold tracking-wide whitespace-nowrap shadow-sm">
@@ -487,6 +610,14 @@ export default function WardrobePanel({
                         {isPendingDelivery && (
                           <span className="px-1.5 py-0.5 bg-[#9A5B32] text-white text-[8.5px] font-semibold tracking-wide whitespace-nowrap">
                             待收貨
+                          </span>
+                        )}
+                        {isReserved && (
+                          <span
+                            title={item.reserved_note || item.reserved_date || '已預留'}
+                            className="px-1.5 py-0.5 bg-amber-600/90 text-white text-[8.5px] font-semibold tracking-wide whitespace-nowrap max-w-[110px] truncate"
+                          >
+                            已預留
                           </span>
                         )}
                       </div>
@@ -552,6 +683,26 @@ export default function WardrobePanel({
                           </span>
                         )}
                       </div>
+                      {activeTrip && packingMeta && (
+                        <div className="mt-1.5 flex items-center gap-1 flex-wrap">
+                          <span
+                            className={`px-1.5 py-0.2 border text-[9px] font-semibold whitespace-nowrap ${packingMeta.badgeClass}`}
+                          >
+                            {packingMeta.shortLabel}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.2 border text-[9px] font-mono font-semibold whitespace-nowrap ${
+                              usageCount === 0
+                                ? 'bg-red-50 border-red-200 text-red-700'
+                                : usageCount === 1
+                                ? 'bg-amber-50 border-amber-300 text-amber-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            }`}
+                          >
+                            {usageCount === 0 ? '未安排' : `×${usageCount} 次`}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 

@@ -4,10 +4,24 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '1.1.0',
+    stage: 'Release',
+    date: '2026-12-24 15:10',
+    commit: '最新',
+    title: '新增「旅行衣櫃」模組、固定短 ID 系統、多條件組合篩選、畫布分享連結及 AI 清單總覽模式',
+    changes: [
+      '建立單品固定不可變短 ID（item_code，如 OUT-001／TOP-001／BTM-001／SHO-001／BAG-001／ACC-001）及可選欄位（物料、厚薄、預留備註／日期）：現有 114 件單品完成零破壞自動編號，新增單品自動遞增且改名永不變號；同時保留 v1.0.3 全部 Gemini 模型分流、思考設定與 0 Token 預先篩衫漏斗。',
+      '嚴格分離旅行資料架構（trips／trip_items／ootd_logs）並新增「旅行衣櫃」介面：支援建立／編輯／切換行程、執箱 Checklist 分組（「去程機場上身套裝」／「已執」／「未執」）連進度條，以及每日 OOTD 記錄與單品重複穿著次數統計（自動提示只著 1 次或未安排穿著單品方便減重）。',
+      '支援「旅行衣櫃鎖定模式」：開啟後手動揀衫與 AI 造型師（Gemini／OpenAI／本地規則引擎）候選單品池均 100% 鎖定於該旅行衣櫃已加入的單品，防止配出未帶去旅行的衣物。',
+      '於衣櫃列表、旅行選衫及清單總覽加入進階多條件組合篩選：支援同時按溫度區間、顏色、主／細分類、物料、厚薄、預留標記及是否已加入當前旅行衣櫃篩選，並支援一鍵清除。',
+      '於畫布工具列新增「複製成套清單」與「複製分享連結」（支援 ?canvas=OUT-001,TOP-001&mode=ig|29cm|proportion 自動載入畫布與切換模式）；同時新增「AI／清單總覽模式（?view=catalog）」純文字表格，提供一鍵複製 Markdown／JSON 供外部 AI 讀取（絕不暴露任何 API Key 或密鑰）。',
+    ],
+  },
+  {
     version: '1.0.3',
     stage: 'Release',
     date: '2026-12-24 14:38',
-    commit: '4a9874c',
+    commit: '6bd405e',
     title: 'Gemini 模型選擇器升級、輕量分流與思考等級設定、0 Token 預先篩衫漏斗及用量監控',
     changes: [
       '新增共用「GeminiModelControls」混合選擇器（「⚙️ 設定」與「API 設定」同步升級）：提供快捷按鈕（gemini-3.8-flash／gemini-2.5-flash／gemini-3.5-flash-lite）、官方可用模型下拉選單及自訂輸入框；新增「讀取可用模型」按鈕直接向 Google API 篩選支援 generateContent 的真實模型，並於「測試連線」顯示回應毫秒數（ms）。',

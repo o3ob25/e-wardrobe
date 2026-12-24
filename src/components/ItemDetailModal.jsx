@@ -52,6 +52,11 @@ import {
   analyzeGarmentAnchorsWithGemini,
   recognizeGarmentMetadataWithGemini,
 } from '../utils/stylistEngine';
+import {
+  MATERIAL_OPTIONS,
+  THICKNESS_OPTIONS,
+  hasItemReservedMarker,
+} from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
 
@@ -89,6 +94,10 @@ export default function ItemDetailModal({
   const [color, setColor] = useState(item.color || '');
   const [tempRange, setTempRange] = useState(item.tempRange || '');
   const [fit, setFit] = useState(item.fit || '');
+  const [material, setMaterial] = useState(item.material || '');
+  const [thickness, setThickness] = useState(item.thickness || '');
+  const [reservedNote, setReservedNote] = useState(item.reserved_note || '');
+  const [reservedDate, setReservedDate] = useState(item.reserved_date || '');
   const [tagsText, setTagsText] = useState((item.tags || []).join(', '));
   const [seasons, setSeasons] = useState(() => ensureItemSeasons(item).seasons);
   const [wardrobeBin, setWardrobeBin] = useState(() =>
@@ -146,6 +155,10 @@ export default function ItemDetailModal({
     setColor(src.color || '');
     setTempRange(src.tempRange || '');
     setFit(src.fit || '');
+    setMaterial(src.material || '');
+    setThickness(src.thickness || '');
+    setReservedNote(src.reserved_note || '');
+    setReservedDate(src.reserved_date || '');
     setTagsText((src.tags || []).join(', '));
     setSeasons(ensureItemSeasons(src).seasons);
     setWardrobeBin(
@@ -1008,6 +1021,8 @@ export default function ItemDetailModal({
     const { wardrobeBin: _removedBin, ...baseItem } = item;
     const savedPayload = {
       ...baseItem,
+      // Immutable short ID: always preserve existing item_code verbatim
+      ...(item.item_code ? { item_code: item.item_code } : {}),
       brand: brand.trim(),
       name: name.trim(),
       category,
@@ -1015,6 +1030,10 @@ export default function ItemDetailModal({
       color: color.trim() || '未指定',
       tempRange: tempRange.trim() || '全年',
       fit: fit.trim() || '標準',
+      material: material.trim(),
+      thickness: thickness.trim(),
+      reserved_note: reservedNote.trim(),
+      reserved_date: reservedDate.trim(),
       tags,
       seasons,
       ...(wardrobeBin ? { wardrobeBin } : {}),
@@ -1129,6 +1148,11 @@ export default function ItemDetailModal({
               <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
+                    {item.item_code && (
+                      <span className="font-mono text-[10px] font-bold tracking-[0.06em] px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2]">
+                        {item.item_code}
+                      </span>
+                    )}
                     <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32]">
                       單品檔案 // {category} · {subCategory}
                     </p>
@@ -1304,6 +1328,29 @@ export default function ItemDetailModal({
                         </p>
                       </div>
 
+                      <div>
+                        <p className="text-[10.5px] font-medium text-[#71717A] mb-0.5">物料</p>
+                        <p className="text-xs font-medium text-[#18181B]">
+                          {material.trim() || '未指定'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10.5px] font-medium text-[#71717A] mb-0.5">厚薄</p>
+                        <p className="text-xs font-medium text-[#18181B]">
+                          {thickness.trim() || '未指定'}
+                        </p>
+                      </div>
+
+                      {hasItemReservedMarker({ reserved_note: reservedNote, reserved_date: reservedDate }) && (
+                        <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
+                          <p className="text-[10.5px] font-medium text-[#71717A] mb-0.5">預留標記</p>
+                          <p className="text-xs font-semibold text-amber-800">
+                            {reservedDate ? `${reservedDate} · ` : ''}
+                            {reservedNote || '已預留'}
+                          </p>
+                        </div>
+                      )}
+
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
                         <p className="text-[10.5px] font-medium text-[#71717A] mb-1.5">風格標籤</p>
                         {parsedTags.length > 0 ? (
@@ -1392,10 +1439,17 @@ export default function ItemDetailModal({
             {/* MOBILE (< 768px) READ-ONLY VIEW — COMPACT ONE-SCREEN ("一版睇晒・免捲動") */}
             <div className="flex md:hidden flex-col max-h-[92dvh] overflow-hidden">
               {/* Compact Mobile Top Bar */}
-              <div className="px-3.5 py-2 bg-white border-b border-[#E2DFD7] flex items-center justify-between shrink-0">
-                <p className="font-mono text-[10px] tracking-[0.14em] text-[#9A5B32] font-semibold">
-                  單品檔案 // 檢視模式
-                </p>
+              <div className="px-3.5 py-2 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {item.item_code && (
+                    <span className="font-mono text-[9.5px] font-bold px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2] shrink-0">
+                      {item.item_code}
+                    </span>
+                  )}
+                  <p className="font-mono text-[10px] tracking-[0.14em] text-[#9A5B32] font-semibold truncate">
+                    單品檔案 // 檢視模式
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={onClose}
@@ -1537,6 +1591,27 @@ export default function ItemDetailModal({
                       {seasonLabels.join(' ')}
                     </p>
                   </div>
+                  <div>
+                    <p className="text-[10px] text-[#71717A]">物料</p>
+                    <p className="text-[11px] font-semibold text-[#18181B] truncate">
+                      {material.trim() || '未指定'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[#71717A]">厚薄</p>
+                    <p className="text-[11px] font-semibold text-[#18181B] truncate">
+                      {thickness.trim() || '未指定'}
+                    </p>
+                  </div>
+                  {hasItemReservedMarker({ reserved_note: reservedNote, reserved_date: reservedDate }) && (
+                    <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-[#71717A]">預留標記</span>
+                      <span className="text-[11px] font-semibold text-amber-800 truncate">
+                        {reservedDate ? `${reservedDate} · ` : ''}
+                        {reservedNote || '已預留'}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Read-Only Static Wardrobe Bin Display (editable only inside "✏️ 編輯資料") */}
                   <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
@@ -1622,6 +1697,14 @@ export default function ItemDetailModal({
             <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
+                  {item.item_code && (
+                    <span
+                      title="固定短 ID（修改單品名稱後仍保持不變）"
+                      className="font-mono text-[10px] font-bold tracking-[0.06em] px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2]"
+                    >
+                      {item.item_code} · 固定編號
+                    </span>
+                  )}
                   <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32]">
                     編輯單品檔案 // {category} · {subCategory}
                   </p>
@@ -2218,6 +2301,71 @@ export default function ItemDetailModal({
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                        物料（選填）
+                      </label>
+                      <input
+                        type="text"
+                        list="ewardrobe-detail-material-options"
+                        value={material}
+                        onChange={(e) => setMaterial(e.target.value)}
+                        placeholder="純棉、尼龍、針織..."
+                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      />
+                      <datalist id="ewardrobe-detail-material-options">
+                        {MATERIAL_OPTIONS.map((m) => (
+                          <option key={m} value={m} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                        厚薄（選填）
+                      </label>
+                      <select
+                        aria-label="厚薄"
+                        value={thickness}
+                        onChange={(e) => setThickness(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      >
+                        <option value="">不指定</option>
+                        {THICKNESS_OPTIONS.map((th) => (
+                          <option key={th} value={th}>
+                            {th}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                        預留備註（選填）
+                      </label>
+                      <input
+                        type="text"
+                        value={reservedNote}
+                        onChange={(e) => setReservedNote(e.target.value)}
+                        placeholder="例：預留給福岡 Day 1"
+                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                        預留日期（選填）
+                      </label>
+                      <input
+                        type="date"
+                        value={reservedDate}
+                        onChange={(e) => setReservedDate(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                      />
                     </div>
                   </div>
 

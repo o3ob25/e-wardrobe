@@ -15,6 +15,9 @@ import {
   Loader2,
   RotateCcw,
   Layers,
+  Copy,
+  Link2,
+  Lock,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -197,6 +200,9 @@ export default function CanvasStudio({
   onSnapToProportion,
   onOpenItemDetail,
   weather,
+  activeTrip = null,
+  onCopyOutfitList,
+  onCopyShareUrl,
 }) {
   const canvasRef = useRef(null);
   const proportionStageRef = useRef(null);
@@ -525,11 +531,17 @@ export default function CanvasStudio({
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm font-bold tracking-wide text-[#18181B]">視覺穿搭畫布</h2>
                 <span className="font-mono text-[10px] text-[#71717A]">
                   ({canvasItems.length} 件)
                 </span>
+                {activeTrip && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/40 text-[9.5px] font-semibold text-[#7C4421] whitespace-nowrap">
+                    <Lock className="w-2.5 h-2.5 shrink-0" />
+                    <span>旅行櫃鎖定：{activeTrip.name}</span>
+                  </span>
+                )}
               </div>
             </div>
 
@@ -639,13 +651,31 @@ export default function CanvasStudio({
           </div>
         </div>
 
-        {/* Canvas Hint & Proportion Align Strip */}
+        {/* Canvas Hint, Share List / URL & Proportion Align Strip */}
         {canvasItems.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
             <span className="font-mono text-[9.5px] text-[#71717A] hidden md:inline">
               提示：懸停衣物捲動滾輪可縮放 40%–300%
             </span>
             <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+              <button
+                type="button"
+                onClick={onCopyOutfitList}
+                title="一鍵複製成套穿搭文字清單（含 item_code、品牌與名稱）"
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] text-[10.5px] font-medium transition-colors whitespace-nowrap"
+              >
+                <Copy className="w-3 h-3 text-[#9A5B32]" />
+                <span>複製成套清單</span>
+              </button>
+              <button
+                type="button"
+                onClick={onCopyShareUrl}
+                title="產生並複製帶單品短 ID 與畫布模式的分享連結"
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] text-[10.5px] font-medium transition-colors whitespace-nowrap"
+              >
+                <Link2 className="w-3 h-3 text-[#9A5B32]" />
+                <span>複製分享連結</span>
+              </button>
               {canvasMode === 'proportion' && (
                 <button
                   type="button"

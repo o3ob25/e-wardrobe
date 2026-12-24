@@ -27,6 +27,8 @@ import {
   ensureItemTaxonomy,
   migrateItemsTaxonomy,
 } from './taxonomy';
+import { ensureItemsHaveCodes, THICKNESS_OPTIONS } from './itemMeta';
+import { normalizeTravelData } from './travelCloset';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const AI_PROVIDER_PREF_KEY_PREFIX = 'e_wardrobe_ai_provider_v1';
@@ -159,35 +161,38 @@ export function mergeNewPurchaseItems(
 
 export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
   const isMain = !profileId || profileId === MAIN_PROFILE_ID;
-  return {
-    version: 1,
-    items: isMain
-      ? migrateItemsTaxonomy(
+  const seededItems = isMain
+    ? ensureItemsHaveCodes(
+        migrateItemsTaxonomy(
           migrateItemsBrandSplit(ensureItemsHaveSeasons(ALL_INITIAL_WARDROBE_ITEMS)).items
         ).items
-      : [],
-    savedOotds: isMain ? DEFAULT_SAVED_OOTDS : [],
+      )
+    : [];
+  const defaultOotds = isMain ? DEFAULT_SAVED_OOTDS : [];
+  const travelInit = normalizeTravelData({
     trips: isMain
       ? DEFAULT_TRIPS
       : [
           {
             id: `trip-${Date.now()}`,
             name: '我的旅行執篋清單',
-            destination: '自由行',
+            location: '自由行',
             startDate: new Date().toISOString().slice(0, 10),
-            days: [
-              {
-                id: 'day-1',
-                dayNumber: 1,
-                dateLabel: 'Day 1',
-                title: '第 1 日行程穿搭',
-                ootdId: '',
-                extraItemIds: [],
-              },
-            ],
-            packedItemIds: [],
+            endDate: new Date().toISOString().slice(0, 10),
+            expectedTemp: '',
+            notes: '',
           },
         ],
+    items: seededItems,
+    savedOotds: defaultOotds,
+  });
+  return {
+    version: 1,
+    items: seededItems,
+    savedOotds: defaultOotds,
+    trips: travelInit.trips,
+    trip_items: travelInit.trip_items,
+    ootd_logs: travelInit.ootd_logs,
     canvasItems: isMain ? INITIAL_CANVAS_ITEMS : [],
     aiProvider: DEFAULT_AI_PROVIDER,
     geminiApiKey: ENV_GEMINI_API_KEY || '',
@@ -261,16 +266,32 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
 
     // One-time seasonal bin reset (clears prior manual overrides & applies autumn/winter accessory rules)
     const alreadySeasonalBinReset = Boolean(parsed.seasonalBinResetV1Done);
-    const finalItems = alreadySeasonalBinReset
+    const seasonalItems = alreadySeasonalBinReset
       ? taxonomyItems
       : resetItemsToDefaultWardrobeBins(taxonomyItems);
+
+    // Ensure immutable short codes (`item_code`) & optional material/thickness defaults (zero-destructive)
+    const finalItems = ensureItemsHaveCodes(seasonalItems);
+
+    const savedOotdsHydrated = Array.isArray(parsed.savedOotds)
+      ? parsed.savedOotds
+      : defaults.savedOotds;
+    const travelNormalized = normalizeTravelData({
+      trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
+      trip_items: Array.isArray(parsed.trip_items) ? parsed.trip_items : null,
+      ootd_logs: Array.isArray(parsed.ootd_logs) ? parsed.ootd_logs : null,
+      items: finalItems,
+      savedOotds: savedOotdsHydrated,
+    });
 
     const hydrated = {
       ...defaults,
       ...parsed,
       items: finalItems,
-      savedOotds: Array.isArray(parsed.savedOotds) ? parsed.savedOotds : defaults.savedOotds,
-      trips: Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : defaults.trips,
+      savedOotds: savedOotdsHydrated,
+      trips: travelNormalized.trips,
+      trip_items: travelNormalized.trip_items,
+      ootd_logs: travelNormalized.ootd_logs,
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
       aiProvider:
         loadAiProviderPreference(profileId) ||
@@ -376,6 +397,8 @@ export function exportBackupJson(data, profileMeta = null) {
       items: data.items,
       savedOotds: data.savedOotds,
       trips: data.trips,
+      trip_items: Array.isArray(data.trip_items) ? data.trip_items : [],
+      ootd_logs: Array.isArray(data.ootd_logs) ? data.ootd_logs : [],
       canvasItems: data.canvasItems,
       aiProvider: VALID_AI_PROVIDERS.has(data.aiProvider)
         ? data.aiProvider
@@ -428,45 +451,69 @@ export function parseBackupJson(rawText) {
     throw new Error('JSON 檔案格式不正確，找不到衣櫃單品資料 (items)。');
   }
 
-  const sanitizedItems = ensureItemsHaveSeasons(
-    source.items.map((item, idx) =>
-      ensureItemTaxonomy({
-        id: item.id || `imported-${Date.now()}-${idx}`,
-        brand: typeof item.brand === 'string' ? item.brand.trim() : '',
-        name: String(item.name || '未命名單品'),
-        category: typeof item.category === 'string' ? item.category : '上衣',
-        ...(typeof item.sub_category === 'string' && item.sub_category.trim()
-          ? { sub_category: item.sub_category.trim() }
-          : {}),
-        color: String(item.color || '未指定'),
-        tempRange: String(item.tempRange || '全年'),
-        fit: String(item.fit || '標準'),
-        tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
-        ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
-        ...(VALID_WARDROBE_BINS.has(item.wardrobeBin) ? { wardrobeBin: item.wardrobeBin } : {}),
-        productUrl: String(item.productUrl || ''),
-        mainImage: String(item.mainImage || ''),
-        ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
-        ...(item.backImage ? { backImage: String(item.backImage) } : {}),
-        ...(item.backOriginalImage ? { backOriginalImage: String(item.backOriginalImage) } : {}),
-        inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
-        ...(item.collarAnchor &&
-        typeof item.collarAnchor.x === 'number' &&
-        typeof item.collarAnchor.y === 'number'
-          ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
-          : {}),
-        ...(typeof item.shoulderWidthRatio === 'number'
-          ? { shoulderWidthRatio: item.shoulderWidthRatio }
-          : {}),
-        ...(item.createdAt ? { createdAt: item.createdAt } : {}),
-      })
+  const sanitizedItems = ensureItemsHaveCodes(
+    ensureItemsHaveSeasons(
+      source.items.map((item, idx) =>
+        ensureItemTaxonomy({
+          id: item.id || `imported-${Date.now()}-${idx}`,
+          ...(typeof item.item_code === 'string' && item.item_code.trim()
+            ? { item_code: item.item_code.trim().toUpperCase() }
+            : {}),
+          brand: typeof item.brand === 'string' ? item.brand.trim() : '',
+          name: String(item.name || '未命名單品'),
+          category: typeof item.category === 'string' ? item.category : '上衣',
+          ...(typeof item.sub_category === 'string' && item.sub_category.trim()
+            ? { sub_category: item.sub_category.trim() }
+            : {}),
+          color: String(item.color || '未指定'),
+          ...(typeof item.material === 'string' && item.material.trim()
+            ? { material: item.material.trim() }
+            : {}),
+          ...(typeof item.thickness === 'string' && THICKNESS_OPTIONS.includes(item.thickness.trim())
+            ? { thickness: item.thickness.trim() }
+            : {}),
+          ...(typeof item.reserved_note === 'string' ? { reserved_note: item.reserved_note.trim() } : {}),
+          ...(typeof item.reserved_date === 'string' ? { reserved_date: item.reserved_date.trim() } : {}),
+          tempRange: String(item.tempRange || '全年'),
+          fit: String(item.fit || '標準'),
+          tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+          ...(Array.isArray(item.seasons) ? { seasons: item.seasons } : {}),
+          ...(VALID_WARDROBE_BINS.has(item.wardrobeBin) ? { wardrobeBin: item.wardrobeBin } : {}),
+          productUrl: String(item.productUrl || ''),
+          mainImage: String(item.mainImage || ''),
+          ...(item.originalImage ? { originalImage: String(item.originalImage) } : {}),
+          ...(item.backImage ? { backImage: String(item.backImage) } : {}),
+          ...(item.backOriginalImage ? { backOriginalImage: String(item.backOriginalImage) } : {}),
+          inspoImages: Array.isArray(item.inspoImages) ? item.inspoImages.map(String) : [],
+          ...(item.collarAnchor &&
+          typeof item.collarAnchor.x === 'number' &&
+          typeof item.collarAnchor.y === 'number'
+            ? { collarAnchor: { x: item.collarAnchor.x, y: item.collarAnchor.y } }
+            : {}),
+          ...(typeof item.shoulderWidthRatio === 'number'
+            ? { shoulderWidthRatio: item.shoulderWidthRatio }
+            : {}),
+          ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+        })
+      )
     )
   );
 
+  const restoredOotds = Array.isArray(source.savedOotds) ? source.savedOotds : [];
+  const restoredTravel = normalizeTravelData({
+    trips: Array.isArray(source.trips) && source.trips.length > 0 ? source.trips : DEFAULT_TRIPS,
+    trip_items: Array.isArray(source.trip_items) ? source.trip_items : null,
+    ootd_logs: Array.isArray(source.ootd_logs) ? source.ootd_logs : null,
+    items: sanitizedItems,
+    savedOotds: restoredOotds,
+  });
+
   return {
     items: sanitizedItems,
-    savedOotds: Array.isArray(source.savedOotds) ? source.savedOotds : [],
-    trips: Array.isArray(source.trips) && source.trips.length > 0 ? source.trips : DEFAULT_TRIPS,
+    savedOotds: restoredOotds,
+    trips: restoredTravel.trips,
+    trip_items: restoredTravel.trip_items,
+    ootd_logs: restoredTravel.ootd_logs,
     canvasItems: Array.isArray(source.canvasItems) ? source.canvasItems : [],
     aiProvider: VALID_AI_PROVIDERS.has(source.aiProvider)
       ? source.aiProvider
