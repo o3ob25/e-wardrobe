@@ -31,7 +31,7 @@ class LookbookErrorBoundary extends Component {
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
-      errorMsg: error?.message || '造型庫載入時發生未預期錯誤',
+      errorMsg: error?.message || '穿搭簿載入時發生未預期錯誤',
     };
   }
 
@@ -40,7 +40,7 @@ class LookbookErrorBoundary extends Component {
       return (
         <div className="p-8 text-center bg-white border border-red-200 space-y-3">
           <AlertTriangle className="w-8 h-8 text-red-600 mx-auto" />
-          <h4 className="text-sm font-bold text-[#18181B]">造型庫顯示異常</h4>
+          <h4 className="text-sm font-bold text-[#18181B]">穿搭簿顯示異常</h4>
           <p className="text-xs text-[#52525B] max-w-md mx-auto">
             {this.state.errorMsg}
           </p>
@@ -190,7 +190,7 @@ function LookbookCard({
           ) : (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[9.5px] font-semibold text-[#52525B] shrink-0">
               <Bookmark className="w-2.5 h-2.5 text-[#9A5B32]" />
-              <span>日常造型</span>
+              <span>日常穿搭</span>
             </span>
           )}
         </div>
@@ -641,7 +641,7 @@ export default function LookbookTravelModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="造型庫"
+        aria-label="穿搭簿"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
@@ -651,14 +651,14 @@ export default function LookbookTravelModal({
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               <div>
                 <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-                  OOTD LOOKBOOK // 日常造型 × 旅行紀錄
+                  OOTD LOOKBOOK // 日常穿搭 × 旅行紀錄
                 </p>
-                <h3 className="text-base font-bold text-[#18181B]">造型庫</h3>
+                <h3 className="text-base font-bold text-[#18181B]">穿搭簿</h3>
               </div>
 
               <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5">
                 {[
-                  { id: 'daily', label: `日常造型 (${counts.daily})` },
+                  { id: 'daily', label: `日常穿搭 (${counts.daily})` },
                   { id: 'trip', label: `旅行 OOTD (${counts.trip})` },
                   { id: 'all', label: `全部 (${counts.all})` },
                 ].map((tab) => (
@@ -697,7 +697,7 @@ export default function LookbookTravelModal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="關閉造型庫"
+                aria-label="關閉穿搭簿"
                 className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2]"
               >
                 <X className="w-4 h-4" />
@@ -713,15 +713,15 @@ export default function LookbookTravelModal({
                 <div>
                   <p className="text-sm font-bold text-[#18181B] mb-1">
                     {filterTab === 'daily'
-                      ? '尚未儲存任何日常造型'
+                      ? '尚未儲存任何日常穿搭'
                       : filterTab === 'trip'
                       ? '尚未建立旅行 OOTD 記錄'
-                      : '造型庫目前尚未有儲存套裝'}
+                      : '穿搭簿目前尚未有儲存套裝'}
                   </p>
                   <p className="text-xs text-[#71717A] max-w-md mx-auto">
                     {filterTab === 'trip'
                       ? '可於「旅行衣櫃」中為行程 Day 1 ~ Day N 指派或儲存每日 OOTD。'
-                      : '在主畫布排好穿搭後，點擊「儲存至造型庫」即可一鍵收藏日常套裝，隨時套用重穿。'}
+                      : '在主畫布排好穿搭後，點擊「存入穿搭簿」即可一鍵收藏日常套裝，隨時套用重穿。'}
                   </p>
                 </div>
                 <button

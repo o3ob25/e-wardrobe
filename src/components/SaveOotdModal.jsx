@@ -39,17 +39,17 @@ export default function SaveOotdModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="儲存常用 OOTD"
+        aria-label="存入穿搭簿"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-[#F6F5F2] border border-[#18181B] shadow-float animate-editorial-in"
       >
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              日常造型收藏（獨立於旅行衣櫃）
+              日常穿搭收藏（獨立於旅行衣櫃）
             </p>
             <h3 className="text-sm font-bold text-[#18181B]">
-              儲存至造型庫（{canvasCount} 件單品）
+              存入穿搭簿（{canvasCount} 件單品）
             </h3>
           </div>
           <button
@@ -128,7 +128,7 @@ export default function SaveOotdModal({
               className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
-              <span>儲存至造型庫</span>
+              <span>存入穿搭簿</span>
             </button>
           </div>
         </form>

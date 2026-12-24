@@ -1780,7 +1780,7 @@ function WardrobeStudio({
       items: canvasItems.map((ci) => ({ ...ci })),
     };
     setSavedOotds((prev) => [newOotd, ...prev]);
-    notify(`已將「${newOotd.name}」儲存至造型庫！`);
+    notify(`已將「${newOotd.name}」存入穿搭簿！`);
   };
 
   const handleLoadOotdToCanvas = (ootd) => {
@@ -1825,13 +1825,13 @@ function WardrobeStudio({
 
     if (ootd.note) {
       setAutoOutfitNote({
-        reason: `已載入造型「${ootd.name || '日常造型'}」`,
+        reason: `已載入穿搭「${ootd.name || '日常穿搭'}」`,
         tip: ootd.note,
         source: 'local',
       });
     }
     setMobileTab('studio');
-    notify(`已將「${ootd.name || '日常造型'}」套用至畫布！`);
+    notify(`已將「${ootd.name || '日常穿搭'}」套用至畫布！`);
   };
 
   const handleUpdateOotd = (ootdId, patch) => {
@@ -1876,7 +1876,7 @@ function WardrobeStudio({
         coverImage: finalCover,
       };
       setSavedOotds((prev) => [newOotd, ...prev]);
-      notify(`已建立「${newOotdName}」並儲存 AI 封面圖至 Lookbook！`);
+      notify(`已建立「${newOotdName}」並儲存 AI 封面圖至穿搭簿！`);
     }
   };
 

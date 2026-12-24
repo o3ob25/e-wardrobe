@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Table2,
   Lock,
+  Bookmark,
 } from 'lucide-react';
 
 export default function TopNav({
@@ -124,10 +125,11 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenLookbook}
-            title="開啟常用造型庫"
+            title="開啟穿搭簿"
+            aria-label="穿搭簿"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
-            <span>造型庫</span>
+            <span>穿搭簿</span>
           </button>
 
           <button
@@ -164,25 +166,25 @@ export default function TopNav({
             type="button"
             onClick={onOpenAddItem}
             aria-label="新增單品"
-            className="inline-flex items-center gap-0.5 px-2 py-1.5 bg-[#18181B] text-white text-[11px] font-medium whitespace-nowrap"
+            className="inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-[#18181B] text-white text-[10.5px] font-medium whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3 h-3 shrink-0" />
             <span>新增</span>
           </button>
           <button
             type="button"
             onClick={onOpenTravelCloset}
             aria-label="旅行衣櫃"
-            className={`inline-flex items-center gap-0.5 px-2 py-1.5 border text-[11px] font-medium whitespace-nowrap ${
+            className={`inline-flex items-center gap-0.5 px-1.5 py-1.5 border text-[10.5px] font-medium whitespace-nowrap ${
               activeTrip
                 ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
                 : 'bg-white border-[#D8D4CB] text-[#18181B]'
             }`}
           >
             {activeTrip ? (
-              <Lock className="w-3 h-3" />
+              <Lock className="w-3 h-3 shrink-0" />
             ) : (
-              <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
+              <Luggage className="w-3 h-3 text-[#9A5B32] shrink-0" />
             )}
             <span>旅行</span>
           </button>
@@ -190,15 +192,27 @@ export default function TopNav({
             type="button"
             onClick={onOpenCatalogView}
             aria-label="清單總覽"
-            className="inline-flex items-center px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
+            title="清單總覽"
+            className="inline-flex items-center px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
           >
-            <Table2 className="w-3.5 h-3.5" />
+            <Table2 className="w-3.5 h-3.5 shrink-0" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLookbook}
+            aria-label="穿搭簿"
+            title="開啟穿搭簿"
+            className="inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
+          >
+            <Bookmark className="w-3 h-3 text-[#9A5B32] shrink-0" />
+            <span>穿搭簿</span>
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
             aria-label="設定"
-            className="inline-flex items-center px-2 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[11px] font-medium whitespace-nowrap"
+            title="設定"
+            className="inline-flex items-center px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
           >
             <span>⚙️</span>
           </button>

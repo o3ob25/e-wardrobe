@@ -55,7 +55,7 @@ export default function PasswordLockScreen({ onUnlock, passwordSource = 'env' })
               E-WARDROBE
             </h1>
             <p className="text-xs text-[#71717A] leading-relaxed">
-              私人電子衣櫃已上鎖，請輸入存取密碼以解鎖並同步雲端造型庫。
+              私人電子衣櫃已上鎖，請輸入存取密碼以解鎖並同步雲端穿搭簿。
             </p>
           </div>
 

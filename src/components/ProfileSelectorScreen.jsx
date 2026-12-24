@@ -160,7 +160,7 @@ export default function ProfileSelectorScreen({
             選擇衣櫃
           </h1>
           <p className="text-xs sm:text-[13px] text-[#71717A] max-w-md mx-auto leading-relaxed">
-            每個使用者皆擁有獨立的衣櫃單品、OOTD 造型庫、雲端資料列與專屬圖片資料夾，彼此互不干擾。
+            每個使用者皆擁有獨立的衣櫃單品、OOTD 穿搭簿、雲端資料列與專屬圖片資料夾，彼此互不干擾。
           </p>
         </div>
 
