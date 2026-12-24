@@ -4,10 +4,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
+    version: '1.1.3',
+    stage: 'Release',
+    date: '2026-12-24 16:40',
+    commit: '最新',
+    title: '統一電腦版與手機版頂部導覽列圖示風格（「穿搭簿」書籤及「設定」線框齒輪）',
+    changes: [
+      '統一電腦版與手機版頂部導覽列「穿搭簿」按鈕之單色線框書籤圖示（Bookmark），並與「清單總覽」共用圖示規格及按鈕樣式常數，確保跨裝置排版與線寬一致。',
+      '將「設定」按鈕原有的系統 Emoji（⚙️）全面替換為單色線框齒輪圖示（Settings），消除 iPhone（iOS）與 Windows Chrome 之間的跨裝置顯示差異。',
+    ],
+  },
+  {
     version: '1.1.2',
     stage: 'Release',
     date: '2026-12-24 16:30',
-    commit: '最新',
+    commit: '70c53ca',
     title: '全站統一改名為「穿搭簿」並補回手機版頂部導覽列「穿搭簿」入口',
     changes: [
       '將全站用戶介面字眼「造型庫」統一更名為「穿搭簿」，包含頂部導覽列、畫布「存入穿搭簿」按鈕、彈窗標題、空狀態引導文字、Toast 提示訊息及分頁標籤（「日常穿搭／旅行 OOTD／全部」），底層資料結構（savedOotds／ootd_logs／trip_id）與原有紀錄完全保留不變。',

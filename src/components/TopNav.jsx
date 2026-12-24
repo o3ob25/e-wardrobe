@@ -9,7 +9,14 @@ import {
   Table2,
   Lock,
   Bookmark,
+  Settings,
 } from 'lucide-react';
+
+const DESKTOP_SECONDARY_BTN_CLASS =
+  'inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0';
+const MOBILE_SECONDARY_BTN_CLASS =
+  'inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap';
+const SECONDARY_ICON_CLASS = 'w-3.5 h-3.5 text-[#52525B] shrink-0';
 
 export default function TopNav({
   weather,
@@ -116,9 +123,9 @@ export default function TopNav({
             type="button"
             onClick={onOpenCatalogView}
             title="切換至 AI 清單總覽模式（純文字表格・一鍵複製 Markdown／JSON）"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className={DESKTOP_SECONDARY_BTN_CLASS}
           >
-            <Table2 className="w-3.5 h-3.5 text-[#52525B] shrink-0" />
+            <Table2 className={SECONDARY_ICON_CLASS} />
             <span>清單總覽</span>
           </button>
 
@@ -127,8 +134,9 @@ export default function TopNav({
             onClick={onOpenLookbook}
             title="開啟穿搭簿"
             aria-label="穿搭簿"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className={DESKTOP_SECONDARY_BTN_CLASS}
           >
+            <Bookmark className={SECONDARY_ICON_CLASS} />
             <span>穿搭簿</span>
           </button>
 
@@ -136,9 +144,11 @@ export default function TopNav({
             type="button"
             onClick={onOpenSettings}
             title="開啟設定（用戶與雲端同步、AI 引擎設定、圖片維護、JSON 備份與還原、更新日誌）"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            aria-label="設定"
+            className={DESKTOP_SECONDARY_BTN_CLASS}
           >
-            <span>⚙️ 設定</span>
+            <Settings className={SECONDARY_ICON_CLASS} />
+            <span>設定</span>
           </button>
 
           {/* Prominent Collapsible AI Stylist Toggle Button */}
@@ -193,18 +203,18 @@ export default function TopNav({
             onClick={onOpenCatalogView}
             aria-label="清單總覽"
             title="清單總覽"
-            className="inline-flex items-center px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
+            className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <Table2 className="w-3.5 h-3.5 shrink-0" />
+            <Table2 className={SECONDARY_ICON_CLASS} />
           </button>
           <button
             type="button"
             onClick={onOpenLookbook}
             aria-label="穿搭簿"
             title="開啟穿搭簿"
-            className="inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
+            className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <Bookmark className="w-3 h-3 text-[#9A5B32] shrink-0" />
+            <Bookmark className={SECONDARY_ICON_CLASS} />
             <span>穿搭簿</span>
           </button>
           <button
@@ -212,9 +222,9 @@ export default function TopNav({
             onClick={onOpenSettings}
             aria-label="設定"
             title="設定"
-            className="inline-flex items-center px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap"
+            className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <span>⚙️</span>
+            <Settings className={SECONDARY_ICON_CLASS} />
           </button>
         </div>
       </div>
