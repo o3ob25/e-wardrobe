@@ -646,51 +646,62 @@ export default function LookbookTravelModal({
         className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
         <LookbookErrorBoundary onClose={onClose}>
-          {/* Top Modal Header with Filter Tabs */}
-          <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-3 shrink-0">
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          {/* Top Modal Header */}
+          <div className="px-4 sm:px-6 py-3 bg-white border-b border-[#E2DFD7] flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-3 shrink-0">
+            {/* Row 1 on mobile / Left Title Block on desktop */}
+            <div className="flex items-start justify-between gap-3 w-full md:w-auto">
               <div>
                 <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
                   OOTD LOOKBOOK // 日常穿搭 × 旅行紀錄
                 </p>
                 <h3 className="text-base font-bold text-[#18181B]">穿搭簿</h3>
               </div>
-
-              <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5">
-                {[
-                  { id: 'daily', label: `日常穿搭 (${counts.daily})` },
-                  { id: 'trip', label: `旅行 OOTD (${counts.trip})` },
-                  { id: 'all', label: `全部 (${counts.all})` },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFilterTab(tab.id)}
-                    className={`px-2.5 sm:px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      filterTab === tab.id
-                        ? tab.id === 'trip'
-                          ? 'bg-[#9A5B32] text-white'
-                          : 'bg-[#18181B] text-white'
-                        : 'text-[#52525B] hover:text-[#18181B]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              {/* Mobile-only Close Button: Locked strictly at top-right row 1 */}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="關閉穿搭簿"
+                className="md:hidden p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Filter Tabs: Row 2 on mobile, Center on desktop */}
+            <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5 w-full md:w-auto overflow-x-auto no-scrollbar">
+              {[
+                { id: 'daily', label: `日常穿搭 (${counts.daily})` },
+                { id: 'trip', label: `旅行 OOTD (${counts.trip})` },
+                { id: 'all', label: `全部 (${counts.all})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterTab(tab.id)}
+                  className={`flex-1 md:flex-initial px-2.5 sm:px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap text-center ${
+                    filterTab === tab.id
+                      ? tab.id === 'trip'
+                        ? 'bg-[#9A5B32] text-white'
+                        : 'bg-[#18181B] text-white'
+                      : 'text-[#52525B] hover:text-[#18181B]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Desktop-only Right Action Bar */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
               {onOpenTravelCloset && (
                 <button
                   type="button"
                   onClick={() => {
-                    onClose?.();
                     onOpenTravelCloset();
                   }}
-                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#9A5B32]/40 hover:border-[#9A5B32] text-[#7C4421] text-xs font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#9A5B32]/40 hover:border-[#9A5B32] text-[#7C4421] text-xs font-medium"
                 >
-                  <Luggage className="w-3.5 h-3.5 text-[#9A5B32]" />
+                  <Luggage className="w-3.5 h-3.5 text-[#52525B]" />
                   <span>管理旅行衣櫃</span>
                 </button>
               )}
@@ -698,7 +709,7 @@ export default function LookbookTravelModal({
                 type="button"
                 onClick={onClose}
                 aria-label="關閉穿搭簿"
-                className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2]"
+                className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

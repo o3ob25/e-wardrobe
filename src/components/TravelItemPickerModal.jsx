@@ -123,7 +123,7 @@ export default function TravelItemPickerModal({
             type="button"
             onClick={onClose}
             aria-label="關閉選擇器"
-            className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2]"
+            className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

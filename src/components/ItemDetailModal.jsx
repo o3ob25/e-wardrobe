@@ -82,6 +82,9 @@ export default function ItemDetailModal({
   geminiThinkingLevel = 'default',
   trips = [],
   tripItems = [],
+  externalIsEditing = false,
+  onStartEdit,
+  onEndEdit,
   onAddTripItem,
   onUpdateTripItemStatus,
   onRemoveTripItem,
@@ -140,7 +143,8 @@ export default function ItemDetailModal({
   const initialTaxonomy = inferTaxonomyForItem(item);
 
   // Default strictly to Read-Only View Mode; unlocks full form only after clicking "✏️ 編輯資料"
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(Boolean(externalIsEditing));
+  const suppressEndEditRef = useRef(false);
 
   const [brand, setBrand] = useState(item.brand || '');
   const [name, setName] = useState(item.name || '');
@@ -299,6 +303,7 @@ export default function ItemDetailModal({
     // Protect existing main image by defaulting clipboard paste target to Inspo photos
     setPasteTarget(mainImage ? 'inspo' : 'main');
     setIsEditing(true);
+    onStartEdit?.();
   };
 
   const handleCancelEdit = useCallback(() => {
@@ -322,7 +327,22 @@ export default function ItemDetailModal({
     editSnapshotRef.current = null;
     setCropTarget(null);
     setIsEditing(false);
-  }, [backImage, backOriginalImage, item, mainImage, onPatchItem, originalImage, syncFormFromSource]);
+    if (suppressEndEditRef.current) {
+      suppressEndEditRef.current = false;
+    } else {
+      onEndEdit?.();
+    }
+  }, [backImage, backOriginalImage, item, mainImage, onEndEdit, onPatchItem, originalImage, syncFormFromSource]);
+
+  useEffect(() => {
+    if (externalIsEditing && !isEditing) {
+      handleEnterEditMode();
+    } else if (!externalIsEditing && isEditing) {
+      // History already popped: do NOT trigger another history.back()
+      suppressEndEditRef.current = true;
+      handleCancelEdit();
+    }
+  }, [externalIsEditing]);
 
   // Escape & ArrowLeft/ArrowRight key behavior
   useEffect(() => {
@@ -1113,6 +1133,7 @@ export default function ItemDetailModal({
     setConfirmDelete(false);
     // Save cleanly and return to Read-Only View Mode!
     setIsEditing(false);
+    onEndEdit?.();
   };
 
   const parsedTags = tagsText
@@ -1241,7 +1262,7 @@ export default function ItemDetailModal({
                     type="button"
                     onClick={onClose}
                     aria-label="關閉單品檔案"
-                    className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] transition-colors"
+                    className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] transition-colors shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1509,7 +1530,7 @@ export default function ItemDetailModal({
                   type="button"
                   onClick={onClose}
                   aria-label="關閉單品檔案"
-                  className="p-1 text-[#71717A] hover:text-[#18181B]"
+                  className="p-1 text-[#71717A] hover:text-[#18181B] shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1765,7 +1786,6 @@ export default function ItemDetailModal({
                             <button
                               type="button"
                               onClick={() => {
-                                onClose?.();
                                 onOpenTravelCloset();
                               }}
                               className="px-3 py-1 bg-[#18181B] text-white text-[11px] font-semibold"
@@ -2737,7 +2757,6 @@ export default function ItemDetailModal({
                         type="button"
                         onClick={() => {
                           onDeleteItem(item.id);
-                          onClose();
                         }}
                         className="px-2 py-0.5 bg-red-600 text-white font-semibold"
                       >

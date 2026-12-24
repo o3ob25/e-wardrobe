@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Luggage,
@@ -43,6 +43,9 @@ export default function TravelClosetPanel({
   ootdLogs = [],
   activeTripId = null,
   canvasGarments = [],
+  isVisualPickerOpen,
+  onOpenVisualPicker,
+  onCloseVisualPicker,
   onLockTripMode,
   onUnlockTripMode,
   onCreateTrip,
@@ -61,7 +64,13 @@ export default function TravelClosetPanel({
     activeTripId || trips[0]?.id || ''
   );
   const [activeSubTab, setActiveSubTab] = useState('checklist'); // 'checklist' | 'ootd' | 'stats'
-  const [showVisualPicker, setShowVisualPicker] = useState(false);
+  const [showVisualPicker, setShowVisualPicker] = useState(Boolean(isVisualPickerOpen));
+
+  useEffect(() => {
+    if (typeof isVisualPickerOpen === 'boolean') {
+      setShowVisualPicker(isVisualPickerOpen);
+    }
+  }, [isVisualPickerOpen]);
   const [showTripForm, setShowTripForm] = useState(null); // null | 'create' | 'edit'
   const [tripForm, setTripForm] = useState({
     name: '',
@@ -321,15 +330,26 @@ export default function TravelClosetPanel({
         className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Luggage className="w-5 h-5 text-[#9A5B32] shrink-0" />
-            <div>
-              <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-                TRAVEL CLOSET // 實際帶咩 × 每日 OOTD × 減重分析
-              </p>
-              <h3 className="text-base font-bold text-[#18181B]">🧳 旅行衣櫃管理</h3>
+        <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-start justify-between gap-2.5 w-full md:w-auto min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Luggage className="w-5 h-5 text-[#52525B] shrink-0" />
+              <div>
+                <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
+                  TRAVEL CLOSET // 實際帶咩 × 每日 OOTD × 減重分析
+                </p>
+                <h3 className="text-base font-bold text-[#18181B]">🧳 旅行衣櫃管理</h3>
+              </div>
             </div>
+            {/* Mobile-only Close Button */}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="關閉旅行衣櫃"
+              className="md:hidden p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -344,7 +364,7 @@ export default function TravelClosetPanel({
                     onClose?.();
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap ${
+                className={`w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap ${
                   isLockedToSelected
                     ? 'bg-[#9A5B32] text-white border-[#9A5B32] hover:bg-[#7C4421]'
                     : 'bg-[#18181B] text-white border-[#18181B] hover:bg-[#9A5B32]'
@@ -363,11 +383,12 @@ export default function TravelClosetPanel({
                 )}
               </button>
             )}
+            {/* Desktop-only Close Button */}
             <button
               type="button"
               onClick={onClose}
               aria-label="關閉旅行衣櫃"
-              className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2]"
+              className="hidden md:inline-flex p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -544,7 +565,10 @@ export default function TravelClosetPanel({
           {selectedTrip && (
             <button
               type="button"
-              onClick={() => setShowVisualPicker(true)}
+              onClick={() => {
+                setShowVisualPicker(true);
+                onOpenVisualPicker?.();
+              }}
               className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 my-1 bg-[#9A5B32] hover:bg-[#7C4421] text-white text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1231,7 +1255,10 @@ export default function TravelClosetPanel({
           trip={selectedTrip}
           items={items}
           tripItems={tripItems}
-          onClose={() => setShowVisualPicker(false)}
+          onClose={() => {
+            setShowVisualPicker(false);
+            onCloseVisualPicker?.();
+          }}
           onBatchAdd={(codes, targetStatus) => {
             codes.forEach((code) => {
               onAddTripItem?.(selectedTrip.id, code, targetStatus || 'unpacked');

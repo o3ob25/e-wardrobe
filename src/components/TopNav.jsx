@@ -12,11 +12,22 @@ import {
   Settings,
 } from 'lucide-react';
 
+const DESKTOP_PRIMARY_BTN_CLASS =
+  'inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-[#18181B] text-white text-xs font-medium tracking-wide hover:bg-[#9A5B32] transition-colors whitespace-nowrap shrink-0';
 const DESKTOP_SECONDARY_BTN_CLASS =
-  'inline-flex items-center gap-1 px-2.5 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0';
-const MOBILE_SECONDARY_BTN_CLASS =
-  'inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-white border border-[#D8D4CB] text-[#18181B] text-[10.5px] font-medium whitespace-nowrap';
+  'inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-white text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] hover:bg-[#FAF9F6] text-xs font-medium transition-colors whitespace-nowrap shrink-0';
+const DESKTOP_LOCKED_BTN_CLASS =
+  'inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-[#9A5B32] text-white border border-[#9A5B32] hover:bg-[#7C4421] text-xs font-semibold transition-colors whitespace-nowrap shrink-0';
 const SECONDARY_ICON_CLASS = 'w-3.5 h-3.5 text-[#52525B] shrink-0';
+
+// Mobile (<768px): Uniform Square Icon-Only Buttons
+const MOBILE_PRIMARY_BTN_CLASS =
+  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#18181B] hover:bg-[#9A5B32] text-white transition-colors shrink-0';
+const MOBILE_SECONDARY_BTN_CLASS =
+  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#52525B] hover:text-[#18181B] transition-colors shrink-0';
+const MOBILE_LOCKED_BTN_CLASS =
+  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#9A5B32] text-white border border-[#9A5B32] hover:bg-[#7C4421] transition-colors shrink-0';
+const MOBILE_ICON_CLASS = 'w-4 h-4 shrink-0';
 
 export default function TopNav({
   weather,
@@ -89,9 +100,11 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenAddItem}
-            className="inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 bg-[#18181B] text-white text-xs font-medium tracking-wide hover:bg-[#9A5B32] transition-colors whitespace-nowrap shrink-0"
+            title="新增單品"
+            aria-label="新增單品"
+            className={DESKTOP_PRIMARY_BTN_CLASS}
           >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <Plus className="w-3.5 h-3.5 text-white shrink-0" />
             <span>新增單品</span>
           </button>
 
@@ -103,16 +116,13 @@ export default function TopNav({
                 ? `目前鎖定旅行衣櫃：${activeTrip.name}（點擊管理執箱清單與每日 OOTD）`
                 : '開啟旅行衣櫃（執箱清單、每日 OOTD 與重複穿著統計）'
             }
-            className={`inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
-              activeTrip
-                ? 'bg-[#9A5B32] text-white border-[#9A5B32] hover:bg-[#7C4421]'
-                : 'bg-white text-[#18181B] border-[#9A5B32]/40 hover:border-[#9A5B32] hover:bg-[#F4EAE2]/60'
-            }`}
+            aria-label={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
+            className={activeTrip ? DESKTOP_LOCKED_BTN_CLASS : DESKTOP_SECONDARY_BTN_CLASS}
           >
             {activeTrip ? (
-              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <Lock className="w-3.5 h-3.5 text-white shrink-0" />
             ) : (
-              <Luggage className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+              <Luggage className={SECONDARY_ICON_CLASS} />
             )}
             <span className="max-w-[120px] truncate">
               {activeTrip ? activeTrip.name : '旅行衣櫃'}
@@ -123,6 +133,7 @@ export default function TopNav({
             type="button"
             onClick={onOpenCatalogView}
             title="切換至 AI 清單總覽模式（純文字表格・一鍵複製 Markdown／JSON）"
+            aria-label="清單總覽"
             className={DESKTOP_SECONDARY_BTN_CLASS}
           >
             <Table2 className={SECONDARY_ICON_CLASS} />
@@ -170,33 +181,29 @@ export default function TopNav({
           </button>
         </div>
 
-        {/* Right: Mobile Compact Actions */}
-        <div className="flex md:hidden items-center gap-1 shrink-0">
+        {/* Right: Mobile Compact Actions (Uniform Square Icon-Only Buttons) */}
+        <div className="flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenAddItem}
             aria-label="新增單品"
-            className="inline-flex items-center gap-0.5 px-1.5 py-1.5 bg-[#18181B] text-white text-[10.5px] font-medium whitespace-nowrap"
+            title="新增單品"
+            className={MOBILE_PRIMARY_BTN_CLASS}
           >
-            <Plus className="w-3 h-3 shrink-0" />
-            <span>新增</span>
+            <Plus className="w-4 h-4 text-white shrink-0" />
           </button>
           <button
             type="button"
             onClick={onOpenTravelCloset}
-            aria-label="旅行衣櫃"
-            className={`inline-flex items-center gap-0.5 px-1.5 py-1.5 border text-[10.5px] font-medium whitespace-nowrap ${
-              activeTrip
-                ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
-                : 'bg-white border-[#D8D4CB] text-[#18181B]'
-            }`}
+            aria-label={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
+            title={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
+            className={activeTrip ? MOBILE_LOCKED_BTN_CLASS : MOBILE_SECONDARY_BTN_CLASS}
           >
             {activeTrip ? (
-              <Lock className="w-3 h-3 shrink-0" />
+              <Lock className="w-4 h-4 text-white shrink-0" />
             ) : (
-              <Luggage className="w-3 h-3 text-[#9A5B32] shrink-0" />
+              <Luggage className={MOBILE_ICON_CLASS} />
             )}
-            <span>旅行</span>
           </button>
           <button
             type="button"
@@ -205,7 +212,7 @@ export default function TopNav({
             title="清單總覽"
             className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <Table2 className={SECONDARY_ICON_CLASS} />
+            <Table2 className={MOBILE_ICON_CLASS} />
           </button>
           <button
             type="button"
@@ -214,8 +221,7 @@ export default function TopNav({
             title="開啟穿搭簿"
             className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <Bookmark className={SECONDARY_ICON_CLASS} />
-            <span>穿搭簿</span>
+            <Bookmark className={MOBILE_ICON_CLASS} />
           </button>
           <button
             type="button"
@@ -224,7 +230,7 @@ export default function TopNav({
             title="設定"
             className={MOBILE_SECONDARY_BTN_CLASS}
           >
-            <Settings className={SECONDARY_ICON_CLASS} />
+            <Settings className={MOBILE_ICON_CLASS} />
           </button>
         </div>
       </div>

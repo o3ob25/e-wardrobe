@@ -100,7 +100,7 @@ export default function App() {
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState(() => {
     const wantsDirectOpen =
-      initialUrlParams.view === 'catalog' || initialUrlParams.canvasCodes.length > 0;
+      Boolean(initialUrlParams.view) || initialUrlParams.canvasCodes.length > 0;
     if (!wantsDirectOpen) return null;
     const list = loadLocalProfiles();
     const main = list.find((p) => p.id === MAIN_PROFILE_ID) || list[0];
@@ -450,12 +450,20 @@ function WardrobeStudio({
   // Modals & batch actions
   const [showAddModal, setShowAddModal] = useState(false);
   const [activeDetailItemId, setActiveDetailItemId] = useState(null);
-  const [showLookbookModal, setShowLookbookModal] = useState(false);
-  const [showTravelClosetModal, setShowTravelClosetModal] = useState(false);
+  const [detailSubScreen, setDetailSubScreen] = useState(null); // null | 'edit'
+  const [travelPickerOpen, setTravelPickerOpen] = useState(false);
+  const [showLookbookModal, setShowLookbookModal] = useState(
+    initialUrlParams?.view === 'lookbook'
+  );
+  const [showTravelClosetModal, setShowTravelClosetModal] = useState(
+    initialUrlParams?.view === 'trips'
+  );
   const [showSaveOotdModal, setShowSaveOotdModal] = useState(false);
   const [showBatchPasteModal, setShowBatchPasteModal] = useState(false);
   const [showAiCompositeModal, setShowAiCompositeModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(
+    initialUrlParams?.view === 'settings'
+  );
   const [showApiSettingsModal, setShowApiSettingsModal] = useState(false);
   const [autoTrimmingAll, setAutoTrimmingAll] = useState(false);
 
@@ -1455,19 +1463,216 @@ function WardrobeStudio({
     [activeTrip, tripItems, ootdLogs]
   );
 
-  // Sync `?view=catalog` query param cleanly without full page reload
-  const handleSetViewMode = useCallback((nextView) => {
-    setViewMode(nextView);
-    if (typeof window !== 'undefined' && window.history?.replaceState) {
-      const url = new URL(window.location.href);
-      if (nextView === 'catalog') {
-        url.searchParams.set('view', 'catalog');
-      } else {
-        url.searchParams.delete('view');
-      }
-      window.history.replaceState({}, '', url.toString());
+  // Helper to construct URL preserving existing search params (canvas, mode, etc.)
+  const getUrlWithView = useCallback((targetView) => {
+    if (typeof window === 'undefined') return '';
+    const url = new URL(window.location.href);
+    if (targetView && targetView !== 'studio') {
+      url.searchParams.set('view', targetView);
+    } else {
+      url.searchParams.delete('view');
     }
+    return url.toString();
   }, []);
+
+  // Central state applicator (invoked on popstate or state transitions)
+  const applyHistoryState = useCallback((state) => {
+    const v = state?.view || 'studio';
+    setViewMode(v === 'catalog' ? 'catalog' : 'studio');
+    setShowTravelClosetModal(v === 'trips');
+    setShowLookbookModal(v === 'lookbook');
+    setShowSettingsModal(v === 'settings');
+
+    const m = state?.modal || null;
+    setShowAddModal(m === 'addItem');
+    setActiveDetailItemId(m === 'detail' ? state.modalPayload : null);
+    setDetailSubScreen(state?.subScreen || null);
+    setTravelPickerOpen(state?.modal === 'tripPicker' || state?.subScreen === 'tripPicker');
+    setShowSaveOotdModal(m === 'saveOotd');
+    setShowBatchPasteModal(m === 'batchPaste');
+    setShowAiCompositeModal(m === 'aiComposite');
+    setShowApiSettingsModal(m === 'apiSettings');
+  }, []);
+
+  // Top-level view transition (e.g. clicking '旅行衣櫃', '清單總覽', '穿搭簿', '設定')
+  const handleOpenTopView = useCallback(
+    (targetView) => {
+      const currentDepth = window.history?.state?.depth ?? 0;
+      const nextState = {
+        ewardrobe: true,
+        depth: currentDepth + 1,
+        view: targetView,
+        modal: null,
+        modalPayload: null,
+        subScreen: null,
+      };
+      const nextUrl = getUrlWithView(targetView);
+      window.history.pushState(nextState, '', nextUrl);
+      applyHistoryState(nextState);
+    },
+    [applyHistoryState, getUrlWithView]
+  );
+
+  // Replace current top-level view cleanly (e.g. Lookbook -> TravelCloset without double pop)
+  const handleSwitchTopView = useCallback(
+    (targetView) => {
+      const currentDepth = window.history?.state?.depth ?? 0;
+      const nextState = {
+        ewardrobe: true,
+        depth: currentDepth > 0 ? currentDepth : 1,
+        view: targetView,
+        modal: null,
+        modalPayload: null,
+        subScreen: null,
+      };
+      const nextUrl = getUrlWithView(targetView);
+      if (currentDepth > 0) {
+        window.history.replaceState(nextState, '', nextUrl);
+      } else {
+        window.history.pushState(nextState, '', nextUrl);
+      }
+      applyHistoryState(nextState);
+    },
+    [applyHistoryState, getUrlWithView]
+  );
+
+  // Secondary modal opening (e.g. '+ 新增單品', ItemDetailModal, TravelItemPickerModal)
+  const handleOpenModal = useCallback(
+    (modalName, modalPayload = null, subScreen = null) => {
+      const currentDepth = window.history?.state?.depth ?? 0;
+      const currentView =
+        window.history?.state?.view || (viewMode === 'catalog' ? 'catalog' : 'studio');
+      const nextState = {
+        ewardrobe: true,
+        depth: currentDepth + 1,
+        view: currentView,
+        modal: modalName,
+        modalPayload,
+        subScreen,
+      };
+      window.history.pushState(nextState, '', window.location.href);
+      applyHistoryState(nextState);
+    },
+    [applyHistoryState, viewMode]
+  );
+
+  // Sub-screen opening (e.g. entering edit mode inside ItemDetailModal)
+  const handleOpenDetailEdit = useCallback(
+    (itemId) => {
+      const currentDepth = window.history?.state?.depth ?? 0;
+      const currentView =
+        window.history?.state?.view || (viewMode === 'catalog' ? 'catalog' : 'studio');
+      const nextState = {
+        ewardrobe: true,
+        depth: currentDepth + 1,
+        view: currentView,
+        modal: 'detail',
+        modalPayload: itemId,
+        subScreen: 'edit',
+      };
+      window.history.pushState(nextState, '', window.location.href);
+      applyHistoryState(nextState);
+    },
+    [applyHistoryState, viewMode]
+  );
+
+  const isClosingHistoryRef = useRef(false);
+
+  // Unified Request Close (synced with ×, Cancel, and history.back())
+  const handleRequestClose = useCallback(
+    (fallbackView = 'studio') => {
+      if (isClosingHistoryRef.current) return;
+      const state = window.history?.state;
+      if (state?.ewardrobe && typeof state.depth === 'number' && state.depth > 0) {
+        isClosingHistoryRef.current = true;
+        window.history.back();
+        setTimeout(() => {
+          isClosingHistoryRef.current = false;
+        }, 60);
+      } else {
+        // Direct link / initial entry (depth === 0)
+        const nextUrl = getUrlWithView(fallbackView === 'studio' ? null : fallbackView);
+        const nextState = {
+          ewardrobe: true,
+          depth: 0,
+          view: fallbackView,
+          modal: null,
+          modalPayload: null,
+          subScreen: null,
+        };
+        window.history.replaceState(nextState, '', nextUrl);
+        applyHistoryState(nextState);
+      }
+    },
+    [applyHistoryState, getUrlWithView]
+  );
+
+  // Close multiple history layers cleanly (e.g. Delete inside Edit -> go back 2 steps)
+  const handleCloseMultiple = useCallback(
+    (steps = 2, fallbackView = 'studio') => {
+      const state = window.history?.state;
+      if (state?.ewardrobe && typeof state.depth === 'number' && state.depth >= steps) {
+        isClosingHistoryRef.current = true;
+        window.history.go(-steps);
+        setTimeout(() => {
+          isClosingHistoryRef.current = false;
+        }, 80);
+      } else {
+        handleRequestClose(fallbackView);
+      }
+    },
+    [handleRequestClose]
+  );
+
+  // Backwards compatibility alias for setViewMode
+  const handleSetViewMode = useCallback(
+    (nextView) => {
+      if (nextView === 'catalog') {
+        handleOpenTopView('catalog');
+      } else {
+        handleRequestClose('studio');
+      }
+    },
+    [handleOpenTopView, handleRequestClose]
+  );
+
+  // Initialize history state on mount and listen to popstate
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (!window.history.state || !window.history.state.ewardrobe) {
+      const initialView = initialUrlParams?.view || 'studio';
+      const initialState = {
+        ewardrobe: true,
+        depth: 0,
+        view: initialView,
+        modal: null,
+        modalPayload: null,
+        subScreen: null,
+      };
+      window.history.replaceState(initialState, '', window.location.href);
+    }
+
+    const onPopState = (e) => {
+      const state = e.state;
+      if (!state || !state.ewardrobe) {
+        const urlParams = parseStudioUrlParams(window.location.search);
+        applyHistoryState({
+          ewardrobe: true,
+          depth: 0,
+          view: urlParams.view || 'studio',
+          modal: null,
+          modalPayload: null,
+          subScreen: null,
+        });
+        return;
+      }
+      applyHistoryState(state);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [applyHistoryState, initialUrlParams]);
 
   // Travel Closet CRUD (strictly separated trips / trip_items / ootd_logs)
   const handleCreateTrip = useCallback(
@@ -1590,12 +1795,10 @@ function WardrobeStudio({
       const nextMode = modeOverride || canvasMode;
       setCanvasMode(nextMode);
       setCanvasItems(layoutOutfitItemsOnCanvas(matched, nextMode));
-      setShowTravelClosetModal(false);
-      handleSetViewMode('studio');
       setMobileTab('studio');
       notify(`已將 ${matched.length} 件單品載入畫布！`);
     },
-    [items, canvasMode, handleSetViewMode, notify]
+    [items, canvasMode, notify]
   );
 
   const copyToClipboard = useCallback(
@@ -1893,8 +2096,8 @@ function WardrobeStudio({
           activeTrip={activeTrip}
           tripItems={tripItems}
           ootdLogs={ootdLogs}
-          onBackToStudio={() => handleSetViewMode('studio')}
-          onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
+          onBackToStudio={() => handleRequestClose('studio')}
+          onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
           onNotify={notify}
         />
         {activeDetailItem && (
@@ -1907,17 +2110,23 @@ function WardrobeStudio({
             geminiThinkingLevel={geminiThinkingLevel}
             trips={trips}
             tripItems={tripItems}
+            externalIsEditing={detailSubScreen === 'edit'}
+            onStartEdit={() => handleOpenDetailEdit(activeDetailItemId)}
+            onEndEdit={() => handleRequestClose()}
             onAddTripItem={handleAddTripItem}
             onUpdateTripItemStatus={handleUpdateTripItemStatus}
             onRemoveTripItem={handleRemoveTripItem}
-            onOpenTravelCloset={() => setShowTravelCloset(true)}
-            onClose={() => setActiveDetailItemId(null)}
+            onOpenTravelCloset={() => handleSwitchTopView('trips')}
+            onClose={() => handleRequestClose()}
             onSaveItem={handleSaveItem}
             onPatchItem={handlePatchItem}
-            onDeleteItem={handleDeleteItem}
+            onDeleteItem={(id) => {
+              handleDeleteItem(id);
+              handleCloseMultiple(detailSubScreen === 'edit' ? 2 : 1);
+            }}
             onAddToCanvas={(g) => {
               handleAddToCanvas(g);
-              handleSetViewMode('studio');
+              handleSwitchTopView('studio');
             }}
             onNotify={notify}
           />
@@ -1948,12 +2157,12 @@ function WardrobeStudio({
         onToggleCity={() =>
           setSelectedCity((prev) => (prev === 'hongkong' ? 'fukuoka' : 'hongkong'))
         }
-        onOpenAddItem={() => setShowAddModal(true)}
-        onOpenLookbook={() => setShowLookbookModal(true)}
-        onOpenTravelCloset={() => setShowTravelClosetModal(true)}
+        onOpenAddItem={() => handleOpenModal('addItem')}
+        onOpenLookbook={() => handleOpenTopView('lookbook')}
+        onOpenTravelCloset={() => handleOpenTopView('trips')}
         activeTrip={activeTrip}
-        onOpenCatalogView={() => handleSetViewMode('catalog')}
-        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenCatalogView={() => handleOpenTopView('catalog')}
+        onOpenSettings={() => handleOpenTopView('settings')}
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((v) => !v)}
         itemCount={items.length}
@@ -1979,15 +2188,15 @@ function WardrobeStudio({
             activeTrip={activeTrip}
             tripItems={tripItems}
             tripUsageMap={activeTripUsageMap}
-            onOpenTravelCloset={() => setShowTravelClosetModal(true)}
+            onOpenTravelCloset={() => handleOpenTopView('trips')}
             onUnlockTripMode={() => {
               setActiveTripId(null);
               notify('已返回全衣櫃模式');
             }}
             onReorderItems={handleReorderItems}
-            onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
+            onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
             onAddToCanvas={handleAddToCanvas}
-            onOpenAddItem={() => setShowAddModal(true)}
+            onOpenAddItem={() => handleOpenModal('addItem')}
           />
         </div>
 
@@ -2023,10 +2232,10 @@ function WardrobeStudio({
             onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
             isSmartCasual={isSmartCasual}
             onToggleSmartCasual={handleToggleSmartCasual}
-            onOpenSaveOotd={() => setShowSaveOotdModal(true)}
-            onOpenAiComposite={() => setShowAiCompositeModal(true)}
+            onOpenSaveOotd={() => handleOpenModal('saveOotd')}
+            onOpenAiComposite={() => handleOpenModal('aiComposite')}
             onSnapToProportion={handleSnapToProportion}
-            onOpenItemDetail={(garment) => setActiveDetailItemId(garment.id)}
+            onOpenItemDetail={(garment) => handleOpenModal('detail', garment.id)}
             weather={effectiveWeather}
             activeTrip={activeTrip}
             onCopyOutfitList={handleCopyOutfitList}
@@ -2069,7 +2278,7 @@ function WardrobeStudio({
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
               onSaveAiConfig={handleSaveAiConfig}
-              onOpenApiSettings={() => setShowApiSettingsModal(true)}
+              onOpenApiSettings={() => handleOpenModal('apiSettings')}
               onNotify={notify}
             />
           </div>
@@ -2092,15 +2301,15 @@ function WardrobeStudio({
               activeTrip={activeTrip}
               tripItems={tripItems}
               tripUsageMap={activeTripUsageMap}
-              onOpenTravelCloset={() => setShowTravelClosetModal(true)}
+              onOpenTravelCloset={() => handleOpenTopView('trips')}
               onUnlockTripMode={() => {
                 setActiveTripId(null);
                 notify('已返回全衣櫃模式');
               }}
               onReorderItems={handleReorderItems}
-              onSelectItemDetail={(item) => setActiveDetailItemId(item.id)}
+              onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
               onAddToCanvas={handleAddToCanvas}
-              onOpenAddItem={() => setShowAddModal(true)}
+              onOpenAddItem={() => handleOpenModal('addItem')}
             />
           </div>
         )}
@@ -2132,10 +2341,10 @@ function WardrobeStudio({
               onCloseOutfitNote={() => setIsOutfitNoteOpen(false)}
               isSmartCasual={isSmartCasual}
               onToggleSmartCasual={handleToggleSmartCasual}
-              onOpenSaveOotd={() => setShowSaveOotdModal(true)}
-              onOpenAiComposite={() => setShowAiCompositeModal(true)}
+              onOpenSaveOotd={() => handleOpenModal('saveOotd')}
+              onOpenAiComposite={() => handleOpenModal('aiComposite')}
               onSnapToProportion={handleSnapToProportion}
-              onOpenItemDetail={(garment) => setActiveDetailItemId(garment.id)}
+              onOpenItemDetail={(garment) => handleOpenModal('detail', garment.id)}
               weather={effectiveWeather}
               activeTrip={activeTrip}
               onCopyOutfitList={handleCopyOutfitList}
@@ -2173,7 +2382,7 @@ function WardrobeStudio({
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
               onSaveAiConfig={handleSaveAiConfig}
-              onOpenApiSettings={() => setShowApiSettingsModal(true)}
+              onOpenApiSettings={() => handleOpenModal('apiSettings')}
               onNotify={notify}
             />
           </div>
@@ -2195,7 +2404,7 @@ function WardrobeStudio({
           geminiModel={geminiModel}
           geminiLiteModel={geminiLiteModel}
           geminiThinkingLevel={geminiThinkingLevel}
-          onClose={() => setShowAddModal(false)}
+          onClose={() => handleRequestClose()}
           onAddItem={handleAddItem}
           onNotify={notify}
         />
@@ -2211,14 +2420,20 @@ function WardrobeStudio({
           geminiThinkingLevel={geminiThinkingLevel}
           trips={trips}
           tripItems={tripItems}
+          externalIsEditing={detailSubScreen === 'edit'}
+          onStartEdit={() => handleOpenDetailEdit(activeDetailItemId)}
+          onEndEdit={() => handleRequestClose()}
           onAddTripItem={handleAddTripItem}
           onUpdateTripItemStatus={handleUpdateTripItemStatus}
           onRemoveTripItem={handleRemoveTripItem}
-          onOpenTravelCloset={() => setShowTravelCloset(true)}
-          onClose={() => setActiveDetailItemId(null)}
+          onOpenTravelCloset={() => handleSwitchTopView('trips')}
+          onClose={() => handleRequestClose()}
           onSaveItem={handleSaveItem}
           onPatchItem={handlePatchItem}
-          onDeleteItem={handleDeleteItem}
+          onDeleteItem={(id) => {
+            handleDeleteItem(id);
+            handleCloseMultiple(detailSubScreen === 'edit' ? 2 : 1);
+          }}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}
         />
@@ -2251,14 +2466,14 @@ function WardrobeStudio({
           onSelectAiProvider={handleSelectAiProvider}
           onSaveAiConfig={handleSaveAiConfig}
           onUpdateFetchedGeminiModels={setFetchedGeminiModels}
-          onOpenApiSettings={() => setShowApiSettingsModal(true)}
+          onOpenApiSettings={() => handleOpenModal('apiSettings')}
           autoTrimmingAll={autoTrimmingAll}
           onAutoTrimOldImages={handleAutoTrimOldImages}
-          onOpenBatchPaste={() => setShowBatchPasteModal(true)}
+          onOpenBatchPaste={() => handleOpenModal('batchPaste')}
           onExportJson={handleExportJson}
           onImportJsonFile={handleImportJsonFile}
           onNotify={notify}
-          onClose={() => setShowSettingsModal(false)}
+          onClose={() => handleRequestClose()}
         />
       )}
 
@@ -2277,7 +2492,7 @@ function WardrobeStudio({
           onSaveAiConfig={handleSaveAiConfig}
           onUpdateFetchedGeminiModels={setFetchedGeminiModels}
           onNotify={notify}
-          onClose={() => setShowApiSettingsModal(false)}
+          onClose={() => handleRequestClose()}
         />
       )}
 
@@ -2293,7 +2508,7 @@ function WardrobeStudio({
           geminiLiteModel={geminiLiteModel}
           geminiThinkingLevel={geminiThinkingLevel}
           onPatchItem={handlePatchItem}
-          onClose={() => setShowBatchPasteModal(false)}
+          onClose={() => handleRequestClose()}
           onNotify={notify}
         />
       )}
@@ -2305,7 +2520,7 @@ function WardrobeStudio({
           weather={effectiveWeather}
           geminiApiKey={geminiApiKey}
           fetchedGeminiModels={fetchedGeminiModels}
-          onClose={() => setShowAiCompositeModal(false)}
+          onClose={() => handleRequestClose()}
           onSaveAsOotdCover={handleSaveAsOotdCover}
           onNotify={notify}
         />
@@ -2317,13 +2532,13 @@ function WardrobeStudio({
           savedOotds={savedOotds}
           trips={trips}
           ootdLogs={ootdLogs}
-          onClose={() => setShowLookbookModal(false)}
+          onClose={() => handleRequestClose('studio')}
           onLoadOotdToCanvas={handleLoadOotdToCanvas}
           onUpdateOotd={handleUpdateOotd}
           onDeleteOotd={handleDeleteOotd}
           onUpsertOotdLog={handleUpsertOotdLog}
           onDeleteOotdLog={handleDeleteOotdLog}
-          onOpenTravelCloset={() => setShowTravelClosetModal(true)}
+          onOpenTravelCloset={() => handleSwitchTopView('trips')}
           onCopyText={copyToClipboard}
           onNotify={notify}
         />
@@ -2337,6 +2552,9 @@ function WardrobeStudio({
           ootdLogs={ootdLogs}
           activeTripId={activeTripId}
           canvasGarments={currentCanvasGarments}
+          isVisualPickerOpen={travelPickerOpen}
+          onOpenVisualPicker={() => handleOpenModal('tripPicker')}
+          onCloseVisualPicker={() => handleRequestClose()}
           onLockTripMode={(tripId) => {
             setActiveTripId(tripId);
             const t = trips.find((x) => x.id === tripId);
@@ -2356,7 +2574,7 @@ function WardrobeStudio({
           onDeleteOotdLog={handleDeleteOotdLog}
           onLoadCodesToCanvas={handleLoadCodesToCanvas}
           onNotify={notify}
-          onClose={() => setShowTravelClosetModal(false)}
+          onClose={() => handleRequestClose('studio')}
         />
       )}
 
@@ -2365,7 +2583,7 @@ function WardrobeStudio({
           weather={effectiveWeather}
           autoOutfitNote={autoOutfitNote}
           canvasCount={canvasItems.length}
-          onClose={() => setShowSaveOotdModal(false)}
+          onClose={() => handleRequestClose()}
           onSave={handleSaveOotd}
         />
       )}
@@ -2381,7 +2599,7 @@ function WardrobeStudio({
           onForceUploadCloud={handleForceUploadCloud}
           onForcePullCloud={handleForcePullCloud}
           onLockNow={handleLockNowSafe}
-          onClose={() => setShowCloudSettingsModal(false)}
+          onClose={() => handleRequestClose()}
           onNotify={notify}
         />
       )}

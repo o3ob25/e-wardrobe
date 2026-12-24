@@ -22,13 +22,15 @@ export function urlParamToCanvasMode(param = '') {
   return null;
 }
 
+export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'settings'];
+
 /**
- * Parses URL search parameters for `?view=catalog`, `?canvas=OUT-001,TOP-002&mode=ig`.
+ * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, `?canvas=OUT-001,TOP-002&mode=ig`.
  */
 export function parseStudioUrlParams(searchString = '') {
   const params = new URLSearchParams(searchString || '');
   const rawView = (params.get('view') || '').trim().toLowerCase();
-  const view = rawView === 'catalog' ? 'catalog' : null;
+  const view = VALID_STUDIO_VIEWS.includes(rawView) ? rawView : null;
 
   const rawCanvas = (params.get('canvas') || '').trim();
   const canvasCodes = rawCanvas

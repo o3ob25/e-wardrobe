@@ -307,7 +307,7 @@ export default function SettingsModal({
               用戶管理、雲端同步、雙 AI 引擎及版本紀錄
             </p>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-bold text-[#18181B]">⚙️ 設定與更新日誌</h3>
+              <h3 className="text-base font-bold text-[#18181B]">設定與更新日誌</h3>
               <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAE2] text-[#7C4421] border border-[#9A5B32]/35">
                 {formatVersionLabel(APP_VERSION)}
               </span>
@@ -317,7 +317,7 @@ export default function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="關閉設定視窗"
-            className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] transition-colors"
+            className="p-1.5 text-[#71717A] hover:text-[#18181B] hover:bg-[#F6F5F2] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
