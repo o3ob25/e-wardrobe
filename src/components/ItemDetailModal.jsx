@@ -16,6 +16,10 @@ import {
   ArrowLeftRight,
   Link2,
   ClipboardPaste,
+  Luggage,
+  ChevronDown,
+  ChevronUp,
+  Check,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import {
@@ -56,6 +60,7 @@ import {
   MATERIAL_OPTIONS,
   THICKNESS_OPTIONS,
   hasItemReservedMarker,
+  normalizeItemCode,
 } from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
@@ -75,6 +80,12 @@ export default function ItemDetailModal({
   geminiModel,
   geminiLiteModel = '',
   geminiThinkingLevel = 'default',
+  trips = [],
+  tripItems = [],
+  onAddTripItem,
+  onUpdateTripItemStatus,
+  onRemoveTripItem,
+  onOpenTravelCloset,
   onClose,
   onSaveItem,
   onPatchItem,
@@ -82,6 +93,50 @@ export default function ItemDetailModal({
   onAddToCanvas,
   onNotify,
 }) {
+  const LAST_TRIP_STORAGE_KEY = 'ewardrobe_last_travel_trip_id';
+  const PACKING_STATUS_OPTIONS = [
+    { id: 'unpacked', label: '未執' },
+    { id: 'packed', label: '已執' },
+    { id: 'airport', label: '去程機場' },
+  ];
+  const [travelExpanded, setTravelExpanded] = useState(false);
+  const [selectedTripId, setSelectedTripId] = useState(() => {
+    try {
+      const saved = localStorage.getItem(LAST_TRIP_STORAGE_KEY);
+      if (saved && trips.some((t) => t.id === saved)) return saved;
+    } catch {}
+    return trips[0]?.id || '';
+  });
+  const [pendingTripStatus, setPendingTripStatus] = useState('unpacked');
+
+  useEffect(() => {
+    if (trips.length === 0) {
+      setSelectedTripId('');
+      return;
+    }
+    if (!trips.some((t) => t.id === selectedTripId)) {
+      try {
+        const saved = localStorage.getItem(LAST_TRIP_STORAGE_KEY);
+        if (saved && trips.some((t) => t.id === saved)) {
+          setSelectedTripId(saved);
+          return;
+        }
+      } catch {}
+      setSelectedTripId(trips[0].id);
+    }
+  }, [trips, selectedTripId]);
+
+  const normalizedCode = normalizeItemCode(item?.item_code) || String(item?.item_code || '').toUpperCase();
+  const activeSelectedTrip = trips.find((t) => t.id === selectedTripId) || trips[0] || null;
+  const existingTripEntry = activeSelectedTrip
+    ? tripItems.find(
+        (ti) =>
+          ti.trip_id === activeSelectedTrip.id &&
+          normalizeItemCode(ti.item_code) === normalizedCode
+      )
+    : null;
+  const currentStatusLabel =
+    PACKING_STATUS_OPTIONS.find((s) => s.id === existingTripEntry?.packing_status)?.label || '未執';
   const initialTaxonomy = inferTaxonomyForItem(item);
 
   // Default strictly to Read-Only View Mode; unlocks full form only after clicking "✏️ 編輯資料"
@@ -1668,6 +1723,171 @@ export default function ItemDetailModal({
                     </div>
                   </div>
                 )}
+                {/* Plan B: Collapsible One-Tap Add to Travel Closet (Collapsed by default) */}
+                <div className="border-t border-[#E2DFD7] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTravelExpanded((v) => !v)}
+                    aria-expanded={travelExpanded}
+                    className={`w-full px-3 py-2 border text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
+                      existingTripEntry
+                        ? 'bg-[#F4EAE2]/70 border-[#9A5B32]/50 text-[#7C4421]'
+                        : 'bg-[#FAF9F6] border-[#E2DFD7] hover:border-[#18181B] text-[#18181B]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      {existingTripEntry ? (
+                        <Check className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                      ) : (
+                        <Luggage className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {existingTripEntry
+                          ? `✓ 已在行程（${activeSelectedTrip?.name || '旅行'} · ${currentStatusLabel}）`
+                          : '+ 加入旅行'}
+                      </span>
+                    </span>
+                    {travelExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                    )}
+                  </button>
+
+                  {travelExpanded && (
+                    <div className="mt-2 p-3 bg-[#FAF9F6] border border-[#E2DFD7] space-y-2.5">
+                      {trips.length === 0 ? (
+                        <div className="text-center space-y-2 py-1">
+                          <p className="text-[11px] text-[#52525B]">
+                            目前尚未建立任何行程，請先前往「旅行衣櫃」建立行程。
+                          </p>
+                          {onOpenTravelCloset && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose?.();
+                                onOpenTravelCloset();
+                              }}
+                              className="px-3 py-1 bg-[#18181B] text-white text-[11px] font-semibold"
+                            >
+                              前往旅行衣櫃
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <label className="block text-[10px] font-mono text-[#71717A] mb-1">
+                              選擇行程
+                            </label>
+                            <select
+                              value={activeSelectedTrip?.id || ''}
+                              onChange={(e) => {
+                                const nextId = e.target.value;
+                                setSelectedTripId(nextId);
+                                try {
+                                  localStorage.setItem(LAST_TRIP_STORAGE_KEY, nextId);
+                                } catch {}
+                              }}
+                              className="w-full px-2.5 py-1.5 bg-white border border-[#D8D4CB] text-xs font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none"
+                            >
+                              {trips.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-mono text-[#71717A] mb-1">
+                              行李狀態
+                            </label>
+                            <div className="grid grid-cols-3 gap-1">
+                              {PACKING_STATUS_OPTIONS.map((st) => {
+                                const isActive = existingTripEntry
+                                  ? existingTripEntry.packing_status === st.id
+                                  : pendingTripStatus === st.id;
+                                return (
+                                  <button
+                                    key={st.id}
+                                    type="button"
+                                    onClick={() => {
+                                      if (existingTripEntry && activeSelectedTrip) {
+                                        onUpdateTripItemStatus?.(
+                                          activeSelectedTrip.id,
+                                          normalizedCode,
+                                          st.id
+                                        );
+                                        onNotify?.(
+                                          `已將「${item.name}」狀態更新為「${st.label}」`
+                                        );
+                                      } else {
+                                        setPendingTripStatus(st.id);
+                                      }
+                                    }}
+                                    className={`py-1.5 text-[11px] font-semibold border transition-colors ${
+                                      isActive
+                                        ? 'bg-[#18181B] text-white border-[#18181B]'
+                                        : 'bg-white text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                                    }`}
+                                  >
+                                    {st.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="pt-0.5 flex items-center justify-end gap-2">
+                            {existingTripEntry ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!activeSelectedTrip) return;
+                                  onRemoveTripItem?.(activeSelectedTrip.id, normalizedCode);
+                                  onNotify?.(
+                                    `已將「${item.name}」移出「${activeSelectedTrip.name}」`
+                                  );
+                                }}
+                                className="w-full py-1.5 bg-white border border-red-300 text-red-600 hover:bg-red-50 text-[11px] font-semibold transition-colors"
+                              >
+                                移出此行程
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!activeSelectedTrip) return;
+                                  try {
+                                    localStorage.setItem(
+                                      LAST_TRIP_STORAGE_KEY,
+                                      activeSelectedTrip.id
+                                    );
+                                  } catch {}
+                                  onAddTripItem?.(
+                                    activeSelectedTrip.id,
+                                    normalizedCode,
+                                    pendingTripStatus
+                                  );
+                                  const stLabel =
+                                    PACKING_STATUS_OPTIONS.find((s) => s.id === pendingTripStatus)
+                                      ?.label || '未執';
+                                  onNotify?.(
+                                    `已將「${item.name}」加入「${activeSelectedTrip.name}」（${stLabel}）`
+                                  );
+                                }}
+                                className="w-full py-1.5 bg-[#9A5B32] hover:bg-[#7C4421] text-white text-[11px] font-semibold transition-colors"
+                              >
+                                確認加入
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Sticky Bottom Dual Action Bar: Solid Black "+ 加入畫布" & Outline "✏️ 編輯資料" */}

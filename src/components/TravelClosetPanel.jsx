@@ -34,6 +34,7 @@ import {
 } from '../utils/wardrobeFilter';
 import AdvancedFilterBar from './AdvancedFilterBar';
 import GarmentIllustration from './GarmentIllustration';
+import TravelItemPickerModal from './TravelItemPickerModal';
 
 export default function TravelClosetPanel({
   items = [],
@@ -60,6 +61,7 @@ export default function TravelClosetPanel({
     activeTripId || trips[0]?.id || ''
   );
   const [activeSubTab, setActiveSubTab] = useState('checklist'); // 'checklist' | 'ootd' | 'stats'
+  const [showVisualPicker, setShowVisualPicker] = useState(false);
   const [showTripForm, setShowTripForm] = useState(null); // null | 'create' | 'edit'
   const [tripForm, setTripForm] = useState({
     name: '',
@@ -539,6 +541,16 @@ export default function TravelClosetPanel({
               </button>
             );
           })}
+          {selectedTrip && (
+            <button
+              type="button"
+              onClick={() => setShowVisualPicker(true)}
+              className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 my-1 bg-[#9A5B32] hover:bg-[#7C4421] text-white text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>從衣櫃加入單品</span>
+            </button>
+          )}
         </div>
 
         {/* Scrollable Content */}
@@ -1213,6 +1225,25 @@ export default function TravelClosetPanel({
           )}
         </div>
       </div>
+
+      {showVisualPicker && selectedTrip && (
+        <TravelItemPickerModal
+          trip={selectedTrip}
+          items={items}
+          tripItems={tripItems}
+          onClose={() => setShowVisualPicker(false)}
+          onBatchAdd={(codes, targetStatus) => {
+            codes.forEach((code) => {
+              onAddTripItem?.(selectedTrip.id, code, targetStatus || 'unpacked');
+            });
+            const statusLabel =
+              PACKING_STATUS_OPTIONS.find((s) => s.id === targetStatus)?.label || '未執';
+            onNotify?.(
+              `已將 ${codes.length} 件單品加入「${selectedTrip.name}」（${statusLabel}）`
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

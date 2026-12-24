@@ -1905,6 +1905,12 @@ function WardrobeStudio({
             geminiModel={geminiModel}
             geminiLiteModel={geminiLiteModel}
             geminiThinkingLevel={geminiThinkingLevel}
+            trips={trips}
+            tripItems={tripItems}
+            onAddTripItem={handleAddTripItem}
+            onUpdateTripItemStatus={handleUpdateTripItemStatus}
+            onRemoveTripItem={handleRemoveTripItem}
+            onOpenTravelCloset={() => setShowTravelCloset(true)}
             onClose={() => setActiveDetailItemId(null)}
             onSaveItem={handleSaveItem}
             onPatchItem={handlePatchItem}
@@ -2203,6 +2209,12 @@ function WardrobeStudio({
           geminiModel={geminiModel}
           geminiLiteModel={geminiLiteModel}
           geminiThinkingLevel={geminiThinkingLevel}
+          trips={trips}
+          tripItems={tripItems}
+          onAddTripItem={handleAddTripItem}
+          onUpdateTripItemStatus={handleUpdateTripItemStatus}
+          onRemoveTripItem={handleRemoveTripItem}
+          onOpenTravelCloset={() => setShowTravelCloset(true)}
           onClose={() => setActiveDetailItemId(null)}
           onSaveItem={handleSaveItem}
           onPatchItem={handlePatchItem}
