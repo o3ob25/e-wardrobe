@@ -1758,36 +1758,92 @@ function WardrobeStudio({
     }
   };
 
-  // Save current canvas as OOTD
-  const handleSaveOotd = ({ name, tempNote, note }) => {
+  // Save current canvas as daily outfit in Lookbook (independent from Travel Closet, trip_id = null)
+  const handleSaveOotd = ({ name, occasion = '', tempNote = '', note = '' }) => {
+    const itemCodes = canvasItems
+      .map((ci) => {
+        const g = items.find((i) => i.id === ci.itemId);
+        return normalizeItemCode(g?.item_code) || ci.itemId;
+      })
+      .filter(Boolean);
     const newOotd = {
       id: `ootd-${Date.now()}`,
-      name,
+      trip_id: null,
+      name: name || `${effectiveWeather.cityName} ${effectiveWeather.temp}°C 日常穿搭`,
+      occasion,
       tempNote,
+      weatherNote: tempNote,
       note,
+      canvasMode,
+      item_codes: itemCodes,
       createdAt: new Date().toISOString().slice(0, 10),
       items: canvasItems.map((ci) => ({ ...ci })),
     };
     setSavedOotds((prev) => [newOotd, ...prev]);
-    notify(`已將「${name}」儲存至 Lookbook 造型庫！`);
+    notify(`已將「${newOotd.name}」儲存至造型庫！`);
   };
 
   const handleLoadOotdToCanvas = (ootd) => {
-    setCanvasItems((ootd.items || []).map((ci, idx) => ({ ...ci, uid: `loaded-${Date.now()}-${idx}` })));
+    const targetMode = ootd.canvasMode || canvasMode;
+    if (ootd.canvasMode) {
+      setCanvasMode(ootd.canvasMode);
+    }
+
+    const rawCanvasEntries = Array.isArray(ootd.items) ? ootd.items : [];
+    const resolvedCanvasEntries = [];
+    const seenIds = new Set();
+
+    for (let idx = 0; idx < rawCanvasEntries.length; idx++) {
+      const ci = rawCanvasEntries[idx];
+      const g = findItemByCodeOrId(items, ci?.itemId || ci?.item_code);
+      if (!g || seenIds.has(g.id)) continue;
+      seenIds.add(g.id);
+      resolvedCanvasEntries.push({
+        ...ci,
+        itemId: g.id,
+        uid: `loaded-${Date.now()}-${idx}`,
+      });
+    }
+
+    if (resolvedCanvasEntries.length > 0) {
+      setCanvasItems(resolvedCanvasEntries);
+    } else if (Array.isArray(ootd.item_codes) && ootd.item_codes.length > 0) {
+      const matched = [];
+      for (const code of ootd.item_codes) {
+        const g = findItemByCodeOrId(items, code);
+        if (g && !matched.some((m) => m.id === g.id)) matched.push(g);
+      }
+      if (matched.length === 0) {
+        notify('該套裝內的單品已從衣櫃移除，無法載入畫布', 'error');
+        return;
+      }
+      setCanvasItems(layoutOutfitItemsOnCanvas(matched, targetMode));
+    } else {
+      notify('該套裝沒有可載入的單品資料', 'error');
+      return;
+    }
+
     if (ootd.note) {
       setAutoOutfitNote({
-        reason: `已載入造型「${ootd.name}」`,
+        reason: `已載入造型「${ootd.name || '日常造型'}」`,
         tip: ootd.note,
         source: 'local',
       });
     }
     setMobileTab('studio');
-    notify(`已將「${ootd.name}」載入畫布`);
+    notify(`已將「${ootd.name || '日常造型'}」套用至畫布！`);
+  };
+
+  const handleUpdateOotd = (ootdId, patch) => {
+    setSavedOotds((prev) =>
+      prev.map((o) => (o.id === ootdId ? { ...o, ...patch } : o))
+    );
+    notify(`已更新「${patch.name || '造型'}」資料`);
   };
 
   const handleDeleteOotd = (ootdId) => {
     setSavedOotds((prev) => prev.filter((o) => o.id !== ootdId));
-    notify('已刪除該 OOTD 造型');
+    notify('已刪除該造型');
   };
 
   // Save AI-synthesized unzipped flat-lay as OOTD cover image (auto-uploads to Supabase Storage if connected)
@@ -2248,10 +2304,15 @@ function WardrobeStudio({
           items={items}
           savedOotds={savedOotds}
           trips={trips}
+          ootdLogs={ootdLogs}
           onClose={() => setShowLookbookModal(false)}
           onLoadOotdToCanvas={handleLoadOotdToCanvas}
+          onUpdateOotd={handleUpdateOotd}
           onDeleteOotd={handleDeleteOotd}
-          onUpdateTrips={setTrips}
+          onUpsertOotdLog={handleUpsertOotdLog}
+          onDeleteOotdLog={handleDeleteOotdLog}
+          onOpenTravelCloset={() => setShowTravelClosetModal(true)}
+          onCopyText={copyToClipboard}
           onNotify={notify}
         />
       )}

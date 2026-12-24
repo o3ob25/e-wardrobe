@@ -8,11 +8,11 @@ export default function SaveOotdModal({
   onClose,
   onSave,
 }) {
-  const defaultTitle = `${weather?.cityName || '日常'} ${weather?.temp ?? 18}°C 韓系造型`;
-  const [name, setName] = useState(defaultTitle);
-  const [tempNote, setTempNote] = useState(
-    `${weather?.temp ?? 18}°C · ${weather?.cityName || '香港'}`
-  );
+  const weatherSummary = `${weather?.cityName || '日常'} ${weather?.temp ?? 18}°C / ${weather?.humidity ?? '--'}%`;
+  const defaultTitle = `${weather?.cityName || '日常'} ${weather?.temp ?? 18}°C 日常穿搭`;
+  const [name, setName] = useState('');
+  const [occasion, setOccasion] = useState('');
+  const [tempNote, setTempNote] = useState(weatherSummary);
   const [note, setNote] = useState(
     autoOutfitNote
       ? `${autoOutfitNote.reason}${autoOutfitNote.tip ? ` ${autoOutfitNote.tip}` : ''}`
@@ -21,10 +21,11 @@ export default function SaveOotdModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const resolvedName = name.trim() || defaultTitle;
     onSave({
-      name: name.trim(),
-      tempNote: tempNote.trim(),
+      name: resolvedName,
+      occasion: occasion.trim(),
+      tempNote: tempNote.trim() || weatherSummary,
       note: note.trim(),
     });
     onClose();
@@ -45,10 +46,10 @@ export default function SaveOotdModal({
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              儲存常用造型
+              日常造型收藏（獨立於旅行衣櫃）
             </p>
             <h3 className="text-sm font-bold text-[#18181B]">
-              儲存目前畫布為常用 OOTD（{canvasCount} 件單品）
+              儲存至造型庫（{canvasCount} 件單品）
             </h3>
           </div>
           <button
@@ -63,29 +64,42 @@ export default function SaveOotdModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
           <div>
             <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-              造型名稱 *
+              套裝名稱（選填，留空自動命名）
             </label>
             <input
               type="text"
-              required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例：福岡天神復古皮褸層次"
+              placeholder={`留空預設：${defaultTitle}`}
               className="w-full px-3 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
             />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
-              適溫 / 場合備註
-            </label>
-            <input
-              type="text"
-              value={tempNote}
-              onChange={(e) => setTempNote(e.target.value)}
-              placeholder="例：12-16°C · 逛街 / 咖啡店"
-              className="w-full px-3 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
-            />
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                場合備註（選填）
+              </label>
+              <input
+                type="text"
+                value={occasion}
+                onChange={(e) => setOccasion(e.target.value)}
+                placeholder="例：見工 Smart Casual、週末咖啡店"
+                className="w-full px-3 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
+                地區與天氣
+              </label>
+              <input
+                type="text"
+                value={tempNote}
+                onChange={(e) => setTempNote(e.target.value)}
+                placeholder={weatherSummary}
+                className="w-full px-3 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+              />
+            </div>
           </div>
 
           <div>

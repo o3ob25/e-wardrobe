@@ -551,11 +551,11 @@ export default function CanvasStudio({
                 type="button"
                 onClick={onOpenSaveOotd}
                 disabled={canvasItems.length === 0}
-                title="儲存為常用 OOTD"
+                title="一鍵儲存目前畫布穿搭至造型庫"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold transition-colors whitespace-nowrap"
               >
                 <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
-                <span>儲存穿搭</span>
+                <span>儲存至造型庫</span>
               </button>
 
               <button
@@ -1356,7 +1356,7 @@ export default function CanvasStudio({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
           >
             <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32]" />
-            <span>儲存為常用 OOTD</span>
+            <span>儲存至造型庫</span>
           </button>
 
           <button
