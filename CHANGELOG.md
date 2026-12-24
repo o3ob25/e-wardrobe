@@ -4,7 +4,15 @@
 
 ---
 
-## v1.0.2 — 2026-12-10 14:15
+## v1.0.3 — 2026-12-24 14:38 (`4a9874c`)
+**Gemini 模型選擇器升級、輕量分流與思考等級設定、0 Token 預先篩衫漏斗及用量監控**
+- 新增共用 `GeminiModelControls` 混合選擇器（「⚙️ 設定」與「API 設定」同步升級）：提供快捷按鈕（`gemini-3.8-flash`／`gemini-2.5-flash`／`gemini-3.5-flash-lite`）、官方可用模型下拉選單及自訂輸入框；新增「讀取可用模型」按鈕直接向 Google API 篩選支援 `generateContent` 的真實模型，並於「測試連線」顯示回應毫秒數（`ms`）。
+- 新增可收合「進階分流與思考設定」：主力模型用於襯衫推薦與旅行執袋，輕量模型（AI 快速入衫／批量分類／領口錨點微調）支援「跟隨主力」或獨立指定（建議 `gemini-3.5-flash-lite`／`gemini-2.5-flash-lite`）；思考等級提供「預設／中等／低」並對不支援模型自動忽略與重試。所有設定同步支援 `localStorage`、Supabase 與 JSON 備份。
+- 修正 `normalizeGeminiModelId`／`sanitizeGeminiModelId` 放行 `gemini-2.5-flash` 與 `gemini-3.5-flash-lite`，並將 Gemini 組內降級備援改為 `gemini-2.5-flash`（維持 Gemini → OpenAI／兼容 API → 本地規則引擎三層備援）。
+- 實作純程式 0 Token 預先篩衫漏斗與精簡短別名 payload（`01|slot|名稱|顏色|風格|溫區|版型`）：釘選單品強制保留，硬排除洗衣中／封存與超溫區 `±4°C` 單品並設分類上限（外套 6／上身 9／下身 6／鞋 4／袋 3／配飾 3），杜絕傳出 UUID、圖片網址與長 notes；並修復 `parseTempRange` 將「`10-18°C`」連字號誤判為負號的既有問題。
+- 啟用短 JSON 輸出、硬驗證（無效短 ID 或漏選釘選自動重試 1 次）、同條件 `2°C` 區間快取防重複扣費（「換一套」僅傳短 ID 排除清單），並於 Console 及設定頁底部小字顯示最近一次呼叫的模型與 `usageMetadata`（Input／Output／Thinking tokens）。
+
+## v1.0.2 — 2026-12-10 14:15 (`555e0f2`)
 **修復 Google Gemini API 模型配置與連線測試、解鎖雙引擎即時切換保存、鎖定季節衣櫃單品隔離**
 - 修復 Google Gemini API 端點與模型自動修正機制：自動將過時／失效型號統一修正為 `gemini-2.5-flash`（遇到 `404`／`429` 自動降級嘗試 `gemini-2.0-flash`），並嚴格清除 Key 首尾空格；於「⚙️ 設定」及「API 設定」加入「測試連線」按鈕即時排查 API 狀態。
 - 全面解鎖「⚙️ 設定」主力 AI 引擎切換掣（`Google Gemini`／`OpenAI` 永遠可見且不受未填 Key 鎖定），點選後同步即時寫入本機 `localStorage`，重新整理網頁後穩固保留所選引擎，配合三層自動備援無縫運作。
