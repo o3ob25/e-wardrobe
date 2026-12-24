@@ -50,6 +50,8 @@ export default function AddItemModal({
   profileId = MAIN_PROFILE_ID,
   geminiApiKey,
   geminiModel,
+  geminiLiteModel = '',
+  geminiThinkingLevel = 'default',
   onClose,
   onAddItem,
   onNotify,
@@ -144,6 +146,8 @@ export default function AddItemModal({
         const meta = await recognizeGarmentMetadataWithGemini({
           apiKey: geminiApiKey,
           model: geminiModel,
+          liteModel: geminiLiteModel,
+          thinkingLevel: geminiThinkingLevel,
           imageDataUrl: imageSource,
           productUrl,
         });
@@ -177,7 +181,7 @@ export default function AddItemModal({
         setVisionLoading(false);
       }
     },
-    [geminiApiKey, geminiModel, onNotify, productUrl]
+    [geminiApiKey, geminiModel, geminiLiteModel, geminiThinkingLevel, onNotify, productUrl]
   );
 
   // Unified upload/paste flow: always keeps full intact `originalImage` first (no forced auto-cutout)

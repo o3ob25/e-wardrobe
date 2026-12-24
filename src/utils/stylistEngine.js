@@ -136,16 +136,122 @@ export const PRESET_OPENAI_MODELS = [
 ];
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
+export const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
 export const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
+
+export const GEMINI_QUICK_PRESETS = [
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite' },
+];
+
+export const GEMINI_LITE_PRESETS = [
+  { id: '', label: '跟隨主力模型' },
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite' },
+  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite' },
+];
+
+export const GEMINI_THINKING_LEVEL_OPTIONS = [
+  { id: 'default', label: '預設' },
+  { id: 'medium', label: '中等' },
+  { id: 'low', label: '低' },
+];
+
+export const GEMINI_USAGE_EVENT = 'e-wardrobe:gemini-usage';
+const LAST_GEMINI_USAGE_KEY = 'e_wardrobe_last_gemini_usage_v1';
+const OUTFIT_CACHE_KEY = 'e_wardrobe_outfit_cache_v1';
+const OUTFIT_CACHE_MAX_ENTRIES = 12;
+
+let lastGeminiUsageMemory = null;
+
+export function getLastGeminiUsage() {
+  if (lastGeminiUsageMemory) return lastGeminiUsageMemory;
+  try {
+    const raw = localStorage.getItem(LAST_GEMINI_USAGE_KEY);
+    if (!raw) return null;
+    lastGeminiUsageMemory = JSON.parse(raw);
+    return lastGeminiUsageMemory;
+  } catch {
+    return null;
+  }
+}
+
+function recordGeminiUsage({ model, task = 'core', usageMetadata, latencyMs }) {
+  const inputTokens = usageMetadata?.promptTokenCount ?? null;
+  const outputTokens = usageMetadata?.candidatesTokenCount ?? null;
+  const thinkingTokens = usageMetadata?.thoughtsTokenCount ?? 0;
+  const totalTokens = usageMetadata?.totalTokenCount ?? null;
+
+  const entry = {
+    model,
+    task,
+    inputTokens,
+    outputTokens,
+    thinkingTokens,
+    totalTokens,
+    latencyMs: typeof latencyMs === 'number' ? Math.round(latencyMs) : null,
+    at: new Date().toISOString(),
+  };
+  lastGeminiUsageMemory = entry;
+
+  console.info(
+    `[Gemini Usage] task=${task} model=${model} latency=${entry.latencyMs ?? '-'}ms | in=${
+      inputTokens ?? '-'
+    } out=${outputTokens ?? '-'} think=${thinkingTokens ?? 0} total=${totalTokens ?? '-'}`
+  );
+
+  try {
+    localStorage.setItem(LAST_GEMINI_USAGE_KEY, JSON.stringify(entry));
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(GEMINI_USAGE_EVENT, { detail: entry }));
+    }
+  } catch {
+    // ignore
+  }
+  return entry;
+}
 
 export function normalizeGeminiModelId(model) {
   const raw = String(model || '').trim();
   if (!raw) return DEFAULT_GEMINI_MODEL;
-  if (/^gemini-(?:1\.[05].*|2\.0-flash.*|2\.5-flash|pro.*|3\.5.*)$/i.test(raw)) {
+  if (/^gemini-(?:1\.[05].*|2\.0-flash(?:-exp|-lite)?|pro)$/i.test(raw)) {
     return DEFAULT_GEMINI_MODEL;
   }
   return raw;
+}
+
+export function resolveGeminiModelForTask({
+  task = 'core',
+  primaryModel = DEFAULT_GEMINI_MODEL,
+  liteModel = '',
+} = {}) {
+  if (task === 'lite' && String(liteModel || '').trim()) {
+    return normalizeGeminiModelId(liteModel);
+  }
+  return normalizeGeminiModelId(primaryModel);
+}
+
+export function modelSupportsThinkingConfig(modelId = '') {
+  const lower = String(modelId || '').toLowerCase();
+  if (!lower) return false;
+  if (/lite|image|imagen|embedding|tts|audio|1\.[05]|2\.0-flash/i.test(lower)) {
+    return false;
+  }
+  return /gemini-(?:2\.5|3\.|4\.)/i.test(lower);
+}
+
+export function buildThinkingConfig(modelId = '', thinkingLevel = 'default') {
+  const level = String(thinkingLevel || 'default').trim().toLowerCase();
+  if (level !== 'low' && level !== 'medium') return null;
+  if (!modelSupportsThinkingConfig(modelId)) return null;
+  if (/gemini-2\.5/i.test(modelId)) {
+    return { thinkingBudget: level === 'low' ? 512 : 2048 };
+  }
+  return { thinkingLevel: level };
 }
 
 const GEMINI_FRIENDLY_ERROR_HINT = (status, rawMsg = '') => {
@@ -157,7 +263,7 @@ const GEMINI_FRIENDLY_ERROR_HINT = (status, rawMsg = '') => {
     return '❌ API Key 無效或權限不足（403）';
   }
   if (status === 404) {
-    return `❌ 找不到指定模型（404）：${rawMsg || '請轉用 gemini-3.8-flash'}`;
+    return `❌ 找不到指定模型（404）：${rawMsg || '請轉用 gemini-2.5-flash 或點擊「讀取可用模型」'}`;
   }
   if (status === 429 || /quota|rate|exhausted/i.test(lower)) {
     return '❌ 額度已滿或請求過頻（429 Quota Exceeded）';
@@ -169,6 +275,8 @@ async function fetchGeminiGenerateContent({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
   body,
+  thinkingLevel = 'default',
+  task = 'core',
   allowDowngrade = true,
 }) {
   const cleanedKey = String(apiKey || '').trim();
@@ -189,15 +297,67 @@ async function fetchGeminiGenerateContent({
       candidateModel
     )}:generateContent?key=${encodeURIComponent(cleanedKey)}`;
 
-    const res = await fetch(endpoint, {
+    const buildRequestBody = (includeThinking) => {
+      const nextBody = {
+        ...body,
+        generationConfig: { ...(body?.generationConfig || {}) },
+      };
+      if (includeThinking) {
+        const tc = buildThinkingConfig(candidateModel, thinkingLevel);
+        if (tc) {
+          nextBody.generationConfig.thinkingConfig = tc;
+        }
+      } else {
+        delete nextBody.generationConfig.thinkingConfig;
+      }
+      return nextBody;
+    };
+
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(buildRequestBody(true)),
     });
+
+    // If model rejects thinkingConfig with HTTP 400, retry once without thinkingConfig
+    if (!res.ok && res.status === 400) {
+      const firstErr = await res.json().catch(() => ({}));
+      const firstMsg = firstErr?.error?.message || '';
+      if (/thinking/i.test(firstMsg)) {
+        console.warn(`[Gemini] ${candidateModel} rejected thinkingConfig, retrying without it.`);
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildRequestBody(false)),
+        });
+      } else {
+        const latencyMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startTime;
+        lastError = new Error(`Gemini HTTP 400: ${firstMsg || 'Bad Request'}`);
+        lastError.httpStatus = 400;
+        lastError.rawMessage = firstMsg || 'Bad Request';
+        lastError.latencyMs = Math.round(latencyMs);
+        break;
+      }
+    }
+
+    const latencyMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startTime;
 
     if (res.ok) {
       const json = await res.json();
-      return { json, usedModel: candidateModel, downgraded: idx > 0 };
+      const usage = recordGeminiUsage({
+        model: candidateModel,
+        task,
+        usageMetadata: json?.usageMetadata,
+        latencyMs,
+      });
+      return {
+        json,
+        usedModel: candidateModel,
+        downgraded: idx > 0,
+        latencyMs: Math.round(latencyMs),
+        usage,
+      };
     }
 
     const errData = await res.json().catch(() => ({}));
@@ -205,8 +365,9 @@ async function fetchGeminiGenerateContent({
     lastError = new Error(`Gemini HTTP ${res.status}: ${rawMsg}`);
     lastError.httpStatus = res.status;
     lastError.rawMessage = rawMsg;
+    lastError.latencyMs = Math.round(latencyMs);
 
-    // Auto fallback to FALLBACK_GEMINI_MODEL (gemini-3.8-flash) when a custom model returns 404 or 429
+    // Auto fallback to FALLBACK_GEMINI_MODEL (gemini-2.5-flash) when a model returns 404 or 429
     if (idx === 0 && candidates.length > 1 && (res.status === 404 || res.status === 429)) {
       console.warn(
         `[Gemini] ${candidateModel} returned ${res.status}, auto-downgrading to ${candidates[1]}`
@@ -223,18 +384,26 @@ export async function testGeminiConnection({
   apiKey = '',
   envApiKey = '',
   model = DEFAULT_GEMINI_MODEL,
+  thinkingLevel = 'default',
 } = {}) {
   const effectiveKey = resolveEffectiveApiKey(apiKey, envApiKey);
   if (!effectiveKey) {
-    return { ok: false, model: normalizeGeminiModelId(model), message: '❌ 請先填寫 Gemini API Key' };
+    return {
+      ok: false,
+      model: normalizeGeminiModelId(model),
+      latencyMs: null,
+      message: '❌ 請先填寫 Gemini API Key',
+    };
   }
   try {
-    const { usedModel, downgraded } = await fetchGeminiGenerateContent({
+    const { usedModel, downgraded, latencyMs } = await fetchGeminiGenerateContent({
       apiKey: effectiveKey,
       model,
+      thinkingLevel,
+      task: 'test',
       body: {
         contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }],
-        generationConfig: { maxOutputTokens: 8, temperature: 0 },
+        generationConfig: { maxOutputTokens: 16, temperature: 0 },
       },
       allowDowngrade: true,
     });
@@ -242,15 +411,18 @@ export async function testGeminiConnection({
       ok: true,
       model: usedModel,
       downgraded,
+      latencyMs,
       message: downgraded
-        ? `✅ 連線成功（已自動降級至 ${usedModel}）`
-        : `✅ 連線成功（${usedModel}）`,
+        ? `✅ 連線成功（已自動降級至 ${usedModel} · ${latencyMs}ms）`
+        : `✅ 連線成功（${usedModel} · ${latencyMs}ms）`,
     };
   } catch (err) {
+    const msTag = typeof err?.latencyMs === 'number' ? ` · ${err.latencyMs}ms` : '';
     return {
       ok: false,
       model: normalizeGeminiModelId(model),
-      message: GEMINI_FRIENDLY_ERROR_HINT(err?.httpStatus || 0, err?.rawMessage || err?.message),
+      latencyMs: err?.latencyMs ?? null,
+      message: `${GEMINI_FRIENDLY_ERROR_HINT(err?.httpStatus || 0, err?.rawMessage || err?.message)}${msTag}`,
     };
   }
 }
@@ -429,8 +601,10 @@ export function recordRecommendationHistory(
 }
 
 export const PRESET_GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（預設穩定）' },
-  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（備用快速）' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（主力預設）' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（組內備援／快速）' },
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite（輕量省額）' },
+  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（輕量備選）' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro（旗艦解析）' },
 ];
 
@@ -567,15 +741,18 @@ export function parseTempRange(tempRange) {
   if (!tempRange || /全年|四季|all/i.test(tempRange)) {
     return { min: -5, max: 40, isAllYear: true };
   }
-  const nums = tempRange.match(/-?\d+/g);
-  if (!nums || nums.length === 0) return { min: 10, max: 25, isAllYear: true };
-  if (nums.length === 1) {
-    const val = Number(nums[0]);
-    return { min: val - 4, max: val + 4, isAllYear: false };
+  const str = String(tempRange).trim();
+  // Match explicit range like "10-18°C", "-2~8°C", "15–24" without treating separator "-" as a negative sign
+  const rangeMatch = str.match(/(-?\d+)\s*(?:[-–—~～至到])\s*(-?\d+)/);
+  if (rangeMatch) {
+    const a = Number(rangeMatch[1]);
+    const b = Number(rangeMatch[2]);
+    return { min: Math.min(a, b), max: Math.max(a, b), isAllYear: false };
   }
-  const a = Number(nums[0]);
-  const b = Number(nums[1]);
-  return { min: Math.min(a, b), max: Math.max(a, b), isAllYear: false };
+  const singleMatch = str.match(/-?\d+/);
+  if (!singleMatch) return { min: 10, max: 25, isAllYear: true };
+  const val = Number(singleMatch[0]);
+  return { min: val - 4, max: val + 4, isAllYear: false };
 }
 
 function getItemTextBlob(item) {
@@ -2939,6 +3116,7 @@ export async function callOpenAiStylistChat({
 export async function callGeminiStylistChat({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
+  thinkingLevel = 'default',
   items,
   weather,
   scenarioText,
@@ -2977,6 +3155,8 @@ export async function callGeminiStylistChat({
   const { json } = await fetchGeminiGenerateContent({
     apiKey,
     model,
+    thinkingLevel,
+    task: 'chat',
     body: {
       system_instruction: {
         parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
@@ -3628,15 +3808,427 @@ export async function callOpenAiAutoOutfit({
   });
 }
 
+// ============================================================================
+// Pre-Filter Funnel + Compact Short-Alias Payload + Hard Validation + Cache
+// ============================================================================
+
+const FUNNEL_SLOT_CAPS = {
+  outer: 6,
+  top: 9,
+  bottom: 6,
+  shoes: 4,
+  bag: 3,
+  acc: 3,
+};
+
+const SLOT_BY_CATEGORY = {
+  外套: 'outer',
+  上衣: 'top',
+  下身: 'bottom',
+  鞋履: 'shoes',
+  袋款: 'bag',
+  配飾: 'acc',
+  配件: 'acc',
+};
+
+function getItemSlotKey(item) {
+  return SLOT_BY_CATEGORY[item?.category] || 'top';
+}
+
+function isItemUnavailable(item) {
+  if (!item) return true;
+  if (item.isLaundry || item.laundry || item.archived) return true;
+  const status = String(item.status || '').toLowerCase();
+  if (status === 'laundry' || status === 'archived' || status === 'washing') return true;
+  if (item.wardrobeBin === 'archived') return true;
+  return false;
+}
+
+function isItemSmartCasualCompatible(item) {
+  if (!item) return false;
+  const blob = getItemTextBlob(item);
+  // Exclude overtly sporty/lounge pieces when Smart Casual is ON
+  if (/連帽衛衣|hoodie|運動棉褲|棉褲|拖鞋|涼鞋|沙灘|gym/i.test(blob)) {
+    return false;
+  }
+  return true;
+}
+
+function getLastWornTimestamp(item, recentHistoryIdsSet) {
+  if (item?.lastWornAt) {
+    const ts = new Date(item.lastWornAt).getTime();
+    if (!Number.isNaN(ts)) return ts;
+  }
+  // Never worn items sort ahead of recently recommended items
+  if (recentHistoryIdsSet.has(item?.id)) return Date.now() - 1000;
+  return 0;
+}
+
+/**
+ * Pure-code 0-Token Pre-Filter Funnel:
+ * 1. Bypasses filter for all pinnedItemIds
+ * 2. Hard-excludes laundry/archived, non-Smart-Casual items (when enabled),
+ *    and tempRange outside target ±4°C buffer (or travel tripTempRange union ±4°C)
+ * 3. Sorts each slot: pinned first -> least recently worn first
+ * 4. Caps per slot: outer 6, top 9, bottom 6, shoes 4, bag 3, acc 3 (~25-32 total)
+ * 5. Builds dynamic `01, 02, ...` short alias map + pipe-delimited compact list
+ *    (strictly NO UUID, image URL, cutout URL, buyer photos, productUrl, or notes)
+ */
+export function buildCompactOutfitFunnel({
+  items = [],
+  temp = 18,
+  tripTempRange = null,
+  seasonMode = 'all',
+  pinnedItemIds = [],
+  recentHistory = [],
+  isSmartCasual = false,
+} = {}) {
+  const pinnedSet = new Set(pinnedItemIds || []);
+  const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
+  const recentMainIdSet = new Set(
+    lastThree.flatMap((h) => h?.mainItemIds || []).filter((id) => !pinnedSet.has(id))
+  );
+
+  const minTarget =
+    tripTempRange && typeof tripTempRange.min === 'number' ? tripTempRange.min - 4 : temp - 4;
+  const maxTarget =
+    tripTempRange && typeof tripTempRange.max === 'number' ? tripTempRange.max + 4 : temp + 4;
+
+  const seasonAllowed = filterItemsByStrictSeasonMode(items, seasonMode, pinnedItemIds);
+  const allowedSeasonIdSet = new Set(seasonAllowed.map((i) => i.id));
+
+  const buckets = {
+    outer: [],
+    top: [],
+    bottom: [],
+    shoes: [],
+    bag: [],
+    acc: [],
+  };
+
+  for (const item of items) {
+    if (!item || !item.id) continue;
+    const isPinned = pinnedSet.has(item.id);
+    const slot = getItemSlotKey(item);
+
+    if (!isPinned) {
+      if (isItemUnavailable(item)) continue;
+      if (!allowedSeasonIdSet.has(item.id)) continue;
+      if (!isSmartCasual && isTieItem(item)) continue;
+      if (isSmartCasual && !isItemSmartCasualCompatible(item)) continue;
+
+      // Temperature ±4°C buffer (allow all-year & 14-24°C base-layer tees & 18-26°C shorts)
+      const range = parseTempRange(item.tempRange);
+      const isBaseException = isRelaxedBaseTeeCandidate(item, temp);
+      const isShortsException = isRelaxedTransitionalShortsCandidate(item, temp);
+      const tempMatches = range.isAllYear || (range.max >= minTarget && range.min <= maxTarget);
+      if (!tempMatches && !isBaseException && !isShortsException) {
+        continue;
+      }
+    }
+
+    buckets[slot].push(item);
+  }
+
+  const sortBucket = (arr) =>
+    [...arr].sort((a, b) => {
+      const aPin = pinnedSet.has(a.id) ? 0 : 1;
+      const bPin = pinnedSet.has(b.id) ? 0 : 1;
+      if (aPin !== bPin) return aPin - bPin;
+      const aWorn = getLastWornTimestamp(a, recentMainIdSet);
+      const bWorn = getLastWornTimestamp(b, recentMainIdSet);
+      return aWorn - bWorn;
+    });
+
+  const selected = [];
+  for (const slot of ['outer', 'top', 'bottom', 'shoes', 'bag', 'acc']) {
+    const sorted = sortBucket(buckets[slot]);
+    const cap = FUNNEL_SLOT_CAPS[slot];
+    const pinnedInSlot = sorted.filter((i) => pinnedSet.has(i.id));
+    const unpinnedInSlot = sorted.filter((i) => !pinnedSet.has(i.id));
+    const keepUnpinnedCount = Math.max(0, cap - pinnedInSlot.length);
+    let slotPicked = [...pinnedInSlot, ...unpinnedInSlot.slice(0, keepUnpinnedCount)];
+
+    // Ensure at least 1 audio gear item in acc slot when available
+    if (
+      slot === 'acc' &&
+      !slotPicked.some((i) => isAudioGearItem(i)) &&
+      unpinnedInSlot.some((i) => isAudioGearItem(i))
+    ) {
+      const audioCandidate = unpinnedInSlot.find((i) => isAudioGearItem(i));
+      if (slotPicked.length >= cap && slotPicked.length > pinnedInSlot.length) {
+        slotPicked[slotPicked.length - 1] = audioCandidate;
+      } else {
+        slotPicked.push(audioCandidate);
+      }
+    }
+    selected.push(...slotPicked);
+  }
+
+  // Build dynamic short alias mapping (01, 02, ...)
+  const aliasToUuid = {};
+  const uuidToAlias = {};
+  const aliasToItem = {};
+  const compactLines = selected.map((item, idx) => {
+    const alias = String(idx + 1).padStart(2, '0');
+    aliasToUuid[alias] = item.id;
+    uuidToAlias[item.id] = alias;
+    aliasToItem[alias] = item;
+
+    const slot = getItemSlotKey(item);
+    const shortName = String(item.name || '').replace(/\|/g, ' ').trim().slice(0, 28);
+    const shortColor = String(item.color || '-').replace(/\|/g, ' ').trim().slice(0, 10);
+    const shortStyle = (item.tags || []).slice(0, 2).join('/').replace(/\|/g, ' ').slice(0, 16) || (item.sub_category || '-').slice(0, 10);
+    const shortTemp = String(item.tempRange || '全年').replace(/\|/g, ' ').trim().slice(0, 10);
+    const shortFit = String(item.fit || '-').replace(/\|/g, ' ').trim().slice(0, 10);
+    const pinMark = pinnedSet.has(item.id) ? '*' : '';
+
+    return `${alias}${pinMark}|${slot}|${shortName}|${shortColor}|${shortStyle}|${shortTemp}|${shortFit}`;
+  });
+
+  return {
+    candidates: selected,
+    aliasToUuid,
+    uuidToAlias,
+    aliasToItem,
+    inventoryText: compactLines.join('\n'),
+    stats: {
+      totalInput: items.length,
+      totalKept: selected.length,
+      bySlot: Object.fromEntries(
+        ['outer', 'top', 'bottom', 'shoes', 'bag', 'acc'].map((s) => [
+          s,
+          selected.filter((i) => getItemSlotKey(i) === s).length,
+        ])
+      ),
+    },
+  };
+}
+
+function readOutfitCacheStore() {
+  try {
+    const raw = localStorage.getItem(OUTFIT_CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOutfitCacheStore(store) {
+  try {
+    const entries = Object.entries(store || {}).sort(
+      (a, b) => (b[1]?.cachedAt || 0) - (a[1]?.cachedAt || 0)
+    );
+    const trimmed = Object.fromEntries(entries.slice(0, OUTFIT_CACHE_MAX_ENTRIES));
+    localStorage.setItem(OUTFIT_CACHE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function buildOutfitCacheKey({
+  userId = 'default',
+  date = new Date().toISOString().slice(0, 10),
+  location = 'hongkong',
+  temp = 18,
+  isSmartCasual = false,
+  pinnedItemIds = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+} = {}) {
+  const tempBucket = Math.round(Number(temp || 18) / 2) * 2;
+  const sortedPins = [...(pinnedItemIds || [])].map(String).sort().join(',');
+  return [
+    userId,
+    date,
+    location,
+    `t${tempBucket}`,
+    isSmartCasual ? 'sc1' : 'sc0',
+    seasonMode || 'all',
+    isAcIndoorMode ? 'ac1' : 'ac0',
+    `p[${sortedPins}]`,
+  ].join('|');
+}
+
+export function getCachedAutoOutfit(cacheKey) {
+  if (!cacheKey) return null;
+  const store = readOutfitCacheStore();
+  const entry = store[cacheKey];
+  if (!entry || !entry.result) return null;
+  return entry.result;
+}
+
+export function setCachedAutoOutfit(cacheKey, result) {
+  if (!cacheKey || !result) return;
+  const store = readOutfitCacheStore();
+  store[cacheKey] = {
+    cachedAt: Date.now(),
+    result,
+  };
+  writeOutfitCacheStore(store);
+}
+
+function collectAliasesFromCompactJson(parsed = {}) {
+  const rawList = [];
+  const pushVal = (v) => {
+    if (!v) return;
+    if (Array.isArray(v)) {
+      v.forEach((x) => {
+        if (x && String(x).trim()) rawList.push(String(x).replace(/\*$/, '').trim());
+      });
+    } else if (typeof v === 'string' && v.trim()) {
+      rawList.push(v.replace(/\*$/, '').trim());
+    }
+  };
+  if (Array.isArray(parsed.itemIds)) {
+    pushVal(parsed.itemIds);
+  }
+  pushVal(parsed.outer);
+  pushVal(parsed.top);
+  pushVal(parsed.bottom);
+  pushVal(parsed.shoes);
+  pushVal(parsed.bag);
+  pushVal(parsed.acc);
+  return Array.from(new Set(rawList));
+}
+
+function validateCompactOutfitAliases({
+  parsed,
+  aliasToUuid,
+  uuidToAlias,
+  pinnedItemIds = [],
+}) {
+  const rawAliases = collectAliasesFromCompactJson(parsed);
+  if (rawAliases.length === 0) {
+    return {
+      ok: false,
+      reason: '未回傳任何單品短別名 ID',
+      itemIds: [],
+      invalidAliases: [],
+      missingPinnedAliases: pinnedItemIds.map((id) => uuidToAlias[id] || id),
+    };
+  }
+
+  const invalidAliases = [];
+  const resolvedIds = [];
+  for (const token of rawAliases) {
+    const clean = String(token).replace(/\*$/, '').trim();
+    const padded = /^\d+$/.test(clean) ? clean.padStart(2, '0') : clean;
+    if (aliasToUuid[padded]) {
+      resolvedIds.push(aliasToUuid[padded]);
+    } else if (uuidToAlias[clean]) {
+      // Allow real UUID if returned by a compatible model
+      resolvedIds.push(clean);
+    } else {
+      invalidAliases.push(token);
+    }
+  }
+
+  const resolvedSet = new Set(resolvedIds);
+  const missingPinnedAliases = (pinnedItemIds || [])
+    .filter((id) => uuidToAlias[id] && !resolvedSet.has(id))
+    .map((id) => uuidToAlias[id]);
+
+  if (invalidAliases.length > 0 || missingPinnedAliases.length > 0) {
+    const parts = [];
+    if (invalidAliases.length > 0) {
+      parts.push(`無效 ID: ${invalidAliases.join(', ')}`);
+    }
+    if (missingPinnedAliases.length > 0) {
+      parts.push(`漏選釘選必穿 ID: ${missingPinnedAliases.join(', ')}`);
+    }
+    return {
+      ok: false,
+      reason: parts.join('；'),
+      itemIds: Array.from(resolvedSet),
+      invalidAliases,
+      missingPinnedAliases,
+    };
+  }
+
+  const tipsArr = Array.isArray(parsed.tips)
+    ? parsed.tips.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 3)
+    : [];
+  const reason = parsed.reason || (tipsArr[0] || '');
+  const tip =
+    parsed.tip ||
+    (tipsArr.length > 1 ? tipsArr.slice(1).join(' ') : tipsArr[0] || '');
+
+  return {
+    ok: true,
+    itemIds: Array.from(resolvedSet),
+    reason,
+    tip,
+    tips: tipsArr,
+  };
+}
+
+function buildCompactAutoOutfitPrompt({
+  funnel,
+  weather,
+  scenarioText,
+  pinnedItemIds = [],
+  excludeItemIds = [],
+  seasonMode = 'all',
+  isAcIndoorMode = false,
+  isSmartCasual = false,
+  activeTheme = null,
+}) {
+  const temp = weather?.temp ?? 18;
+  const pinnedAliases = (pinnedItemIds || [])
+    .map((id) => funnel.uuidToAlias[id])
+    .filter(Boolean);
+  const excludeAliases = (excludeItemIds || [])
+    .map((id) => funnel.uuidToAlias[id])
+    .filter(Boolean);
+
+  const lines = [
+    `天氣：${weather?.cityName || '屯門'} ${temp}°C（濕度 ${weather?.humidity ?? 70}%${
+      isAcIndoorMode ? '，冷氣房' : ''
+    }）`,
+    `模式：${isSmartCasual ? 'Smart Casual（可搭西裝／裇衫／領呔／皮鞋）' : '日常出街 High-Low（去返工感，禁領呔）'}${
+      seasonMode === 'summer' ? '｜夏日單穿為主' : ''
+    }`,
+  ];
+  if (activeTheme) lines.push(`風格主題：${activeTheme.label}`);
+  if (scenarioText?.trim()) lines.push(`微調備註：${scenarioText.trim().slice(0, 60)}`);
+  if (pinnedAliases.length > 0) {
+    lines.push(`必穿釘選(*不可漏選)：${pinnedAliases.join(',')}`);
+  }
+  if (excludeAliases.length > 0) {
+    lines.push(`換一套排除(exclude，請避開)：${excludeAliases.join(',')}`);
+  }
+
+  lines.push(
+    '',
+    '候選清單格式：短ID|slot|名稱|顏色|風格|溫區|版型',
+    funnel.inventoryText,
+    '',
+    '規則：',
+    '1. 只能輸出上方清單的 2 位短 ID（如 "01"），嚴禁編造 ID。',
+    '2. 必選 1 件內搭上衣；有外套或休閒裇衫必須同時配素色／打底 T 裇在 top 陣列內，休閒裇衫禁止建議攝衫。',
+    '3. 若清單有耳機，acc 必選 1 款耳機。',
+    '4. 不要重複抄寫完整衣物名稱。',
+    '',
+    '嚴格只回傳 JSON（無 markdown）：',
+    '{"outer":"01或null","top":["03"],"bottom":"08","shoes":"12","bag":"15或null","acc":["18"],"tips":["比例或配色貼士(≤30字)","實穿貼士(≤30字)"]}'
+  );
+
+  return lines.join('\n');
+}
+
 export async function callGeminiAutoOutfit({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
+  thinkingLevel = 'default',
   items,
   weather,
   scenarioText,
   canvasMode = 'flatlay',
   pinnedItemIds = [],
   recentHistory = [],
+  excludeItemIds = [],
+  tripTempRange = null,
   seasonMode = 'all',
   isAcIndoorMode = false,
   isSmartCasual = false,
@@ -3645,59 +4237,144 @@ export async function callGeminiAutoOutfit({
     throw new Error('No API key');
   }
 
-  const ctx = prepareAutoOutfitPromptContext({
+  const temp = weather?.temp ?? 18;
+  const scenarioLower = (scenarioText || '').toLowerCase();
+  const isFormalScenario = isSmartCasual || FORMAL_SCENARIO_PATTERN.test(scenarioLower);
+  const isSummerContext = seasonMode === 'summer' || temp >= 27;
+
+  const pinnedItems = (pinnedItemIds || [])
+    .map((id) => items.find((i) => i.id === id))
+    .filter(Boolean);
+  const coveredCats = new Set(pinnedItems.map((i) => i.category));
+  const activeTheme = pickRotatingStyleTheme({ scenarioText, recentHistory, isSmartCasual });
+
+  const lastThree = (recentHistory || []).slice(0, MAX_RECENT_RECOMMENDATIONS);
+  const recentOuterKeys = lastThree.map((h) => h?.outerKey).filter(Boolean);
+  const recentOuterIdSet = new Set(lastThree.map((h) => h?.outerId).filter(Boolean));
+  const funnel = buildCompactOutfitFunnel({
     items,
+    temp,
+    tripTempRange,
+    seasonMode,
+    pinnedItemIds,
+    recentHistory,
+    isSmartCasual,
+  });
+
+  const allOuters = funnel.candidates.filter(
+    (i) => i.category === '外套' && !pinnedItemIds.includes(i.id)
+  );
+  const freshOuters = allOuters.filter((i) => !recentOuterIdSet.has(i.id));
+  const noOuterWasRecent = recentOuterKeys.includes(NO_OUTER_SLOT_ID);
+  const allowSoloThisRound =
+    !coveredCats.has('外套') &&
+    !isFormalScenario &&
+    temp >= 15 &&
+    !/外套|皮褸|西裝|大衣|羽絨|冷|寒|冬/.test(scenarioLower);
+  const preferSoloThisRound =
+    (isSummerContext && !isAcIndoorMode && !coveredCats.has('外套')) ||
+    (allowSoloThisRound && !noOuterWasRecent && freshOuters.length === 0);
+
+  const basePrompt = buildCompactAutoOutfitPrompt({
+    funnel,
     weather,
     scenarioText,
     pinnedItemIds,
-    recentHistory,
+    excludeItemIds,
     seasonMode,
     isAcIndoorMode,
     isSmartCasual,
+    activeTheme,
   });
 
-  const { json, usedModel } = await fetchGeminiGenerateContent({
-    apiKey,
-    model,
-    body: {
-      system_instruction: {
-        parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
+  let validationErrorNote = '';
+  let lastUsedModel = normalizeGeminiModelId(model);
+  let lastUsage = null;
+  let validated = null;
+
+  // Hard Validation with 1x auto-retry
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const attemptPrompt = validationErrorNote
+      ? `${basePrompt}\n\n【修正重試】上次輸出驗證失敗：${validationErrorNote}。請修正並嚴格遵守 JSON 格式。`
+      : basePrompt;
+
+    const { json, usedModel, usage } = await fetchGeminiGenerateContent({
+      apiKey,
+      model,
+      thinkingLevel,
+      task: 'core',
+      body: {
+        system_instruction: {
+          parts: [{ text: MENSWEAR_STYLING_CONSTITUTION }],
+        },
+        contents: [{ role: 'user', parts: [{ text: attemptPrompt }] }],
+        generationConfig: {
+          temperature: attempt === 0 ? 0.8 : 0.4,
+          responseMimeType: 'application/json',
+        },
       },
-      contents: [{ role: 'user', parts: [{ text: ctx.prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        responseMimeType: 'application/json',
-      },
+      allowDowngrade: true,
+    });
+
+    lastUsedModel = usedModel;
+    lastUsage = usage;
+
+    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const parsed = extractJsonFromLlmText(rawText);
+    const check = validateCompactOutfitAliases({
+      parsed,
+      aliasToUuid: funnel.aliasToUuid,
+      uuidToAlias: funnel.uuidToAlias,
+      pinnedItemIds,
+    });
+
+    if (check.ok) {
+      validated = check;
+      break;
+    }
+
+    validationErrorNote = check.reason;
+    console.warn(`[Gemini AutoOutfit] Validation failed (attempt ${attempt + 1}):`, check.reason);
+  }
+
+  if (!validated || !validated.ok) {
+    throw new Error(`Gemini 驗證失敗（已重試 1 次）：${validationErrorNote || '無效結果'}`);
+  }
+
+  const finalized = finalizeLlmOutfitResult({
+    parsed: {
+      itemIds: validated.itemIds,
+      reason: validated.reason,
+      tip: validated.tip,
     },
-    allowDowngrade: true,
-  });
-
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const parsed = extractJsonFromLlmText(rawText);
-
-  return finalizeLlmOutfitResult({
-    parsed,
     items,
-    effectivePool: ctx.effectivePool,
-    pinnedItems: ctx.pinnedItems,
+    effectivePool: funnel.candidates,
+    pinnedItems,
     pinnedItemIds,
-    coveredCats: ctx.coveredCats,
-    temp: ctx.temp,
-    isSummerContext: ctx.isSummerContext,
+    coveredCats,
+    temp,
+    isSummerContext,
     isAcIndoorMode,
-    isFormalScenario: ctx.isFormalScenario,
+    isFormalScenario,
     isSmartCasual,
     seasonMode,
-    recentOuterIdSet: ctx.recentOuterIdSet,
-    preferSoloThisRound: ctx.preferSoloThisRound,
-    freshOuters: ctx.freshOuters,
-    allowSoloThisRound: ctx.allowSoloThisRound,
-    noOuterWasRecent: ctx.noOuterWasRecent,
-    activeTheme: ctx.activeTheme,
+    recentOuterIdSet,
+    preferSoloThisRound,
+    freshOuters,
+    allowSoloThisRound,
+    noOuterWasRecent,
+    activeTheme,
     canvasMode,
     source: 'gemini',
-    activeModel: usedModel,
+    activeModel: lastUsedModel,
   });
+
+  return {
+    ...finalized,
+    usage: lastUsage,
+    funnelStats: funnel.stats,
+    cacheHit: false,
+  };
 }
 
 export function resolveEffectiveApiKey(savedKey, envKey = '') {
@@ -3723,10 +4400,13 @@ const PROVIDER_DISPLAY_NAMES = {
  * Tier 3: Built-in local smart styling rules (`generateLocalOutfitRecommendation`)
  */
 export async function runAutoOutfitWithFallback({
+  profileId = 'default',
   primaryProvider = 'openai',
   geminiApiKey = '',
   envGeminiApiKey = '',
   geminiModel = DEFAULT_GEMINI_MODEL,
+  geminiLiteModel = '',
+  geminiThinkingLevel = 'default',
   openaiApiKey = '',
   envOpenaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
@@ -3737,10 +4417,44 @@ export async function runAutoOutfitWithFallback({
   canvasMode = 'flatlay',
   pinnedItemIds = [],
   recentHistory = [],
+  excludeItemIds = [],
+  tripTempRange = null,
+  forceRefresh = false,
   seasonMode = 'all',
   isAcIndoorMode = false,
   isSmartCasual = false,
 } = {}) {
+  // Check cache first when NOT forcing refresh ("換一套")
+  const cacheKey = buildOutfitCacheKey({
+    userId: profileId,
+    date: new Date().toISOString().slice(0, 10),
+    location: weather?.cityId || weather?.cityName || 'hongkong',
+    temp: weather?.temp ?? 18,
+    isSmartCasual,
+    pinnedItemIds,
+    seasonMode,
+    isAcIndoorMode,
+  });
+  if (!forceRefresh && (!excludeItemIds || excludeItemIds.length === 0) && !scenarioText?.trim()) {
+    const cached = getCachedAutoOutfit(cacheKey);
+    if (cached && Array.isArray(cached.canvasItems) && cached.canvasItems.length > 0) {
+      // Rebuild canvasItems only if IDs still exist in current wardrobe
+      const itemSet = new Set(items.map((i) => i.id));
+      const allExist = (cached.selectedItems || []).every((si) => itemSet.has(si.id));
+      if (allExist && cached.selectedItems?.length >= 2) {
+        console.info('[AutoOutfit Cache] Hit:', cacheKey);
+        return {
+          ...cached,
+          canvasItems: layoutOutfitItemsOnCanvas(cached.selectedItems, canvasMode),
+          cacheHit: true,
+          fallbackTriggered: false,
+          fallbackFrom: null,
+          fallbackNotice: '',
+        };
+      }
+    }
+  }
+
   const normalizedPrimary = primaryProvider === 'gemini' ? 'gemini' : 'openai';
   const orderedProviders =
     normalizedPrimary === 'gemini' ? ['gemini', 'openai'] : ['openai', 'gemini'];
@@ -3767,6 +4481,9 @@ export async function runAutoOutfitWithFallback({
         ...commonArgs,
         apiKey: keys.gemini,
         model: geminiModel || DEFAULT_GEMINI_MODEL,
+        thinkingLevel: geminiThinkingLevel,
+        excludeItemIds,
+        tripTempRange,
       });
     }
     return callOpenAiAutoOutfit({
@@ -3785,8 +4502,10 @@ export async function runAutoOutfitWithFallback({
   if (keys[first]) {
     try {
       const result = await invokeProvider(first);
+      if (!scenarioText?.trim()) setCachedAutoOutfit(cacheKey, result);
       return {
         ...result,
+        cacheHit: false,
         fallbackTriggered: false,
         fallbackFrom: null,
         fallbackNotice: '',
@@ -3807,8 +4526,10 @@ export async function runAutoOutfitWithFallback({
       const notice = primaryError
         ? `${fromLabel}${isApiQuotaError(primaryError) ? '額度已滿' : '連線異常'}，已自動切換至 ${toLabel}`
         : `主力 ${fromLabel} 未設 Key，已自動切換至 ${toLabel}`;
+      if (!scenarioText?.trim()) setCachedAutoOutfit(cacheKey, result);
       return {
         ...result,
+        cacheHit: false,
         fallbackTriggered: true,
         fallbackFrom: first,
         fallbackNotice: notice,
@@ -3856,6 +4577,7 @@ export async function runStylistChatWithFallback({
   geminiApiKey = '',
   envGeminiApiKey = '',
   geminiModel = DEFAULT_GEMINI_MODEL,
+  geminiThinkingLevel = 'default',
   openaiApiKey = '',
   envOpenaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
@@ -3900,6 +4622,7 @@ export async function runStylistChatWithFallback({
         ...commonArgs,
         apiKey: keys.gemini,
         model: geminiModel || DEFAULT_GEMINI_MODEL,
+        thinkingLevel: geminiThinkingLevel,
       });
     }
     return callOpenAiStylistChat({
@@ -3979,6 +4702,8 @@ export async function runStylistChatWithFallback({
 export async function analyzeGarmentAnchorsWithGemini({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
+  liteModel = '',
+  thinkingLevel = 'default',
   imageDataUrl,
   category = '上衣',
 }) {
@@ -3986,10 +4711,11 @@ export async function analyzeGarmentAnchorsWithGemini({
   const imgPart = await resolveInlineImagePart(imageDataUrl);
   if (!imgPart) return null;
 
-  const activeModel = normalizeGeminiModelId(model);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    activeModel
-  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  const activeModel = resolveGeminiModelForTask({
+    task: 'lite',
+    primaryModel: model,
+    liteModel,
+  });
 
   const prompt = `Analyze this trimmed clothing item image (category: ${category}).
 Return ONLY a strict JSON object with normalized coordinates (0.0 to 1.0 relative to the image width and height):
@@ -4002,31 +4728,35 @@ Where:
 - collarAnchor.y is the vertical position of the collar opening center from top (0.0) to bottom (1.0).
 - shoulderWidthRatio is the ratio of shoulder-to-shoulder width (or waistband width for bottoms) divided by full image width (0.2 to 0.98).`;
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [imgPart, { text: prompt }] }],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json',
+  try {
+    const { json } = await fetchGeminiGenerateContent({
+      apiKey,
+      model: activeModel,
+      thinkingLevel,
+      task: 'lite',
+      body: {
+        contents: [{ role: 'user', parts: [imgPart, { text: prompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+        },
       },
-    }),
-  });
+      allowDowngrade: true,
+    });
+    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
 
-  if (!res.ok) return null;
-  const json = await res.json();
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  const parsed = JSON.parse(cleaned);
-
-  return {
-    collarAnchor: {
-      x: clamp01(parsed?.collarAnchor?.x, 0.5),
-      y: clamp01(parsed?.collarAnchor?.y, 0.14),
-    },
-    shoulderWidthRatio: clamp01(parsed?.shoulderWidthRatio, 0.72),
-  };
+    return {
+      collarAnchor: {
+        x: clamp01(parsed?.collarAnchor?.x, 0.5),
+        y: clamp01(parsed?.collarAnchor?.y, 0.14),
+      },
+      shoulderWidthRatio: clamp01(parsed?.shoulderWidthRatio, 0.72),
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -4036,6 +4766,8 @@ Where:
 export async function recognizeGarmentMetadataWithGemini({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
+  liteModel = '',
+  thinkingLevel = 'default',
   imageDataUrl,
   productUrl = '',
 }) {
@@ -4047,10 +4779,11 @@ export async function recognizeGarmentMetadataWithGemini({
     throw new Error('圖片格式無法解析或受跨網域限制，請重新貼上或上傳圖片。');
   }
 
-  const activeModel = normalizeGeminiModelId(model);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    activeModel
-  )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  const activeModel = resolveGeminiModelForTask({
+    task: 'lite',
+    primaryModel: model,
+    liteModel,
+  });
 
   const urlHint = productUrl?.trim()
     ? `\n參考商品網址來源（可協助判斷品牌名稱）：${productUrl.trim()}`
@@ -4080,24 +4813,20 @@ ${taxonomyGuide}
 }
 collarAnchor 為領口正中央相對圖片寬高的比例座標（0~1），shoulderWidthRatio 為肩寬佔圖片寬度比例（0.2~0.98）。`;
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const { json } = await fetchGeminiGenerateContent({
+    apiKey,
+    model: activeModel,
+    thinkingLevel,
+    task: 'lite',
+    body: {
       contents: [{ role: 'user', parts: [imgPart, { text: prompt }] }],
       generationConfig: {
         temperature: 0.3,
         responseMimeType: 'application/json',
       },
-    }),
+    },
+    allowDowngrade: true,
   });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData?.error?.message || `Gemini Vision 辨識失敗 (HTTP ${res.status})`);
-  }
-
-  const json = await res.json();
   const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
   const parsed = JSON.parse(cleaned);

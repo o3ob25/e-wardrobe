@@ -8,6 +8,7 @@ import {
 import {
   ENV_GEMINI_API_KEY,
   ENV_GEMINI_MODEL,
+  ENV_GEMINI_LITE_MODEL,
   ENV_OPENAI_API_KEY,
 } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
@@ -30,6 +31,8 @@ import {
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
 export const AI_PROVIDER_PREF_KEY_PREFIX = 'e_wardrobe_ai_provider_v1';
 export const DEFAULT_GEMINI_MODEL = ENV_GEMINI_MODEL || 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_LITE_MODEL = ENV_GEMINI_LITE_MODEL || '';
+export const VALID_GEMINI_THINKING_LEVELS = new Set(['default', 'medium', 'low']);
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 export const DEFAULT_AI_PROVIDER =
@@ -40,10 +43,15 @@ const VALID_AI_PROVIDERS = new Set(['gemini', 'openai']);
 export function sanitizeGeminiModelId(model) {
   const raw = String(model || '').trim();
   if (!raw) return DEFAULT_GEMINI_MODEL;
-  if (/^gemini-(?:1\.[05].*|2\.0-flash.*|2\.5-flash|pro.*|3\.5.*)$/i.test(raw)) {
+  if (/^gemini-(?:1\.[05].*|2\.0-flash(?:-exp|-lite)?|pro)$/i.test(raw)) {
     return DEFAULT_GEMINI_MODEL;
   }
   return raw;
+}
+
+export function sanitizeGeminiThinkingLevel(level) {
+  const raw = String(level || '').trim().toLowerCase();
+  return VALID_GEMINI_THINKING_LEVELS.has(raw) ? raw : 'default';
 }
 
 export function getAiProviderPrefKey(profileId = MAIN_PROFILE_ID) {
@@ -184,6 +192,8 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     aiProvider: DEFAULT_AI_PROVIDER,
     geminiApiKey: ENV_GEMINI_API_KEY || '',
     geminiModel: DEFAULT_GEMINI_MODEL,
+    geminiLiteModel: DEFAULT_GEMINI_LITE_MODEL,
+    geminiThinkingLevel: 'default',
     fetchedGeminiModels: [],
     openaiApiKey: ENV_OPENAI_API_KEY || '',
     openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
@@ -270,6 +280,11 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
           ? parsed.geminiApiKey.trim()
           : ENV_GEMINI_API_KEY || '',
       geminiModel: sanitizeGeminiModelId(parsed.geminiModel),
+      geminiLiteModel:
+        typeof parsed.geminiLiteModel === 'string'
+          ? parsed.geminiLiteModel.trim()
+          : DEFAULT_GEMINI_LITE_MODEL,
+      geminiThinkingLevel: sanitizeGeminiThinkingLevel(parsed.geminiThinkingLevel),
       fetchedGeminiModels: Array.isArray(parsed.fetchedGeminiModels)
         ? parsed.fetchedGeminiModels
         : [],
@@ -367,6 +382,8 @@ export function exportBackupJson(data, profileMeta = null) {
         : DEFAULT_AI_PROVIDER,
       geminiApiKey: data.geminiApiKey || '',
       geminiModel: data.geminiModel || DEFAULT_GEMINI_MODEL,
+      geminiLiteModel: typeof data.geminiLiteModel === 'string' ? data.geminiLiteModel.trim() : '',
+      geminiThinkingLevel: sanitizeGeminiThinkingLevel(data.geminiThinkingLevel),
       fetchedGeminiModels: Array.isArray(data.fetchedGeminiModels)
         ? data.fetchedGeminiModels
         : [],
@@ -456,6 +473,9 @@ export function parseBackupJson(rawText) {
       : DEFAULT_AI_PROVIDER,
     geminiApiKey: typeof source.geminiApiKey === 'string' ? source.geminiApiKey.trim() : '',
     geminiModel: sanitizeGeminiModelId(source.geminiModel),
+    geminiLiteModel:
+      typeof source.geminiLiteModel === 'string' ? source.geminiLiteModel.trim() : '',
+    geminiThinkingLevel: sanitizeGeminiThinkingLevel(source.geminiThinkingLevel),
     fetchedGeminiModels: Array.isArray(source.fetchedGeminiModels)
       ? source.fetchedGeminiModels
       : [],

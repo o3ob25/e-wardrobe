@@ -7,6 +7,7 @@ export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').
 export const ENV_APP_PASSWORD = (import.meta.env.VITE_APP_PASSWORD || '').trim();
 export const ENV_GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
 export const ENV_GEMINI_MODEL = (import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.8-flash').trim();
+export const ENV_GEMINI_LITE_MODEL = (import.meta.env.VITE_GEMINI_LITE_MODEL || '').trim();
 export const ENV_OPENAI_API_KEY = (import.meta.env.VITE_OPENAI_API_KEY || '').trim();
 
 export const SYNC_TABLE = 'wardrobe_sync';
@@ -334,6 +335,12 @@ export async function pushCloudWardrobe(
     scenarioText: migratedPayload.scenarioText || '',
     aiProvider: migratedPayload.aiProvider === 'gemini' ? 'gemini' : 'openai',
     geminiModel: migratedPayload.geminiModel || ENV_GEMINI_MODEL,
+    geminiLiteModel: typeof migratedPayload.geminiLiteModel === 'string'
+      ? migratedPayload.geminiLiteModel.trim()
+      : ENV_GEMINI_LITE_MODEL,
+    geminiThinkingLevel: ['default', 'medium', 'low'].includes(migratedPayload.geminiThinkingLevel)
+      ? migratedPayload.geminiThinkingLevel
+      : 'default',
     fetchedGeminiModels: migratedPayload.fetchedGeminiModels || [],
     openaiBaseUrl: migratedPayload.openaiBaseUrl || 'https://api.openai.com/v1',
     openaiModel: migratedPayload.openaiModel || 'gpt-4o-mini',

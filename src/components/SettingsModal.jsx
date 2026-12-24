@@ -26,9 +26,9 @@ import {
   APP_VERSION,
   formatVersionLabel,
 } from '../data/changelog';
+import GeminiModelControls from './GeminiModelControls';
 import {
   DEFAULT_GEMINI_MODEL,
-  PRESET_GEMINI_MODELS,
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
   PRESET_OPENAI_MODELS,
@@ -65,11 +65,15 @@ export default function SettingsModal({
   aiProvider = 'openai',
   geminiApiKey = '',
   geminiModel = DEFAULT_GEMINI_MODEL,
+  geminiLiteModel = '',
+  geminiThinkingLevel = 'default',
+  fetchedGeminiModels = [],
   openaiApiKey = '',
   openaiBaseUrl = DEFAULT_OPENAI_BASE_URL,
   openaiModel = DEFAULT_OPENAI_MODEL,
   onSelectAiProvider,
   onSaveAiConfig,
+  onUpdateFetchedGeminiModels,
   onOpenApiSettings,
   autoTrimmingAll = false,
   onAutoTrimOldImages,
@@ -95,6 +99,10 @@ export default function SettingsModal({
   );
   const [geminiKeyDraft, setGeminiKeyDraft] = useState(geminiApiKey || '');
   const [geminiModelDraft, setGeminiModelDraft] = useState(geminiModel || DEFAULT_GEMINI_MODEL);
+  const [geminiLiteModelDraft, setGeminiLiteModelDraft] = useState(geminiLiteModel || '');
+  const [geminiThinkingLevelDraft, setGeminiThinkingLevelDraft] = useState(
+    geminiThinkingLevel || 'default'
+  );
   const [showGeminiKey, setShowGeminiKey] = useState(false);
 
   const [openAiKeyDraft, setOpenAiKeyDraft] = useState(openaiApiKey || '');
@@ -118,10 +126,21 @@ export default function SettingsModal({
     setProviderDraft(aiProvider === 'gemini' ? 'gemini' : 'openai');
     setGeminiKeyDraft(geminiApiKey || '');
     setGeminiModelDraft(geminiModel || DEFAULT_GEMINI_MODEL);
+    setGeminiLiteModelDraft(geminiLiteModel || '');
+    setGeminiThinkingLevelDraft(geminiThinkingLevel || 'default');
     setOpenAiKeyDraft(openaiApiKey || '');
     setBaseUrlDraft(openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
     setOpenAiModelDraft(openaiModel || DEFAULT_OPENAI_MODEL);
-  }, [aiProvider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel]);
+  }, [
+    aiProvider,
+    geminiApiKey,
+    geminiModel,
+    geminiLiteModel,
+    geminiThinkingLevel,
+    openaiApiKey,
+    openaiBaseUrl,
+    openaiModel,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -171,11 +190,17 @@ export default function SettingsModal({
     const nextProvider = providerDraft === 'gemini' ? 'gemini' : 'openai';
     const cleanedGeminiKey = geminiKeyDraft.trim();
     const cleanedGeminiModel = normalizeGeminiModelId(geminiModelDraft);
+    const cleanedGeminiLiteModel = String(geminiLiteModelDraft || '').trim();
+    const cleanedThinkingLevel = ['default', 'medium', 'low'].includes(geminiThinkingLevelDraft)
+      ? geminiThinkingLevelDraft
+      : 'default';
     const cleanedOpenAiKey = openAiKeyDraft.trim();
     const cleanedBase = baseUrlDraft.trim().replace(/\/+$/, '') || DEFAULT_OPENAI_BASE_URL;
     const cleanedOpenAiModel = openAiModelDraft.trim() || DEFAULT_OPENAI_MODEL;
 
     setGeminiModelDraft(cleanedGeminiModel);
+    setGeminiLiteModelDraft(cleanedGeminiLiteModel);
+    setGeminiThinkingLevelDraft(cleanedThinkingLevel);
     setBaseUrlDraft(cleanedBase);
     setOpenAiModelDraft(cleanedOpenAiModel);
 
@@ -183,6 +208,8 @@ export default function SettingsModal({
       aiProvider: nextProvider,
       geminiApiKey: cleanedGeminiKey,
       geminiModel: cleanedGeminiModel,
+      geminiLiteModel: cleanedGeminiLiteModel,
+      geminiThinkingLevel: cleanedThinkingLevel,
       openaiApiKey: cleanedOpenAiKey,
       openaiBaseUrl: cleanedBase,
       openaiModel: cleanedOpenAiModel,
@@ -214,6 +241,7 @@ export default function SettingsModal({
         apiKey: geminiKeyDraft,
         envApiKey: ENV_GEMINI_API_KEY,
         model: healedModel,
+        thinkingLevel: geminiThinkingLevelDraft,
       });
       setGeminiTestResult(res);
     } finally {
@@ -689,26 +717,19 @@ export default function SettingsModal({
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-[10.5px] font-semibold text-[#52525B] mb-1">
-                      Gemini 模型（預設 gemini-3.8-flash）
-                    </label>
-                    <input
-                      type="text"
-                      list="settings-gemini-model-list"
-                      value={geminiModelDraft}
-                      onChange={(e) => setGeminiModelDraft(e.target.value)}
-                      placeholder={DEFAULT_GEMINI_MODEL}
-                      className="w-full px-2.5 py-1.5 text-xs bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono"
-                    />
-                    <datalist id="settings-gemini-model-list">
-                      {PRESET_GEMINI_MODELS.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </datalist>
-                  </div>
+                  <GeminiModelControls
+                    apiKeyDraft={geminiKeyDraft}
+                    envApiKey={ENV_GEMINI_API_KEY}
+                    modelDraft={geminiModelDraft}
+                    onChangeModel={setGeminiModelDraft}
+                    liteModelDraft={geminiLiteModelDraft}
+                    onChangeLiteModel={setGeminiLiteModelDraft}
+                    thinkingLevelDraft={geminiThinkingLevelDraft}
+                    onChangeThinkingLevel={setGeminiThinkingLevelDraft}
+                    fetchedModels={fetchedGeminiModels}
+                    onUpdateFetchedModels={onUpdateFetchedGeminiModels}
+                    idPrefix="settings-gemini"
+                  />
                 </div>
 
                 {/* OpenAI Chat Completions Card */}

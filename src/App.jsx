@@ -291,6 +291,12 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
   );
   const [geminiApiKey, setGeminiApiKey] = useState(initialData.current.geminiApiKey);
   const [geminiModel, setGeminiModel] = useState(initialData.current.geminiModel);
+  const [geminiLiteModel, setGeminiLiteModel] = useState(
+    initialData.current.geminiLiteModel || ''
+  );
+  const [geminiThinkingLevel, setGeminiThinkingLevel] = useState(
+    initialData.current.geminiThinkingLevel || 'default'
+  );
   const [fetchedGeminiModels, setFetchedGeminiModels] = useState(
     initialData.current.fetchedGeminiModels || []
   );
@@ -413,6 +419,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         aiProvider,
         geminiApiKey,
         geminiModel,
+        geminiLiteModel,
+        geminiThinkingLevel,
         fetchedGeminiModels,
         openaiApiKey,
         openaiBaseUrl,
@@ -442,6 +450,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     aiProvider,
     geminiApiKey,
     geminiModel,
+    geminiLiteModel,
+    geminiThinkingLevel,
     fetchedGeminiModels,
     openaiApiKey,
     openaiBaseUrl,
@@ -467,6 +477,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     aiProvider,
     geminiApiKey,
     geminiModel,
+    geminiLiteModel,
+    geminiThinkingLevel,
     fetchedGeminiModels,
     openaiApiKey,
     openaiBaseUrl,
@@ -612,6 +624,12 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
       }
       if (typeof cloudPayload.geminiModel === 'string' && cloudPayload.geminiModel.trim()) {
         setGeminiModel(sanitizeGeminiModelId(cloudPayload.geminiModel));
+      }
+      if (typeof cloudPayload.geminiLiteModel === 'string') {
+        setGeminiLiteModel(cloudPayload.geminiLiteModel.trim());
+      }
+      if (['default', 'medium', 'low'].includes(cloudPayload.geminiThinkingLevel)) {
+        setGeminiThinkingLevel(cloudPayload.geminiThinkingLevel);
       }
       if (Array.isArray(cloudPayload.fetchedGeminiModels)) {
         setFetchedGeminiModels(cloudPayload.fetchedGeminiModels);
@@ -867,6 +885,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         aiProvider,
         geminiApiKey,
         geminiModel,
+        geminiLiteModel,
+        geminiThinkingLevel,
         fetchedGeminiModels,
         openaiApiKey,
         openaiBaseUrl,
@@ -898,6 +918,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
       setAiProvider(restored.aiProvider || DEFAULT_AI_PROVIDER);
       setGeminiApiKey(restored.geminiApiKey);
       setGeminiModel(restored.geminiModel);
+      setGeminiLiteModel(restored.geminiLiteModel || '');
+      setGeminiThinkingLevel(restored.geminiThinkingLevel || 'default');
       setFetchedGeminiModels(restored.fetchedGeminiModels || []);
       setOpenaiApiKey(restored.openaiApiKey || '');
       setOpenaiBaseUrl(restored.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL);
@@ -1254,6 +1276,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     aiProvider: nextProvider,
     geminiApiKey: nextGeminiKey,
     geminiModel: nextGeminiModel,
+    geminiLiteModel: nextGeminiLiteModel,
+    geminiThinkingLevel: nextThinkingLevel,
     openaiApiKey: nextOpenAiKey,
     openaiBaseUrl: nextBaseUrl,
     openaiModel: nextOpenAiModel,
@@ -1267,6 +1291,12 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     }
     if (nextGeminiModel !== undefined) {
       setGeminiModel(sanitizeGeminiModelId(nextGeminiModel));
+    }
+    if (nextGeminiLiteModel !== undefined) {
+      setGeminiLiteModel(String(nextGeminiLiteModel || '').trim());
+    }
+    if (nextThinkingLevel !== undefined && ['default', 'medium', 'low'].includes(nextThinkingLevel)) {
+      setGeminiThinkingLevel(nextThinkingLevel);
     }
     if (nextOpenAiKey !== undefined) {
       setOpenaiApiKey(String(nextOpenAiKey || '').trim());
@@ -1300,11 +1330,20 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
     };
 
     try {
+      const isRefreshAction = Boolean(autoOutfitNote);
+      const excludeItemIds = isRefreshAction
+        ? canvasItems
+            .map((ci) => ci.itemId || ci.id)
+            .filter((id) => id && !pinnedItemIds.includes(id))
+        : [];
       const result = await runAutoOutfitWithFallback({
+        profileId,
         primaryProvider: aiProvider,
         geminiApiKey,
         envGeminiApiKey: ENV_GEMINI_API_KEY,
         geminiModel,
+        geminiLiteModel,
+        geminiThinkingLevel,
         openaiApiKey,
         envOpenaiApiKey: ENV_OPENAI_API_KEY,
         openaiBaseUrl,
@@ -1315,6 +1354,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
         canvasMode,
         pinnedItemIds,
         recentHistory: currentHistory,
+        excludeItemIds,
+        forceRefresh: isRefreshAction,
         seasonMode: wardrobeSeasonMode,
         isAcIndoorMode,
         isSmartCasual,
@@ -1554,6 +1595,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
               aiProvider={aiProvider}
               geminiApiKey={geminiApiKey}
               geminiModel={geminiModel}
+              geminiThinkingLevel={geminiThinkingLevel}
               openaiApiKey={openaiApiKey}
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
@@ -1646,6 +1688,7 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
               aiProvider={aiProvider}
               geminiApiKey={geminiApiKey}
               geminiModel={geminiModel}
+              geminiThinkingLevel={geminiThinkingLevel}
               openaiApiKey={openaiApiKey}
               openaiBaseUrl={openaiBaseUrl}
               openaiModel={openaiModel}
@@ -1669,6 +1712,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           profileId={profileId}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
+          geminiLiteModel={geminiLiteModel}
+          geminiThinkingLevel={geminiThinkingLevel}
           onClose={() => setShowAddModal(false)}
           onAddItem={handleAddItem}
           onNotify={notify}
@@ -1681,6 +1726,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           item={activeDetailItem}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
+          geminiLiteModel={geminiLiteModel}
+          geminiThinkingLevel={geminiThinkingLevel}
           onClose={() => setActiveDetailItemId(null)}
           onSaveItem={handleSaveItem}
           onPatchItem={handlePatchItem}
@@ -1708,11 +1755,15 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           aiProvider={aiProvider}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
+          geminiLiteModel={geminiLiteModel}
+          geminiThinkingLevel={geminiThinkingLevel}
+          fetchedGeminiModels={fetchedGeminiModels}
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
           onSelectAiProvider={handleSelectAiProvider}
           onSaveAiConfig={handleSaveAiConfig}
+          onUpdateFetchedGeminiModels={setFetchedGeminiModels}
           onOpenApiSettings={() => setShowApiSettingsModal(true)}
           autoTrimmingAll={autoTrimmingAll}
           onAutoTrimOldImages={handleAutoTrimOldImages}
@@ -1729,11 +1780,15 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           aiProvider={aiProvider}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
+          geminiLiteModel={geminiLiteModel}
+          geminiThinkingLevel={geminiThinkingLevel}
+          fetchedGeminiModels={fetchedGeminiModels}
           openaiApiKey={openaiApiKey}
           openaiBaseUrl={openaiBaseUrl}
           openaiModel={openaiModel}
           onSelectAiProvider={handleSelectAiProvider}
           onSaveAiConfig={handleSaveAiConfig}
+          onUpdateFetchedGeminiModels={setFetchedGeminiModels}
           onNotify={notify}
           onClose={() => setShowApiSettingsModal(false)}
         />
@@ -1748,6 +1803,8 @@ function WardrobeStudio({ profile, onUpdateProfile, onSwitchProfile, onLockNow }
           onReorderItems={handleReorderItems}
           geminiApiKey={geminiApiKey}
           geminiModel={geminiModel}
+          geminiLiteModel={geminiLiteModel}
+          geminiThinkingLevel={geminiThinkingLevel}
           onPatchItem={handlePatchItem}
           onClose={() => setShowBatchPasteModal(false)}
           onNotify={notify}

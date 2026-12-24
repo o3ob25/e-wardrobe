@@ -33,6 +33,8 @@ export default function BatchPasteWallModal({
   onReorderItems,
   geminiApiKey,
   geminiModel,
+  geminiLiteModel = '',
+  geminiThinkingLevel = 'default',
   onPatchItem,
   onClose,
   onNotify,
@@ -130,6 +132,8 @@ export default function BatchPasteWallModal({
             const anchors = await analyzeGarmentAnchorsWithGemini({
               apiKey: geminiApiKey,
               model: geminiModel,
+              liteModel: geminiLiteModel,
+              thinkingLevel: geminiThinkingLevel,
               imageDataUrl: processed.dataUrl,
               category: targetItem.category,
             });

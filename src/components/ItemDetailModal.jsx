@@ -68,6 +68,8 @@ export default function ItemDetailModal({
   item,
   geminiApiKey,
   geminiModel,
+  geminiLiteModel = '',
+  geminiThinkingLevel = 'default',
   onClose,
   onSaveItem,
   onPatchItem,
@@ -305,6 +307,8 @@ export default function ItemDetailModal({
         const meta = await recognizeGarmentMetadataWithGemini({
           apiKey: geminiApiKey,
           model: geminiModel,
+          liteModel: geminiLiteModel,
+          thinkingLevel: geminiThinkingLevel,
           imageDataUrl: imageSource,
           productUrl,
         });
@@ -379,6 +383,8 @@ export default function ItemDetailModal({
           analyzeGarmentAnchorsWithGemini({
             apiKey: geminiApiKey,
             model: geminiModel,
+            liteModel: geminiLiteModel,
+            thinkingLevel: geminiThinkingLevel,
             imageDataUrl: dataUrl,
             category: categoryRef.current,
           })
@@ -655,6 +661,8 @@ export default function ItemDetailModal({
           analyzeGarmentAnchorsWithGemini({
             apiKey: geminiApiKey,
             model: geminiModel,
+            liteModel: geminiLiteModel,
+            thinkingLevel: geminiThinkingLevel,
             imageDataUrl: bgRes.dataUrl,
             category: categoryRef.current,
           })
