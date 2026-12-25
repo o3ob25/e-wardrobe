@@ -643,7 +643,7 @@ export default function LookbookTravelModal({
         aria-modal="true"
         aria-label="穿搭簿"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
+        className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float h-[90dvh] max-h-[90dvh] md:h-[85vh] md:max-h-[85vh] flex flex-col overflow-hidden animate-editorial-in"
       >
         <LookbookErrorBoundary onClose={onClose}>
           {/* Top Modal Header */}
@@ -670,9 +670,9 @@ export default function LookbookTravelModal({
             {/* Filter Tabs: Row 2 on mobile, Center on desktop */}
             <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5 w-full md:w-auto overflow-x-auto no-scrollbar">
               {[
-                { id: 'daily', label: `日常穿搭 (${counts.daily})` },
-                { id: 'trip', label: `旅行 OOTD (${counts.trip})` },
-                { id: 'all', label: `全部 (${counts.all})` },
+                { id: 'daily', label: '日常穿搭', count: counts.daily },
+                { id: 'trip', label: '旅行 OOTD', count: counts.trip },
+                { id: 'all', label: '全部', count: counts.all },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -686,7 +686,8 @@ export default function LookbookTravelModal({
                       : 'text-[#52525B] hover:text-[#18181B]'
                   }`}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  <span className="ml-1 tabular-nums">({tab.count})</span>
                 </button>
               ))}
             </div>
@@ -717,7 +718,7 @@ export default function LookbookTravelModal({
           </div>
 
           {/* Content Body */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 min-h-0">
+          <div className="flex-1 overflow-y-scroll [scrollbar-gutter:stable] p-4 sm:p-6 min-h-0">
             {visibleEntries.length === 0 ? (
               <div className="py-14 px-6 text-center bg-white border border-dashed border-[#D8D4CB] space-y-3">
                 <Layers className="w-7 h-7 text-[#9A5B32] mx-auto opacity-80" />

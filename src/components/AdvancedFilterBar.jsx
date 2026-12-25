@@ -16,6 +16,7 @@ export default function AdvancedFilterBar({
   showTripMembershipFilter = false,
   tripName = '',
   compact = false,
+  rightSlot = null,
 }) {
   const activeCount = countActiveAdvancedFilters(filters);
 
@@ -30,33 +31,39 @@ export default function AdvancedFilterBar({
   return (
     <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
-            isOpen || activeCount > 0
-              ? 'bg-[#F4EAE2] border-[#9A5B32]/50 text-[#7C4421]'
-              : 'bg-white border-[#E2DFD7] text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]'
-          }`}
-        >
-          <SlidersHorizontal className="w-3 h-3 shrink-0" />
-          <span>進階篩選</span>
-          {activeCount > 0 && (
-            <span className="font-mono text-[9.5px] px-1 bg-[#9A5B32] text-white leading-tight">
-              {activeCount}
-            </span>
-          )}
-        </button>
-
-        {activeCount > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#9A5B32] hover:text-[#18181B] underline underline-offset-2 whitespace-nowrap"
+            onClick={onToggleOpen}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
+              isOpen || activeCount > 0
+                ? 'bg-[#F4EAE2] border-[#9A5B32]/50 text-[#7C4421]'
+                : 'bg-white border-[#E2DFD7] text-[#52525B] hover:border-[#18181B] hover:text-[#18181B]'
+            }`}
           >
-            <RotateCcw className="w-3 h-3" />
-            <span>一鍵清除篩選</span>
+            <SlidersHorizontal className="w-3 h-3 shrink-0" />
+            <span>進階篩選</span>
+            {activeCount > 0 && (
+              <span className="font-mono text-[9.5px] px-1 bg-[#9A5B32] text-white leading-tight">
+                {activeCount}
+              </span>
+            )}
           </button>
+
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#9A5B32] hover:text-[#18181B] underline underline-offset-2 whitespace-nowrap"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>一鍵清除篩選</span>
+            </button>
+          )}
+        </div>
+
+        {rightSlot && (
+          <div className="shrink-0 flex items-center ml-auto">{rightSlot}</div>
         )}
       </div>
 

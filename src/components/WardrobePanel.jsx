@@ -336,7 +336,7 @@ export default function WardrobePanel({
           )}
         </div>
 
-        {/* Multi-Condition Advanced Filter Bar */}
+        {/* Multi-Condition Advanced Filter Bar + Sort Dropdown on the same row */}
         <div className="mb-2">
           <AdvancedFilterBar
             filters={advancedFilters}
@@ -346,56 +346,54 @@ export default function WardrobePanel({
             showTripMembershipFilter={Boolean(activeTrip)}
             tripName={activeTrip?.name || ''}
             compact
+            rightSlot={
+              <div className="relative shrink-0 flex items-center">
+                <ArrowUpDown className="w-3 h-3 text-[#9A5B32] absolute left-2 pointer-events-none" />
+                <select
+                  aria-label="衣櫃單品排序"
+                  value={sortBy}
+                  onChange={(e) => onChangeSortBy?.(e.target.value)}
+                  title="切換衣櫃單品排序方式（自訂順序下可直接拖拉卡片調位）"
+                  className="pl-6 pr-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] focus:border-[#18181B] focus:outline-none text-[10.5px] font-medium text-[#18181B] cursor-pointer"
+                >
+                  {WARDROBE_SORT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
           />
         </div>
 
-        {/* Tier 1: Main Category Filter Strip + Sort Dropdown on the Right */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
-            {CATEGORIES.map((cat) => {
-              const isActive = activeCategory === cat;
-              const count = categoryCounts[cat] || 0;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => handleSelectMainCategory(cat)}
-                  className={`shrink-0 px-2 py-0.5 text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'bg-[#18181B] text-white border-[#18181B]'
-                      : 'bg-white text-[#52525B] border-[#E2DFD7] hover:border-[#18181B] hover:text-[#18181B]'
+        {/* Tier 1: Main Category Filter Strip (full width) */}
+        <div className="flex flex-wrap items-center gap-1">
+          {CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat;
+            const count = categoryCounts[cat] || 0;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleSelectMainCategory(cat)}
+                className={`shrink-0 px-2 py-0.5 text-[10.5px] font-medium border whitespace-nowrap transition-colors ${
+                  isActive
+                    ? 'bg-[#18181B] text-white border-[#18181B]'
+                    : 'bg-white text-[#52525B] border-[#E2DFD7] hover:border-[#18181B] hover:text-[#18181B]'
+                }`}
+              >
+                {cat}
+                <span
+                  className={`ml-1 font-mono text-[9.5px] ${
+                    isActive ? 'text-[#D8B296]' : 'text-[#A1A1AA]'
                   }`}
                 >
-                  {cat}
-                  <span
-                    className={`ml-1 font-mono text-[9.5px] ${
-                      isActive ? 'text-[#D8B296]' : 'text-[#A1A1AA]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sort Dropdown */}
-          <div className="relative shrink-0 flex items-center ml-auto">
-            <ArrowUpDown className="w-3 h-3 text-[#9A5B32] absolute left-2 pointer-events-none" />
-            <select
-              aria-label="衣櫃單品排序"
-              value={sortBy}
-              onChange={(e) => onChangeSortBy?.(e.target.value)}
-              title="切換衣櫃單品排序方式（自訂順序下可直接拖拉卡片調位）"
-              className="pl-6 pr-2 py-0.5 bg-white border border-[#D8D4CB] hover:border-[#18181B] focus:border-[#18181B] focus:outline-none text-[10.5px] font-medium text-[#18181B] cursor-pointer"
-            >
-              {WARDROBE_SORT_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Tier 2: Dynamic Sub-Category Pill Bar (expands when a main category is chosen) */}

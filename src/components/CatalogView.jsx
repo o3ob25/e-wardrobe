@@ -126,14 +126,6 @@ export default function CatalogView({
       {/* Top Toolbar */}
       <header className="px-4 sm:px-6 py-3 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBackToStudio}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-semibold transition-colors whitespace-nowrap"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>返回穿搭工作室</span>
-          </button>
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               AI CATALOG VIEW // ?view=catalog
@@ -145,6 +137,15 @@ export default function CatalogView({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onBackToStudio}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-semibold transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>返回穿搭工作室</span>
+          </button>
+
           <button
             type="button"
             onClick={handleCopyMarkdown}
