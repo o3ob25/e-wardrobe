@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
-import { WARDROBE_SORT_OPTIONS, sortWardrobeItems } from '../utils/wardrobeSort';
+import {
+  WARDROBE_SORT_OPTIONS,
+  CANVAS_DRAG_ITEM_MIME,
+  WARDROBE_REORDER_MIME,
+  sortWardrobeItems,
+} from '../utils/wardrobeSort';
 import {
   WARDROBE_SEASON_MODES,
   itemMatchesSeasonMode,
@@ -64,7 +69,9 @@ export default function WardrobePanel({
   const [dragOverId, setDragOverId] = useState(null);
   const draggingIdRef = useRef(null);
 
-  const canDragReorder = sortBy === 'custom' && !activeTrip;
+  const isCustomSort = sortBy === 'custom';
+  const canDragReorder = isCustomSort && !activeTrip;
+  const canDragToCanvas = !isCustomSort;
 
   const activeTripCodeSet = useMemo(
     () => (activeTrip ? getTripCodeSet(tripItems, activeTrip.id) : null),
@@ -179,15 +186,29 @@ export default function WardrobePanel({
   }, [sortedItems, activeCategory, activeSubCategory, advancedFilters, activeTripCodeSet, searchQuery]);
 
   const handleDragStart = (e, itemId) => {
-    if (!canDragReorder) return;
-    draggingIdRef.current = itemId;
-    setDraggingId(itemId);
-    e.dataTransfer.effectAllowed = 'move';
-    try {
-      e.dataTransfer.setData('application/x-ewardrobe-item-id', itemId);
-      e.dataTransfer.setData('text/plain', itemId);
-    } catch {
-      // ignore sandbox dataTransfer restriction
+    if (canDragReorder) {
+      draggingIdRef.current = itemId;
+      setDraggingId(itemId);
+      e.dataTransfer.effectAllowed = 'move';
+      try {
+        e.dataTransfer.setData(WARDROBE_REORDER_MIME, itemId);
+        e.dataTransfer.setData('text/plain', itemId);
+      } catch {
+        // ignore sandbox dataTransfer restriction
+      }
+      return;
+    }
+
+    if (canDragToCanvas) {
+      draggingIdRef.current = itemId;
+      setDraggingId(itemId);
+      e.dataTransfer.effectAllowed = 'copy';
+      try {
+        e.dataTransfer.setData(CANVAS_DRAG_ITEM_MIME, itemId);
+        e.dataTransfer.setData('text/plain', itemId);
+      } catch {
+        // ignore sandbox dataTransfer restriction
+      }
     }
   };
 
@@ -207,7 +228,7 @@ export default function WardrobePanel({
     e.preventDefault();
     const srcId =
       draggingIdRef.current ||
-      e.dataTransfer.getData('application/x-ewardrobe-item-id');
+      e.dataTransfer.getData(WARDROBE_REORDER_MIME);
     if (srcId && targetId && srcId !== targetId) {
       onReorderItems?.(srcId, targetId);
     }
@@ -449,13 +470,13 @@ export default function WardrobePanel({
           </div>
         )}
 
-        {/* Drag-Reorder Hint Micro-Strip */}
+        {/* Drag Mode Hint Micro-Strip */}
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#71717A]">
           <span className="inline-flex items-center gap-1">
-            <GripVertical className="w-3 h-3 text-[#9A5B32]" />
-            {canDragReorder
-              ? '自訂順序：拖拉單品卡片即可調位（同步至批量貼圖牆）'
-              : '提示：切換至「自訂順序」可滑鼠拖拉卡片調位'}
+            <GripVertical className="w-3 h-3 text-[#9A5B32] shrink-0" />
+            {isCustomSort
+              ? '提示：目前為「自訂順序」，可拖拉卡片調整左邊排列（如需拖拉加入畫布請切回其他排序）'
+              : '提示：可直接拖拉卡片至右側畫布加入；切換至「自訂順序」可拖拉調位'}
           </span>
         </div>
       </div>
@@ -515,7 +536,8 @@ export default function WardrobePanel({
               const isPinned = pinnedItemIds.includes(item.id);
               const swatchHex = getColorSwatchHex(item.color);
               const isDragging = draggingId === item.id;
-              const isDragTarget = dragOverId === item.id && draggingId !== item.id;
+              const isDragTarget =
+                canDragReorder && dragOverId === item.id && draggingId !== item.id;
               const isPendingDelivery = (item.tags || []).includes('待收貨');
               const binId = getItemWardrobeBin(item);
               const binMeta = getWardrobeBinMeta(binId);
@@ -531,12 +553,14 @@ export default function WardrobePanel({
               return (
                 <article
                   key={item.id}
-                  draggable={canDragReorder}
+                  draggable={canDragReorder || canDragToCanvas}
                   onDragStart={(e) => handleDragStart(e, item.id)}
                   onDragOver={(e) => handleDragOver(e, item.id)}
-                  onDragLeave={() =>
-                    setDragOverId((prev) => (prev === item.id ? null : prev))
-                  }
+                  onDragLeave={() => {
+                    if (canDragReorder) {
+                      setDragOverId((prev) => (prev === item.id ? null : prev));
+                    }
+                  }}
                   onDrop={(e) => handleDrop(e, item.id)}
                   onDragEnd={handleDragEnd}
                   onClick={() => onSelectItemDetail(item)}
@@ -554,9 +578,17 @@ export default function WardrobePanel({
                   <div className="px-2 pt-2 pb-1 flex items-center justify-between gap-1 min-w-0">
                     <span
                       className={`font-mono text-[9px] tracking-[0.04em] text-[#52525B] uppercase whitespace-nowrap shrink-0 inline-flex items-center gap-0.5 ${
-                        canDragReorder ? 'cursor-grab active:cursor-grabbing' : ''
+                        canDragReorder || canDragToCanvas
+                          ? 'md:cursor-grab md:active:cursor-grabbing'
+                          : ''
                       }`}
-                      title={canDragReorder ? '按住拖拉調整順序' : undefined}
+                      title={
+                        canDragReorder
+                          ? '按住拖拉調整順序'
+                          : canDragToCanvas
+                          ? '拖拉至右側畫布加入'
+                          : undefined
+                      }
                     >
                       {canDragReorder && (
                         <GripVertical className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#9A5B32] -ml-0.5 shrink-0" />

@@ -1,5 +1,8 @@
 import { getSubCategoriesForMain } from './taxonomy.js';
 
+export const CANVAS_DRAG_ITEM_MIME = 'application/x-ewardrobe-item';
+export const WARDROBE_REORDER_MIME = 'application/x-ewardrobe-item-id';
+
 export const WARDROBE_SORT_OPTIONS = [
   { id: 'custom', label: '自訂順序（可拖拉）' },
   { id: 'layer', label: '按穿搭層次（外套→配飾）' },

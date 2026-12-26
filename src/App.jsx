@@ -1212,7 +1212,20 @@ function WardrobeStudio({
   };
 
   // Canvas interactions
-  const handleAddToCanvas = (garment) => {
+  const handleAddToCanvas = (garment, dropCoords = null) => {
+    const isDrop =
+      dropCoords &&
+      typeof dropCoords.x === 'number' &&
+      typeof dropCoords.y === 'number';
+
+    if (isDrop) {
+      const existing = canvasItems.find((ci) => ci.itemId === garment.id);
+      if (existing) {
+        notify(`「${garment.name}」已在畫布上，已為你選取該單品`);
+        return existing.uid;
+      }
+    }
+
     const maxZ = canvasItems.reduce((m, c) => Math.max(m, c.zIndex || 1), 1);
     const offset = (canvasItems.length % 5) * 4;
 
@@ -1220,7 +1233,12 @@ function WardrobeStudio({
     let y = 50 + (offset - 8);
     let zIndex = maxZ + 1;
 
-    if (canvasMode === 'proportion') {
+    if (isDrop) {
+      const minY = canvasMode === 'proportion' ? 0 : 5;
+      x = Math.max(5, Math.min(95, dropCoords.x));
+      y = Math.max(minY, Math.min(95, dropCoords.y));
+      zIndex = maxZ + 1;
+    } else if (canvasMode === 'proportion') {
       const slot = getProportionSlotForGarment(garment);
       const sameCatCount = canvasItems.filter(
         (ci) => items.find((i) => i.id === ci.itemId)?.category === garment.category
@@ -1289,7 +1307,7 @@ function WardrobeStudio({
     }
 
     let rotation = 0;
-    if (canvasMode === 'editorialOffset') {
+    if (!isDrop && canvasMode === 'editorialOffset') {
       if (garment.category === '上衣') rotation = -4;
       else if (garment.category === '外套') rotation = 4.5;
       else if (garment.category === '下身') rotation = -3.5;
@@ -1309,7 +1327,7 @@ function WardrobeStudio({
       translucent: false,
     };
 
-    if (canvasMode === 'flatlay') {
+    if (!isDrop && canvasMode === 'flatlay') {
       const nextGarments = [
         ...canvasItems.map((ci) => items.find((i) => i.id === ci.itemId)).filter(Boolean),
         garment,
@@ -1319,12 +1337,15 @@ function WardrobeStudio({
       setCanvasItems((prev) => [...prev, entry]);
     }
     notify(
-      canvasMode === 'proportion'
+      isDrop
+        ? `已將「${garment.name}」拖放加入畫布`
+        : canvasMode === 'proportion'
         ? `已將「${garment.name}」對齊加入 175cm 人台刻度`
         : canvasMode === 'flatlay'
         ? `已將「${garment.name}」加入 IG 整齊平鋪網格`
         : `已將「${garment.name}」加入 29CM 雜誌拼貼畫布`
     );
+    return entry.uid;
   };
 
   // Reset single item to its standard category width (1.0x), 0deg upright, and center (or unified 3:4 175cm slot in proportion mode)
@@ -2240,6 +2261,10 @@ function WardrobeStudio({
             activeTrip={activeTrip}
             onCopyOutfitList={handleCopyOutfitList}
             onCopyShareUrl={handleCopyShareUrl}
+            allowCanvasDrop={wardrobeSortBy !== 'custom'}
+            onDropItemToCanvas={(garment, dropCoords) =>
+              handleAddToCanvas(garment, dropCoords)
+            }
           />
         </div>
 

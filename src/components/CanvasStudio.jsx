@@ -31,6 +31,7 @@ import {
   computeMobileImageMaxHeight,
   computeProportionCompactMaxHeightPx,
 } from '../utils/responsiveCanvas';
+import { CANVAS_DRAG_ITEM_MIME } from '../utils/wardrobeSort';
 
 function ProportionGuideOverlay() {
   return (
@@ -203,12 +204,15 @@ export default function CanvasStudio({
   activeTrip = null,
   onCopyOutfitList,
   onCopyShareUrl,
+  allowCanvasDrop = false,
+  onDropItemToCanvas,
 }) {
   const canvasRef = useRef(null);
   const proportionStageRef = useRef(null);
   const flatlayStageRef = useRef(null);
   const dragStateRef = useRef(null);
   const pinchStateRef = useRef(null);
+  const canvasDragDepthRef = useRef(0);
   const hoveredUidRef = useRef(null);
   const selectedUidRef = useRef(null);
   const lastTouchedUidRef = useRef(null);
@@ -219,6 +223,7 @@ export default function CanvasStudio({
   const [hoveredUid, setHoveredUid] = useState(null);
   const [draggingUid, setDraggingUid] = useState(null);
   const [pinchingUid, setPinchingUid] = useState(null);
+  const [isDragOverCanvas, setIsDragOverCanvas] = useState(false);
 
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -515,6 +520,76 @@ export default function CanvasStudio({
     setDraggingUid(null);
   };
 
+  useEffect(() => {
+    if (!allowCanvasDrop) {
+      canvasDragDepthRef.current = 0;
+      setIsDragOverCanvas(false);
+    }
+  }, [allowCanvasDrop]);
+
+  const hasCanvasDragMime = (e) => {
+    const types = e.dataTransfer?.types;
+    if (!types) return false;
+    return Array.from(types).includes(CANVAS_DRAG_ITEM_MIME);
+  };
+
+  const handleCanvasDragEnter = (e) => {
+    if (!allowCanvasDrop || !hasCanvasDragMime(e)) return;
+    e.preventDefault();
+    canvasDragDepthRef.current += 1;
+    setIsDragOverCanvas(true);
+  };
+
+  const handleCanvasDragOver = (e) => {
+    if (!allowCanvasDrop || !hasCanvasDragMime(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragOverCanvas) {
+      setIsDragOverCanvas(true);
+    }
+  };
+
+  const handleCanvasDragLeave = (e) => {
+    if (!allowCanvasDrop || !hasCanvasDragMime(e)) return;
+    canvasDragDepthRef.current = Math.max(0, canvasDragDepthRef.current - 1);
+    if (canvasDragDepthRef.current === 0) {
+      setIsDragOverCanvas(false);
+    }
+  };
+
+  const handleCanvasDrop = (e) => {
+    canvasDragDepthRef.current = 0;
+    setIsDragOverCanvas(false);
+    if (!allowCanvasDrop || !hasCanvasDragMime(e)) return;
+    e.preventDefault();
+
+    const itemId = e.dataTransfer.getData(CANVAS_DRAG_ITEM_MIME);
+    if (!itemId) return;
+    const garment = items.find((i) => i.id === itemId);
+    if (!garment || !onDropItemToCanvas) return;
+
+    const activeContainer =
+      canvasMode === 'proportion' && proportionStageRef.current
+        ? proportionStageRef.current
+        : responsiveMetrics.isCompactDesktop && flatlayStageRef.current
+        ? flatlayStageRef.current
+        : canvasRef.current;
+    const rect = activeContainer?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+    const minY = canvasMode === 'proportion' ? 0 : 5;
+    const x = Math.max(5, Math.min(95, rawX));
+    const y = Math.max(minY, Math.min(95, rawY));
+
+    const targetUid = onDropItemToCanvas(garment, { x, y });
+    if (targetUid) {
+      setSelectedUid(targetUid);
+      lastTouchedUidRef.current = targetUid;
+    }
+  };
+
   const modeLabelMap = {
     flatlay: 'IG 整齊平鋪',
     editorialOffset: '29CM 雜誌拼貼',
@@ -700,11 +775,19 @@ export default function CanvasStudio({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onDragEnter={handleCanvasDragEnter}
+          onDragOver={handleCanvasDragOver}
+          onDragLeave={handleCanvasDragLeave}
+          onDrop={handleCanvasDrop}
           style={{
             ...(canvasMode === 'proportion' ? { containerType: 'size' } : {}),
             WebkitTouchCallout: 'none',
           }}
-          className={`relative flex-1 w-full border border-[#DCD8CF] shadow-editorial overflow-hidden select-none touch-none transition-all ${
+          className={`relative flex-1 w-full border shadow-editorial overflow-hidden select-none touch-none transition-all ${
+            isDragOverCanvas && allowCanvasDrop
+              ? 'border-2 border-dashed border-[#9A5B32]'
+              : 'border-[#DCD8CF]'
+          } ${
             canvasMode === 'proportion'
               ? 'studio-proportion-grid flex items-center justify-center'
               : responsiveMetrics.isCompactDesktop
@@ -712,6 +795,14 @@ export default function CanvasStudio({
               : 'studio-flatlay-grid'
           }`}
         >
+          {/* Cross-Panel Drag-to-Canvas Highlight Overlay */}
+          {isDragOverCanvas && allowCanvasDrop && (
+            <div className="pointer-events-none absolute inset-0 z-40 bg-[#9A5B32]/10 flex items-center justify-center">
+              <div className="px-4 py-2 bg-white/95 border border-dashed border-[#9A5B32] shadow-sm text-xs font-semibold text-[#9A5B32] tracking-wide">
+                放開以加入畫布
+              </div>
+            </div>
+          )}
           {/* Magazine Registration Marks & Editorial Colophon */}
           <div className="pointer-events-none absolute top-2.5 left-3 z-20 flex items-center gap-2 font-mono text-[9px] tracking-[0.14em] text-[#A1A1AA]">
             <span>+ E-WARDROBE // {modeLabelMap[canvasMode] || '自由平鋪'}</span>
