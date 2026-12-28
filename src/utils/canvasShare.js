@@ -22,7 +22,7 @@ export function urlParamToCanvasMode(param = '') {
   return null;
 }
 
-export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'settings'];
+export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'ai-worn', 'settings'];
 
 /**
  * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, `?canvas=OUT-001,TOP-002&mode=ig`.
@@ -127,7 +127,7 @@ function escapeMdCell(val) {
  */
 export function buildCatalogMarkdown(
   items = [],
-  { tripName = '', tripItemMap = null, usageMap = null } = {}
+  { tripName = '', tripItemMap = null, usageMap = null, aiWornMarkdown = '' } = {}
 ) {
   const header = [
     `# E-WARDROBE 衣櫃清單總覽（共 ${items.length} 件）`,
@@ -166,7 +166,11 @@ export function buildCatalogMarkdown(
     )} | ${escapeMdCell(tagsText)} | ${escapeMdCell(statusParts.join(' · ') || '—')} |`;
   });
 
-  return [...header, ...rows].join('\n');
+  const base = [...header, ...rows].join('\n');
+  if (aiWornMarkdown && String(aiWornMarkdown).trim()) {
+    return `${base}\n\n---\n\n${aiWornMarkdown.trim()}`;
+  }
+  return base;
 }
 
 /**
@@ -175,7 +179,7 @@ export function buildCatalogMarkdown(
  */
 export function buildCatalogSafeJson(
   items = [],
-  { trip = null, tripItems = [], usageMap = null } = {}
+  { trip = null, tripItems = [], usageMap = null, aiWornLibrary = null } = {}
 ) {
   const tripItemMap = {};
   for (const ti of tripItems || []) {
@@ -225,6 +229,7 @@ export function buildCatalogSafeJson(
           }
         : {}),
       items: safeItems,
+      ...(Array.isArray(aiWornLibrary) ? { aiWornLibrary } : {}),
     },
     null,
     2

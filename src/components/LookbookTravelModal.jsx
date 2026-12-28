@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Layers,
   CalendarPlus,
+  ClipboardCheck,
 } from 'lucide-react';
 import { findItemByCodeOrId, normalizeItemCode } from '../utils/itemMeta';
 import {
@@ -73,6 +74,7 @@ function LookbookCard({
   onUpdateEntry,
   onDeleteEntry,
   onAddToTripDay,
+  onCopyToAiWorn,
   onCopyText,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -451,6 +453,18 @@ function LookbookCard({
                 <span>指派旅行</span>
               </button>
             )}
+            {onCopyToAiWorn && (
+              <button
+                type="button"
+                disabled={validGarments.length === 0}
+                onClick={() => onCopyToAiWorn(entry, validGarments)}
+                title="複製此套單品到「AI 實穿庫」（不會移動或刪除原卡）"
+                className="inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#E2DFD7] hover:border-[#9A5B32]/40 text-[10.5px] font-medium text-[#71717A] hover:text-[#7C4421] transition-colors"
+              >
+                <ClipboardCheck className="w-3 h-3 text-[#9A5B32]" />
+                <span>抄去 AI 實穿庫</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -470,6 +484,7 @@ export default function LookbookTravelModal({
   onUpsertOotdLog,
   onDeleteOotdLog,
   onOpenTravelCloset,
+  onCopyToAiWorn,
   onCopyText,
   onNotify,
 }) {
@@ -757,6 +772,7 @@ export default function LookbookTravelModal({
                     onUpdateEntry={handleUpdateEntry}
                     onDeleteEntry={handleDeleteEntry}
                     onAddToTripDay={handleAddToTripDay}
+                    onCopyToAiWorn={onCopyToAiWorn}
                     onCopyText={onCopyText}
                   />
                 ))}

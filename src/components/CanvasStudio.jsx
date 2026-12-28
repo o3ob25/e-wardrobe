@@ -18,6 +18,7 @@ import {
   Copy,
   Link2,
   Lock,
+  ClipboardCheck,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -204,6 +205,7 @@ export default function CanvasStudio({
   activeTrip = null,
   onCopyOutfitList,
   onCopyShareUrl,
+  onSaveCanvasToAiWorn,
   allowCanvasDrop = false,
   onDropItemToCanvas,
 }) {
@@ -632,6 +634,19 @@ export default function CanvasStudio({
                 <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
                 <span>存入穿搭簿</span>
               </button>
+
+              {onSaveCanvasToAiWorn && (
+                <button
+                  type="button"
+                  onClick={onSaveCanvasToAiWorn}
+                  disabled={canvasItems.length === 0}
+                  title="一鍵將目前畫布單品與天氣存入 AI 實穿庫"
+                  aria-label="存到 AI 實穿庫"
+                  className="inline-flex items-center justify-center p-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] disabled:opacity-40 text-[#7C4421] transition-colors shrink-0"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1450,6 +1465,19 @@ export default function CanvasStudio({
             <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32]" />
             <span>存入穿搭簿</span>
           </button>
+
+          {onSaveCanvasToAiWorn && (
+            <button
+              type="button"
+              onClick={onSaveCanvasToAiWorn}
+              disabled={canvasItems.length === 0}
+              title="一鍵將目前畫布單品與天氣存入 AI 實穿庫"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] hover:bg-[#F4EAE2] disabled:opacity-40 text-[#7C4421] text-xs font-medium transition-colors whitespace-nowrap"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 text-[#9A5B32]" />
+              <span>存到 AI 實穿庫</span>
+            </button>
+          )}
 
           <button
             type="button"
