@@ -1602,11 +1602,14 @@ function WardrobeStudio({
   );
 
   const handleSaveCanvasToAiWorn = useCallback(() => {
-    if (!currentCanvasGarments || currentCanvasGarments.length === 0) {
+    const garments = (canvasItems || [])
+      .map((ci) => items.find((i) => i.id === ci.itemId))
+      .filter(Boolean);
+    if (garments.length === 0) {
       notify('畫布目前冇單品，未能存入 AI 實穿庫', 'error');
       return;
     }
-    const itemCodes = currentCanvasGarments
+    const itemCodes = garments
       .map((g) => normalizeItemCode(g.item_code) || g.id)
       .filter(Boolean);
     const created = createAiWornEntry({
@@ -1619,7 +1622,7 @@ function WardrobeStudio({
     });
     setAiWornLibrary((prev) => [created, ...prev]);
     notify(`已將畫布 ${itemCodes.length} 件單品存入「AI 實穿庫」`);
-  }, [currentCanvasGarments, effectiveWeather, notify]);
+  }, [canvasItems, items, effectiveWeather, notify]);
 
   const handleCopyLookbookToAiWorn = useCallback(
     (entry, validGarments = []) => {

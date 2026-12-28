@@ -4,10 +4,21 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
-    version: '1.1.8',
+    version: '1.1.9',
     stage: 'Release',
     date: '2026-12-28',
     commit: '最新',
+    title: '修復啟動白屏異常（TDZ 初始化順序錯誤）並加上根元件錯誤邊界',
+    changes: [
+      '修復 v1.1.8 中 handleSaveCanvasToAiWorn 的 useCallback 依賴陣列提前讀取尚未宣告之 currentCanvasGarments，導致啟動時拋出 ReferenceError 而出現白屏的問題（改由已宣告之 canvasItems 與 items 直接計算）。',
+      '於入口檔案加入 RootErrorBoundary 錯誤邊界防護，避免日後遇上未預期渲染錯誤時只顯示空白畫面。',
+    ],
+  },
+  {
+    version: '1.1.8',
+    stage: 'Release',
+    date: '2026-12-28',
+    commit: '7e32cff',
     title: '新增獨立「AI 實穿庫」入口、實穿打卡紀錄與 AI Muse 專用匯出',
     changes: [
       '新增獨立「AI 實穿庫」入口與資料欄位（aiWornLibrary，與「穿搭簿」完全分離），集中記錄實穿好睇的配搭供 AI Muse 重用，支援手機快速勾選單品打卡、從畫布直接存入及從穿搭簿複製紀錄。',
