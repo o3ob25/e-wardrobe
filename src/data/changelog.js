@@ -4,10 +4,23 @@
  */
 export const CHANGELOG_ENTRIES = [
   {
-    version: '1.1.9',
+    version: '1.1.10',
     stage: 'Release',
     date: '2026-12-28',
     commit: '最新',
+    title: '重整「穿搭簿」與「旅行衣櫃」架構、新增「預訂裝束」並統一全站主要標題副標題',
+    changes: [
+      '將「旅行 OOTD」由穿搭簿完整遷移至「旅行衣櫃」獨立分頁（支援按行程篩選、套用至畫布、編輯與刪除），並支援舊連結 ?view=lookbook&tab=travel 自動導向旅行衣櫃對應位置。',
+      '重整「穿搭簿」為「日常穿搭」與「預訂裝束」兩個分頁（固定視窗高度防跳動），移除先前獨立「AI 實穿庫」導覽入口並保持舊資料欄位靜默兼容。',
+      '新增獨立「預訂裝束」（plannedLooks）功能：支援由穿搭簿直接新增或由視覺穿搭畫布「存為預訂裝束」、目標日期徽章排序、3 粒快捷掣（轉存日常穿搭／載入畫布／刪除）及過期自動清理設定（過期 3 日／過期 7 日／手動）。',
+      '為全站主要頁面與彈窗大標題（視覺衣櫃牆、視覺穿搭畫布、AI 造型師顧問、穿搭簿、旅行衣櫃、AI 清單、入庫／編輯單品及設定等）加上統一風格的簡短副標題描述。',
+    ],
+  },
+  {
+    version: '1.1.9',
+    stage: 'Release',
+    date: '2026-12-28',
+    commit: '2c972ba',
     title: '修復啟動白屏異常（TDZ 初始化順序錯誤）並加上根元件錯誤邊界',
     changes: [
       '修復 v1.1.8 中 handleSaveCanvasToAiWorn 的 useCallback 依賴陣列提前讀取尚未宣告之 currentCanvasGarments，導致啟動時拋出 ReferenceError 而出現白屏的問題（改由已宣告之 canvasItems 與 items 直接計算）。',

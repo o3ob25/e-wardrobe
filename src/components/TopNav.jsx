@@ -9,7 +9,6 @@ import {
   Table2,
   Lock,
   Bookmark,
-  ClipboardCheck,
   Settings,
 } from 'lucide-react';
 
@@ -37,7 +36,6 @@ export default function TopNav({
   onToggleCity,
   onOpenAddItem,
   onOpenLookbook,
-  onOpenAiWornLibrary,
   onOpenTravelCloset,
   activeTrip = null,
   onOpenCatalogView,
@@ -115,8 +113,8 @@ export default function TopNav({
             onClick={onOpenTravelCloset}
             title={
               activeTrip
-                ? `目前鎖定旅行衣櫃：${activeTrip.name}（點擊管理執箱清單與每日 OOTD）`
-                : '開啟旅行衣櫃（執箱清單、每日 OOTD 與重複穿著統計）'
+                ? `目前鎖定旅行衣櫃：${activeTrip.name}（點擊管理行程清單與旅行 OOTD）`
+                : '開啟旅行衣櫃（行程清單、旅行 OOTD 與重複穿著統計）'
             }
             aria-label={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
             className={activeTrip ? DESKTOP_LOCKED_BTN_CLASS : DESKTOP_SECONDARY_BTN_CLASS}
@@ -145,23 +143,12 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenLookbook}
-            title="開啟穿搭簿"
+            title="開啟穿搭簿（日常穿搭與預訂裝束）"
             aria-label="穿搭簿"
             className={DESKTOP_SECONDARY_BTN_CLASS}
           >
             <Bookmark className={SECONDARY_ICON_CLASS} />
             <span>穿搭簿</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAiWornLibrary}
-            title="開啟 AI 實穿庫（實穿紀錄與 AI Muse 匯出）"
-            aria-label="AI 實穿庫"
-            className={DESKTOP_SECONDARY_BTN_CLASS}
-          >
-            <ClipboardCheck className={SECONDARY_ICON_CLASS} />
-            <span>AI 實穿庫</span>
           </button>
 
           <button
@@ -195,7 +182,7 @@ export default function TopNav({
         </div>
 
         {/* Right: Mobile Compact Actions (Uniform Square Icon-Only Buttons) */}
-        <div className="flex md:hidden items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenAddItem}
@@ -235,15 +222,6 @@ export default function TopNav({
             className={MOBILE_SECONDARY_BTN_CLASS}
           >
             <Bookmark className={MOBILE_ICON_CLASS} />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAiWornLibrary}
-            aria-label="AI 實穿庫"
-            title="開啟 AI 實穿庫"
-            className={MOBILE_SECONDARY_BTN_CLASS}
-          >
-            <ClipboardCheck className={MOBILE_ICON_CLASS} />
           </button>
           <button
             type="button"

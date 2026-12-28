@@ -302,9 +302,9 @@ export default function SettingsModal({
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              用戶管理、雲端同步、雙 AI 引擎及版本紀錄
+              SETTINGS // 系統與同步設定
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-bold text-[#18181B]">設定與更新日誌</h3>
@@ -312,6 +312,9 @@ export default function SettingsModal({
                 {formatVersionLabel(APP_VERSION)}
               </span>
             </div>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              管理帳戶、同步狀態及更新日誌
+            </p>
           </div>
           <button
             type="button"

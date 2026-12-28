@@ -1957,6 +1957,9 @@ export default function ItemDetailModal({
                 <h3 className="text-sm sm:text-base font-bold text-[#18181B] truncate mt-0.5">
                   {name || item.name}
                 </h3>
+                <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+                  新增或更新衣櫃單品資料
+                </p>
               </div>
               <button
                 type="button"

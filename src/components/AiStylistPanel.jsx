@@ -260,11 +260,14 @@ export default function AiStylistPanel({
     <aside className="h-full flex flex-col bg-[#F6F5F2] overflow-hidden">
       {/* Header */}
       <div className="px-4 py-3 border-b border-[#E2DFD7] flex items-center justify-between shrink-0">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
             03 // AI 造型顧問
           </p>
           <h2 className="text-sm font-bold tracking-wide text-[#18181B]">AI 造型師顧問</h2>
+          <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+            按天氣與場合獲得穿搭建議
+          </p>
         </div>
 
         <button

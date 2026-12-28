@@ -12,7 +12,10 @@ import {
   ENV_OPENAI_API_KEY,
 } from './supabaseClient';
 import { MAIN_PROFILE_ID } from './profiles';
-import { normalizeAiWornLibrary } from './aiWornLibrary';
+import {
+  resolvePlannedLooksFromPayload,
+  normalizePlannedLooksList,
+} from './plannedLooks';
 import {
   ensureItemsHaveSeasons,
   resetItemsToDefaultWardrobeBins,
@@ -194,6 +197,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     trips: travelInit.trips,
     trip_items: travelInit.trip_items,
     ootd_logs: travelInit.ootd_logs,
+    plannedLooks: [],
     aiWornLibrary: [],
     canvasItems: isMain ? INITIAL_CANVAS_ITEMS : [],
     aiProvider: DEFAULT_AI_PROVIDER,
@@ -294,7 +298,8 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       trips: travelNormalized.trips,
       trip_items: travelNormalized.trip_items,
       ootd_logs: travelNormalized.ootd_logs,
-      aiWornLibrary: normalizeAiWornLibrary(parsed.aiWornLibrary),
+      plannedLooks: resolvePlannedLooksFromPayload(parsed),
+      aiWornLibrary: Array.isArray(parsed.aiWornLibrary) ? parsed.aiWornLibrary : [],
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
       aiProvider:
         loadAiProviderPreference(profileId) ||
@@ -402,7 +407,10 @@ export function exportBackupJson(data, profileMeta = null) {
       trips: data.trips,
       trip_items: Array.isArray(data.trip_items) ? data.trip_items : [],
       ootd_logs: Array.isArray(data.ootd_logs) ? data.ootd_logs : [],
-      aiWornLibrary: normalizeAiWornLibrary(data.aiWornLibrary),
+      plannedLooks: normalizePlannedLooksList(data.plannedLooks),
+      ...(Array.isArray(data.aiWornLibrary) && data.aiWornLibrary.length > 0
+        ? { aiWornLibrary: data.aiWornLibrary }
+        : {}),
       canvasItems: data.canvasItems,
       aiProvider: VALID_AI_PROVIDERS.has(data.aiProvider)
         ? data.aiProvider
@@ -518,7 +526,8 @@ export function parseBackupJson(rawText) {
     trips: restoredTravel.trips,
     trip_items: restoredTravel.trip_items,
     ootd_logs: restoredTravel.ootd_logs,
-    aiWornLibrary: normalizeAiWornLibrary(source.aiWornLibrary),
+    plannedLooks: resolvePlannedLooksFromPayload(source),
+    aiWornLibrary: Array.isArray(source.aiWornLibrary) ? source.aiWornLibrary : [],
     canvasItems: Array.isArray(source.canvasItems) ? source.canvasItems : [],
     aiProvider: VALID_AI_PROVIDERS.has(source.aiProvider)
       ? source.aiProvider

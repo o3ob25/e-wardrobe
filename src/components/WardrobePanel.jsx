@@ -248,11 +248,14 @@ export default function WardrobePanel({
       {/* Section Editorial Header */}
       <div className="px-3.5 pt-3 pb-2.5 border-b border-[#E2DFD7] bg-[#F6F5F2] shrink-0">
         <div className="flex items-center justify-between gap-2 mb-2">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[10px] tracking-[0.16em] text-[#71717A]">
               01 // 個人電子衣櫃
             </p>
             <h2 className="text-sm font-bold tracking-wide text-[#18181B]">視覺衣櫃牆</h2>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              管理及篩選你的所有衣物單品
+            </p>
           </div>
           <button
             type="button"

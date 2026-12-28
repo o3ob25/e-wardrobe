@@ -326,13 +326,16 @@ export default function BatchPasteWallModal({
       >
         {/* Top Header */}
         <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-[#E2DFD7] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               極速批量貼圖工作室 // CTRL + V 秒速換圖
             </p>
             <h3 className="text-base font-bold text-[#18181B]">
               ⚡ 批量極速貼圖牆（滑鼠懸停格子 → 按 Ctrl + V 秒速換圖）
             </h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              懸停單品格並貼上圖片，快速更新衣櫃縮圖
+            </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">

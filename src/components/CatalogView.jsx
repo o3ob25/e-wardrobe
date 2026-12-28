@@ -24,7 +24,6 @@ import {
   buildCatalogMarkdown,
   buildCatalogSafeJson,
 } from '../utils/canvasShare';
-import { buildAiWornMarkdown, normalizeAiWornLibrary } from '../utils/aiWornLibrary';
 import AdvancedFilterBar from './AdvancedFilterBar';
 
 export default function CatalogView({
@@ -32,7 +31,6 @@ export default function CatalogView({
   activeTrip = null,
   tripItems = [],
   ootdLogs = [],
-  aiWornLibrary = [],
   onBackToStudio,
   onSelectItemDetail,
   onNotify,
@@ -42,7 +40,6 @@ export default function CatalogView({
   const [activeSub, setActiveSub] = useState('全部');
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({ ...DEFAULT_ADVANCED_FILTERS });
-  const [includeAiWorn, setIncludeAiWorn] = useState(true);
   const [copiedMode, setCopiedMode] = useState(''); // '' | 'md' | 'json'
 
   const tripItemMap = useMemo(() => {
@@ -99,11 +96,7 @@ export default function CatalogView({
         document.body.removeChild(ta);
       }
       setCopiedMode(mode);
-      onNotify?.(
-        `已複製 ${filteredItems.length} 件單品 ${label}${
-          includeAiWorn ? '（連同 AI 實穿庫）' : ''
-        }（不含任何 API Key 或密鑰）`
-      );
+      onNotify?.(`已複製 ${filteredItems.length} 件單品 ${label}（不含任何 API Key 或密鑰）`);
       setTimeout(() => setCopiedMode(''), 2000);
     } catch {
       onNotify?.('複製失敗，請檢查瀏覽器剪貼簿權限', 'error');
@@ -115,9 +108,6 @@ export default function CatalogView({
       tripName: activeTrip?.name || '',
       tripItemMap: activeTrip ? tripItemMap : null,
       usageMap: activeTrip ? usageMap : null,
-      aiWornMarkdown: includeAiWorn
-        ? buildAiWornMarkdown(aiWornLibrary, items)
-        : '',
     });
     copyText(md, 'md', 'Markdown 清單');
   };
@@ -127,9 +117,6 @@ export default function CatalogView({
       trip: activeTrip,
       tripItems: activeTrip ? getTripItemsForTrip(tripItems, activeTrip.id) : [],
       usageMap: activeTrip ? usageMap : null,
-      aiWornLibrary: includeAiWorn
-        ? normalizeAiWornLibrary(aiWornLibrary)
-        : null,
     });
     copyText(jsonText, 'json', 'JSON 資料');
   };
@@ -146,20 +133,13 @@ export default function CatalogView({
             <h1 className="text-sm sm:text-base font-bold text-[#18181B]">
               📋 AI 清單總覽模式（共 {filteredItems.length} / {items.length} 件）
             </h1>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              總覽衣物資料並一鍵複製給 AI
+            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] text-xs font-medium text-[#18181B] cursor-pointer select-none whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={includeAiWorn}
-              onChange={(e) => setIncludeAiWorn(e.target.checked)}
-              className="accent-[#9A5B32] w-3.5 h-3.5"
-            />
-            <span>連同 AI 實穿庫</span>
-          </label>
-
           <button
             type="button"
             onClick={onBackToStudio}

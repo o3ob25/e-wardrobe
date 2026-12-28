@@ -118,6 +118,9 @@ export default function TravelItemPickerModal({
             <h3 className="text-sm sm:text-base font-bold text-[#18181B]">
               從衣櫃加入單品
             </h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              勾選要帶去行程的衣物單品
+            </p>
           </div>
           <button
             type="button"

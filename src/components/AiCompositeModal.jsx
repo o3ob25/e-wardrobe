@@ -127,13 +127,16 @@ export default function AiCompositeModal({
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               AI 層次平鋪合成 // 雜誌實拍風格
             </p>
             <h3 className="text-base font-bold text-[#18181B]">
               🪄 AI 合成拉開拉鍊層次效果圖（29CM 雜誌平鋪）
             </h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              將畫布單品合成為雜誌平鋪層次預覽圖
+            </p>
           </div>
           <button
             type="button"

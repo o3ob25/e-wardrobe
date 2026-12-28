@@ -789,11 +789,14 @@ export default function AddItemModal({
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between shrink-0">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               單品入庫 // 支援 CTRL + V 貼圖及 AI 自動填表
             </p>
             <h3 className="text-base font-bold text-[#18181B]">新增衣櫃單品</h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              新增或更新衣櫃單品資料
+            </p>
           </div>
           <button
             type="button"

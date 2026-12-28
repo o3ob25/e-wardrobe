@@ -81,13 +81,16 @@ export default function CloudSettingsModal({
       >
         {/* Header */}
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               SUPABASE 雲端同步與安全設定
             </p>
             <h3 className="text-base font-bold text-[#18181B]">
               雲端同步、圖片儲存與存取密碼設定
             </h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              管理雲端同步連線、圖片儲存與存取鎖
+            </p>
           </div>
           <button
             type="button"

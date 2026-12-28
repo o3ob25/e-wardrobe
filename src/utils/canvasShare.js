@@ -22,15 +22,26 @@ export function urlParamToCanvasMode(param = '') {
   return null;
 }
 
-export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'ai-worn', 'settings'];
+export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'settings'];
 
 /**
- * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, `?canvas=OUT-001,TOP-002&mode=ig`.
+ * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, optional `&tab=...`, `?canvas=OUT-001,TOP-002&mode=ig`.
+ * Legacy `?view=lookbook&tab=travel` automatically redirects to Travel Closet's Travel OOTD tab.
  */
 export function parseStudioUrlParams(searchString = '') {
   const params = new URLSearchParams(searchString || '');
   const rawView = (params.get('view') || '').trim().toLowerCase();
-  const view = VALID_STUDIO_VIEWS.includes(rawView) ? rawView : null;
+  const rawTab = (params.get('tab') || '').trim().toLowerCase();
+
+  let view = VALID_STUDIO_VIEWS.includes(rawView) ? rawView : null;
+  let tab = rawTab || null;
+
+  if (view === 'lookbook' && (tab === 'travel' || tab === 'trip' || tab === 'ootd')) {
+    view = 'trips';
+    tab = 'travel-ootd';
+  } else if (view === 'trips' && (tab === 'travel' || tab === 'travel-ootd')) {
+    tab = 'travel-ootd';
+  }
 
   const rawCanvas = (params.get('canvas') || '').trim();
   const canvasCodes = rawCanvas
@@ -45,7 +56,7 @@ export function parseStudioUrlParams(searchString = '') {
     : [];
 
   const canvasMode = urlParamToCanvasMode(params.get('mode') || '');
-  return { view, canvasCodes, canvasMode };
+  return { view, tab, canvasCodes, canvasMode };
 }
 
 /**
@@ -127,7 +138,7 @@ function escapeMdCell(val) {
  */
 export function buildCatalogMarkdown(
   items = [],
-  { tripName = '', tripItemMap = null, usageMap = null, aiWornMarkdown = '' } = {}
+  { tripName = '', tripItemMap = null, usageMap = null } = {}
 ) {
   const header = [
     `# E-WARDROBE 衣櫃清單總覽（共 ${items.length} 件）`,
@@ -166,11 +177,7 @@ export function buildCatalogMarkdown(
     )} | ${escapeMdCell(tagsText)} | ${escapeMdCell(statusParts.join(' · ') || '—')} |`;
   });
 
-  const base = [...header, ...rows].join('\n');
-  if (aiWornMarkdown && String(aiWornMarkdown).trim()) {
-    return `${base}\n\n---\n\n${aiWornMarkdown.trim()}`;
-  }
-  return base;
+  return [...header, ...rows].join('\n');
 }
 
 /**
@@ -179,7 +186,7 @@ export function buildCatalogMarkdown(
  */
 export function buildCatalogSafeJson(
   items = [],
-  { trip = null, tripItems = [], usageMap = null, aiWornLibrary = null } = {}
+  { trip = null, tripItems = [], usageMap = null } = {}
 ) {
   const tripItemMap = {};
   for (const ti of tripItems || []) {
@@ -229,7 +236,6 @@ export function buildCatalogSafeJson(
           }
         : {}),
       items: safeItems,
-      ...(Array.isArray(aiWornLibrary) ? { aiWornLibrary } : {}),
     },
     null,
     2

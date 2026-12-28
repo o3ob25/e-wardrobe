@@ -18,7 +18,7 @@ import {
   Copy,
   Link2,
   Lock,
-  ClipboardCheck,
+  CalendarDays,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -205,7 +205,7 @@ export default function CanvasStudio({
   activeTrip = null,
   onCopyOutfitList,
   onCopyShareUrl,
-  onSaveCanvasToAiWorn,
+  onOpenSavePlannedLook,
   allowCanvasDrop = false,
   onDropItemToCanvas,
 }) {
@@ -603,8 +603,8 @@ export default function CanvasStudio({
       {/* Studio Top Bar with 3-Mode Switcher + Smart Casual Style Toggle */}
       <div className="px-3 sm:px-4 py-2 bg-[#F6F5F2] border-b border-[#E2DFD7] flex flex-col gap-2 shrink-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center justify-between gap-2 w-full md:w-auto pt-0.5">
-            <div>
+          <div className="flex items-start justify-between gap-2 w-full md:w-auto pt-0.5">
+            <div className="min-w-0">
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
               </p>
@@ -620,9 +620,12 @@ export default function CanvasStudio({
                   </span>
                 )}
               </div>
+              <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+                自由配搭單品，預覽整體造型
+              </p>
             </div>
 
-            {/* Mobile Top-Row Save OOTD & Trash Actions (easy one-handed access) */}
+            {/* Mobile Top-Row Save OOTD, Save Planned Look & Trash Actions (easy one-handed access) */}
             <div className="flex md:hidden items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -635,16 +638,16 @@ export default function CanvasStudio({
                 <span>存入穿搭簿</span>
               </button>
 
-              {onSaveCanvasToAiWorn && (
+              {onOpenSavePlannedLook && (
                 <button
                   type="button"
-                  onClick={onSaveCanvasToAiWorn}
+                  onClick={onOpenSavePlannedLook}
                   disabled={canvasItems.length === 0}
-                  title="一鍵將目前畫布單品與天氣存入 AI 實穿庫"
-                  aria-label="存到 AI 實穿庫"
+                  title="存為預訂裝束（選擇目標日期與備註）"
+                  aria-label="存為預訂裝束"
                   className="inline-flex items-center justify-center p-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] disabled:opacity-40 text-[#7C4421] transition-colors shrink-0"
                 >
-                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <CalendarDays className="w-3.5 h-3.5" />
                 </button>
               )}
 
@@ -1466,16 +1469,16 @@ export default function CanvasStudio({
             <span>存入穿搭簿</span>
           </button>
 
-          {onSaveCanvasToAiWorn && (
+          {onOpenSavePlannedLook && (
             <button
               type="button"
-              onClick={onSaveCanvasToAiWorn}
+              onClick={onOpenSavePlannedLook}
               disabled={canvasItems.length === 0}
-              title="一鍵將目前畫布單品與天氣存入 AI 實穿庫"
+              title="存為預訂裝束（選擇目標日期與備註）"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] hover:bg-[#F4EAE2] disabled:opacity-40 text-[#7C4421] text-xs font-medium transition-colors whitespace-nowrap"
             >
-              <ClipboardCheck className="w-3.5 h-3.5 text-[#9A5B32]" />
-              <span>存到 AI 實穿庫</span>
+              <CalendarDays className="w-3.5 h-3.5 text-[#9A5B32]" />
+              <span>存為預訂裝束</span>
             </button>
           )}
 

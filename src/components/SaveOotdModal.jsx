@@ -44,13 +44,16 @@ export default function SaveOotdModal({
         className="w-full max-w-md bg-[#F6F5F2] border border-[#18181B] shadow-float animate-editorial-in"
       >
         <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               日常穿搭收藏（獨立於旅行衣櫃）
             </p>
             <h3 className="text-sm font-bold text-[#18181B]">
               存入穿搭簿（{canvasCount} 件單品）
             </h3>
+            <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+              將目前畫布造型永久收藏至日常穿搭
+            </p>
           </div>
           <button
             type="button"

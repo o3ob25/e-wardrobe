@@ -16,7 +16,7 @@ import SettingsModal from './components/SettingsModal';
 import ApiSettingsModal from './components/ApiSettingsModal';
 import TravelClosetPanel from './components/TravelClosetPanel';
 import CatalogView from './components/CatalogView';
-import AiWornLibraryModal from './components/AiWornLibraryModal';
+import PlannedLookFormModal from './components/PlannedLookFormModal';
 import {
   ensureItemsHaveCodes,
   findItemByCodeOrId,
@@ -28,10 +28,14 @@ import {
   computeTripUsageStats,
 } from './utils/travelCloset';
 import {
-  normalizeAiWornLibrary,
-  createAiWornEntry,
-  markEntryWornToday,
-} from './utils/aiWornLibrary';
+  loadPlannedExpiryMode,
+  savePlannedExpiryMode,
+  resolvePlannedLooksFromPayload,
+  createPlannedLook,
+  pruneExpiredPlannedLooks,
+  removeAllExpiredPlannedLooks,
+  formatMonthDay,
+} from './utils/plannedLooks';
 import {
   parseStudioUrlParams,
   buildCanvasShareUrl,
@@ -337,8 +341,19 @@ function WardrobeStudio({
   const [trips, setTrips] = useState(initialData.current.trips);
   const [tripItems, setTripItems] = useState(initialData.current.trip_items || []);
   const [ootdLogs, setOotdLogs] = useState(initialData.current.ootd_logs || []);
-  const [aiWornLibrary, setAiWornLibrary] = useState(() =>
-    normalizeAiWornLibrary(initialData.current.aiWornLibrary)
+  const [plannedExpiryMode, setPlannedExpiryMode] = useState(() =>
+    loadPlannedExpiryMode()
+  );
+  const plannedExpiryModeRef = useRef(plannedExpiryMode);
+  plannedExpiryModeRef.current = plannedExpiryMode;
+  const [plannedLooks, setPlannedLooks] = useState(() => {
+    const resolved = resolvePlannedLooksFromPayload(initialData.current);
+    return pruneExpiredPlannedLooks(resolved, loadPlannedExpiryMode()).list;
+  });
+  const [legacyAiWornLibrary, setLegacyAiWornLibrary] = useState(() =>
+    Array.isArray(initialData.current.aiWornLibrary)
+      ? initialData.current.aiWornLibrary
+      : []
   );
   const [canvasItems, setCanvasItems] = useState(initialData.current.canvasItems);
   const [aiProvider, setAiProvider] = useState(
@@ -464,13 +479,21 @@ function WardrobeStudio({
   const [showLookbookModal, setShowLookbookModal] = useState(
     initialUrlParams?.view === 'lookbook'
   );
-  const [showAiWornModal, setShowAiWornModal] = useState(
-    initialUrlParams?.view === 'ai-worn'
+  const [lookbookInitialTab, setLookbookInitialTab] = useState(
+    initialUrlParams?.view === 'lookbook' && initialUrlParams?.tab === 'planned'
+      ? 'planned'
+      : 'daily'
   );
   const [showTravelClosetModal, setShowTravelClosetModal] = useState(
     initialUrlParams?.view === 'trips'
   );
+  const [travelInitialSubTab, setTravelInitialSubTab] = useState(
+    initialUrlParams?.view === 'trips' && initialUrlParams?.tab === 'travel-ootd'
+      ? 'travel-ootd'
+      : 'checklist'
+  );
   const [showSaveOotdModal, setShowSaveOotdModal] = useState(false);
+  const [showSavePlannedModal, setShowSavePlannedModal] = useState(false);
   const [showBatchPasteModal, setShowBatchPasteModal] = useState(false);
   const [showAiCompositeModal, setShowAiCompositeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(
@@ -498,7 +521,8 @@ function WardrobeStudio({
         trips,
         trip_items: tripItems,
         ootd_logs: ootdLogs,
-        aiWornLibrary,
+        plannedLooks,
+        aiWornLibrary: legacyAiWornLibrary,
         canvasItems,
         aiProvider,
         geminiApiKey,
@@ -532,7 +556,8 @@ function WardrobeStudio({
     trips,
     tripItems,
     ootdLogs,
-    aiWornLibrary,
+    plannedLooks,
+    legacyAiWornLibrary,
     canvasItems,
     aiProvider,
     geminiApiKey,
@@ -562,7 +587,8 @@ function WardrobeStudio({
     trips,
     trip_items: tripItems,
     ootd_logs: ootdLogs,
-    aiWornLibrary,
+    plannedLooks,
+    aiWornLibrary: legacyAiWornLibrary,
     canvasItems,
     aiProvider,
     geminiApiKey,
@@ -713,8 +739,19 @@ function WardrobeStudio({
       ) {
         setOotdLogs(normalizedCloudTravel.ootd_logs);
       }
+      if (
+        Array.isArray(cloudPayload.plannedLooks) ||
+        Array.isArray(cloudPayload.museTempLooks)
+      ) {
+        const resolvedPlanned = resolvePlannedLooksFromPayload(cloudPayload);
+        const pruned = pruneExpiredPlannedLooks(
+          resolvedPlanned,
+          plannedExpiryModeRef.current
+        );
+        setPlannedLooks(pruned.list);
+      }
       if (Array.isArray(cloudPayload.aiWornLibrary)) {
-        setAiWornLibrary(normalizeAiWornLibrary(cloudPayload.aiWornLibrary));
+        setLegacyAiWornLibrary(cloudPayload.aiWornLibrary);
       }
       // Do not overwrite canvas if boot URL carried `?canvas=...`
       if (urlCanvasOverridesCloudRef.current && urlCanvasCodesRef.current.length > 0) {
@@ -906,7 +943,7 @@ function WardrobeStudio({
     trips,
     tripItems,
     ootdLogs,
-    aiWornLibrary,
+    plannedLooks,
     canvasItems,
     wardrobeSortBy,
     wardrobeSeasonMode,
@@ -1038,7 +1075,8 @@ function WardrobeStudio({
         trips,
         trip_items: tripItems,
         ootd_logs: ootdLogs,
-        aiWornLibrary,
+        plannedLooks,
+        aiWornLibrary: legacyAiWornLibrary,
         canvasItems,
         aiProvider,
         geminiApiKey,
@@ -1074,7 +1112,10 @@ function WardrobeStudio({
       setTrips(restored.trips);
       setTripItems(restored.trip_items || []);
       setOotdLogs(restored.ootd_logs || []);
-      setAiWornLibrary(normalizeAiWornLibrary(restored.aiWornLibrary));
+      setPlannedLooks(resolvePlannedLooksFromPayload(restored));
+      if (Array.isArray(restored.aiWornLibrary)) {
+        setLegacyAiWornLibrary(restored.aiWornLibrary);
+      }
       setCanvasItems(restored.canvasItems);
       setAiProvider(restored.aiProvider || DEFAULT_AI_PROVIDER);
       setGeminiApiKey(restored.geminiApiKey);
@@ -1506,7 +1547,7 @@ function WardrobeStudio({
   );
 
   // Helper to construct URL preserving existing search params (canvas, mode, etc.)
-  const getUrlWithView = useCallback((targetView) => {
+  const getUrlWithView = useCallback((targetView, targetTab = null) => {
     if (typeof window === 'undefined') return '';
     const url = new URL(window.location.href);
     if (targetView && targetView !== 'studio') {
@@ -1514,17 +1555,28 @@ function WardrobeStudio({
     } else {
       url.searchParams.delete('view');
     }
+    if (targetTab) {
+      url.searchParams.set('tab', targetTab);
+    } else {
+      url.searchParams.delete('tab');
+    }
     return url.toString();
   }, []);
 
   // Central state applicator (invoked on popstate or state transitions)
   const applyHistoryState = useCallback((state) => {
     const v = state?.view || 'studio';
+    const tab = state?.tab || null;
     setViewMode(v === 'catalog' ? 'catalog' : 'studio');
     setShowTravelClosetModal(v === 'trips');
     setShowLookbookModal(v === 'lookbook');
-    setShowAiWornModal(v === 'ai-worn');
     setShowSettingsModal(v === 'settings');
+
+    if (v === 'trips') {
+      setTravelInitialSubTab(tab === 'travel-ootd' ? 'travel-ootd' : 'checklist');
+    } else if (v === 'lookbook') {
+      setLookbookInitialTab(tab === 'planned' ? 'planned' : 'daily');
+    }
 
     const m = state?.modal || null;
     setShowAddModal(m === 'addItem');
@@ -1532,118 +1584,131 @@ function WardrobeStudio({
     setDetailSubScreen(state?.subScreen || null);
     setTravelPickerOpen(state?.modal === 'tripPicker' || state?.subScreen === 'tripPicker');
     setShowSaveOotdModal(m === 'saveOotd');
+    setShowSavePlannedModal(m === 'savePlannedLook');
     setShowBatchPasteModal(m === 'batchPaste');
     setShowAiCompositeModal(m === 'aiComposite');
     setShowApiSettingsModal(m === 'apiSettings');
   }, []);
 
-  // Independent AI Worn Library handlers (strictly separate from savedOotds / ootd_logs)
-  const handleSaveAiWornEntry = useCallback(
-    (rawEntry) => {
-      if (rawEntry?.id) {
-        setAiWornLibrary((prev) =>
-          prev.map((entry) =>
-            entry.id === rawEntry.id
-              ? {
-                  ...entry,
-                  ...rawEntry,
-                  updatedAt: Date.now(),
-                }
-              : entry
-          )
-        );
-        notify('已更新「AI 實穿庫」紀錄');
-        return;
+  // Planned Looks (預訂裝束) handlers — strictly separate from permanent savedOotds
+  const handleChangePlannedExpiryMode = useCallback(
+    (nextMode) => {
+      const saved = savePlannedExpiryMode(nextMode);
+      setPlannedExpiryMode(saved);
+      plannedExpiryModeRef.current = saved;
+      if (saved !== 'manual') {
+        let removed = 0;
+        setPlannedLooks((prev) => {
+          const res = pruneExpiredPlannedLooks(prev, saved);
+          removed = res.removedCount;
+          return res.removedCount > 0 ? res.list : prev;
+        });
+        if (removed > 0) {
+          notify(`已按新規則自動清理 ${removed} 套過期預訂裝束`);
+        }
       }
-      const created = createAiWornEntry(rawEntry);
-      setAiWornLibrary((prev) => [created, ...prev]);
-      notify('已新增紀錄至「AI 實穿庫」');
     },
     [notify]
   );
 
-  const handleDeleteAiWornEntry = useCallback(
-    (entryId) => {
-      setAiWornLibrary((prev) => prev.filter((e) => e.id !== entryId));
-      notify('已從「AI 實穿庫」移除紀錄');
-    },
-    [notify]
-  );
-
-  const handleToggleAiWornSuggestable = useCallback((entryId) => {
-    setAiWornLibrary((prev) =>
-      prev.map((e) =>
-        e.id === entryId
-          ? { ...e, aiSuggestable: !e.aiSuggestable, updatedAt: Date.now() }
-          : e
-      )
-    );
+  const handleAutoPrunePlannedLooks = useCallback(() => {
+    const mode = plannedExpiryModeRef.current;
+    if (mode === 'manual') return;
+    setPlannedLooks((prev) => {
+      const res = pruneExpiredPlannedLooks(prev, mode);
+      return res.removedCount > 0 ? res.list : prev;
+    });
   }, []);
 
-  const handleMarkAiWornToday = useCallback(
-    (entryId) => {
-      let alreadyLogged = false;
-      setAiWornLibrary((prev) =>
-        prev.map((e) => {
-          if (e.id !== entryId) return e;
-          const next = markEntryWornToday(e);
-          alreadyLogged = Boolean(next._alreadyLoggedToday);
-          const { _alreadyLoggedToday, ...clean } = next;
-          return clean;
-        })
-      );
+  const handleClearExpiredPlannedLooks = useCallback(() => {
+    let removed = 0;
+    setPlannedLooks((prev) => {
+      const res = removeAllExpiredPlannedLooks(prev);
+      removed = res.removedCount;
+      return res.removedCount > 0 ? res.list : prev;
+    });
+    if (removed > 0) {
+      notify(`已清除 ${removed} 套已過期預訂裝束`);
+    }
+  }, [notify]);
+
+  const handleCreatePlannedLook = useCallback(
+    (payload) => {
+      const created = createPlannedLook(payload);
+      if (!created || created.itemCodes.length === 0) return;
+      setPlannedLooks((prev) => [created, ...prev]);
       notify(
-        alreadyLogged
-          ? '今日已經打過卡（唔會重複累計穿著次數）'
-          : '已更新「今日又着咗」（穿著次數 +1）'
+        `已儲存預訂裝束「${created.title || formatMonthDay(created.targetDate)}」（目標日期：${created.targetDate}）`
       );
     },
     [notify]
   );
 
-  const handleSaveCanvasToAiWorn = useCallback(() => {
-    const garments = (canvasItems || [])
-      .map((ci) => items.find((i) => i.id === ci.itemId))
-      .filter(Boolean);
-    if (garments.length === 0) {
-      notify('畫布目前冇單品，未能存入 AI 實穿庫', 'error');
-      return;
-    }
-    const itemCodes = garments
-      .map((g) => normalizeItemCode(g.item_code) || g.id)
-      .filter(Boolean);
-    const created = createAiWornEntry({
-      itemCodes,
-      tempC: effectiveWeather?.temp ?? null,
-      humidity: effectiveWeather?.humidity ?? null,
-      weatherText: effectiveWeather?.cityName || '',
-      rating: 'favorite',
-      aiSuggestable: true,
-    });
-    setAiWornLibrary((prev) => [created, ...prev]);
-    notify(`已將畫布 ${itemCodes.length} 件單品存入「AI 實穿庫」`);
-  }, [canvasItems, items, effectiveWeather, notify]);
+  const handleDeletePlannedLook = useCallback(
+    (plannedId) => {
+      setPlannedLooks((prev) => prev.filter((p) => p.id !== plannedId));
+      notify('已刪除該預訂裝束');
+    },
+    [notify]
+  );
 
-  const handleCopyLookbookToAiWorn = useCallback(
+  const handlePromotePlannedLook = useCallback(
     (entry, validGarments = []) => {
-      const itemCodes = (validGarments || [])
+      if (!entry) return;
+      const resolvedGarments =
+        Array.isArray(validGarments) && validGarments.length > 0
+          ? validGarments
+          : (Array.isArray(entry.itemCodes) ? entry.itemCodes : [])
+              .map((code) => findItemByCodeOrId(items, code))
+              .filter(Boolean);
+      const itemCodes = resolvedGarments
         .map((g) => normalizeItemCode(g.item_code) || g.id)
         .filter(Boolean);
-      if (itemCodes.length === 0) return;
-      const created = createAiWornEntry({
-        itemCodes,
-        tempC: effectiveWeather?.temp ?? null,
-        humidity: effectiveWeather?.humidity ?? null,
-        weatherText: entry?.tempNote || effectiveWeather?.cityName || '',
-        occasion: entry?.occasion || '',
-        note: entry?.note || entry?.name || '',
-        rating: 'favorite',
-        aiSuggestable: true,
-      });
-      setAiWornLibrary((prev) => [created, ...prev]);
-      notify('已複製至「AI 實穿庫」（穿搭簿原卡保留不變）');
+      if (itemCodes.length === 0) {
+        notify('此預訂裝束沒有有效單品，未能轉存', 'error');
+        return;
+      }
+
+      const displayName =
+        entry.title || `${formatMonthDay(entry.targetDate)} 日常穿搭`;
+      const newOotd = {
+        id: `ootd-${Date.now()}`,
+        trip_id: null,
+        name: displayName,
+        occasion: '',
+        tempNote: '',
+        weatherNote: '',
+        note: entry.note || '',
+        canvasMode: 'flatlay',
+        item_codes: itemCodes,
+        createdAt: entry.targetDate || new Date().toISOString().slice(0, 10),
+        items: layoutOutfitItemsOnCanvas(resolvedGarments, 'flatlay'),
+      };
+
+      setSavedOotds((prev) => [newOotd, ...prev]);
+      setPlannedLooks((prev) => prev.filter((p) => p.id !== entry.id));
+      notify(`已將「${displayName}」轉存至日常穿搭，並由預訂裝束移除`);
     },
-    [effectiveWeather, notify]
+    [items, notify]
+  );
+
+  const handleLoadPlannedLookToCanvas = useCallback(
+    (entry) => {
+      const codes = Array.isArray(entry?.itemCodes) ? entry.itemCodes : [];
+      const matched = [];
+      for (const code of codes) {
+        const found = findItemByCodeOrId(items, code);
+        if (found && !matched.some((g) => g.id === found.id)) matched.push(found);
+      }
+      if (!matched.length) {
+        notify('找不到對應的單品，無法載入畫布', 'error');
+        return;
+      }
+      setCanvasItems(layoutOutfitItemsOnCanvas(matched, canvasMode));
+      setMobileTab('studio');
+      notify(`已將預訂裝束（${matched.length} 件單品）載入畫布！`);
+    },
+    [items, canvasMode, notify]
   );
 
   // Top-level view transition (e.g. clicking '旅行衣櫃', '清單總覽', '穿搭簿', '設定')
@@ -1794,15 +1859,21 @@ function WardrobeStudio({
 
     if (!window.history.state || !window.history.state.ewardrobe) {
       const initialView = initialUrlParams?.view || 'studio';
+      const initialTab = initialUrlParams?.tab || null;
       const initialState = {
         ewardrobe: true,
         depth: 0,
         view: initialView,
+        tab: initialTab,
         modal: null,
         modalPayload: null,
         subScreen: null,
       };
-      window.history.replaceState(initialState, '', window.location.href);
+      const normalizedUrl =
+        initialView === 'trips' && initialTab === 'travel-ootd'
+          ? getUrlWithView('trips', 'travel-ootd')
+          : window.location.href;
+      window.history.replaceState(initialState, '', normalizedUrl);
     }
 
     const onPopState = (e) => {
@@ -1813,6 +1884,7 @@ function WardrobeStudio({
           ewardrobe: true,
           depth: 0,
           view: urlParams.view || 'studio',
+          tab: urlParams.tab || null,
           modal: null,
           modalPayload: null,
           subScreen: null,
@@ -1824,7 +1896,7 @@ function WardrobeStudio({
 
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [applyHistoryState, initialUrlParams]);
+  }, [applyHistoryState, getUrlWithView, initialUrlParams]);
 
   // Travel Closet CRUD (strictly separated trips / trip_items / ootd_logs)
   const handleCreateTrip = useCallback(
@@ -2248,7 +2320,6 @@ function WardrobeStudio({
           activeTrip={activeTrip}
           tripItems={tripItems}
           ootdLogs={ootdLogs}
-          aiWornLibrary={aiWornLibrary}
           onBackToStudio={() => handleRequestClose('studio')}
           onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
           onNotify={notify}
@@ -2312,7 +2383,6 @@ function WardrobeStudio({
         }
         onOpenAddItem={() => handleOpenModal('addItem')}
         onOpenLookbook={() => handleOpenTopView('lookbook')}
-        onOpenAiWornLibrary={() => handleOpenTopView('ai-worn')}
         onOpenTravelCloset={() => handleOpenTopView('trips')}
         activeTrip={activeTrip}
         onOpenCatalogView={() => handleOpenTopView('catalog')}
@@ -2394,7 +2464,7 @@ function WardrobeStudio({
             activeTrip={activeTrip}
             onCopyOutfitList={handleCopyOutfitList}
             onCopyShareUrl={handleCopyShareUrl}
-            onSaveCanvasToAiWorn={handleSaveCanvasToAiWorn}
+            onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
             allowCanvasDrop={wardrobeSortBy !== 'custom'}
             onDropItemToCanvas={(garment, dropCoords) =>
               handleAddToCanvas(garment, dropCoords)
@@ -2508,7 +2578,7 @@ function WardrobeStudio({
               activeTrip={activeTrip}
               onCopyOutfitList={handleCopyOutfitList}
               onCopyShareUrl={handleCopyShareUrl}
-            onSaveCanvasToAiWorn={handleSaveCanvasToAiWorn}
+            onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
             />
           </div>
         )}
@@ -2692,6 +2762,17 @@ function WardrobeStudio({
           savedOotds={savedOotds}
           trips={trips}
           ootdLogs={ootdLogs}
+          plannedLooks={plannedLooks}
+          plannedExpiryMode={plannedExpiryMode}
+          onChangePlannedExpiryMode={handleChangePlannedExpiryMode}
+          onCreatePlannedLook={handleCreatePlannedLook}
+          onDeletePlannedLook={handleDeletePlannedLook}
+          onPromotePlannedLook={handlePromotePlannedLook}
+          onLoadPlannedLookToCanvas={handleLoadPlannedLookToCanvas}
+          onAutoPrunePlannedLooks={handleAutoPrunePlannedLooks}
+          onClearExpiredPlannedLooks={handleClearExpiredPlannedLooks}
+          initialTab={lookbookInitialTab}
+          weather={effectiveWeather}
           onClose={() => handleRequestClose('studio')}
           onLoadOotdToCanvas={handleLoadOotdToCanvas}
           onUpdateOotd={handleUpdateOotd}
@@ -2699,33 +2780,20 @@ function WardrobeStudio({
           onUpsertOotdLog={handleUpsertOotdLog}
           onDeleteOotdLog={handleDeleteOotdLog}
           onOpenTravelCloset={() => handleSwitchTopView('trips')}
-          onCopyToAiWorn={handleCopyLookbookToAiWorn}
           onCopyText={copyToClipboard}
           onNotify={notify}
-        />
-      )}
-
-      {showAiWornModal && (
-        <AiWornLibraryModal
-          entries={aiWornLibrary}
-          items={items}
-          weather={effectiveWeather}
-          onSaveEntry={handleSaveAiWornEntry}
-          onDeleteEntry={handleDeleteAiWornEntry}
-          onToggleAiSuggestable={handleToggleAiWornSuggestable}
-          onMarkWornToday={handleMarkAiWornToday}
-          onNotify={notify}
-          onClose={() => handleRequestClose('studio')}
         />
       )}
 
       {showTravelClosetModal && (
         <TravelClosetPanel
           items={items}
+          savedOotds={savedOotds}
           trips={trips}
           tripItems={tripItems}
           ootdLogs={ootdLogs}
           activeTripId={activeTripId}
+          initialSubTab={travelInitialSubTab}
           canvasGarments={currentCanvasGarments}
           isVisualPickerOpen={travelPickerOpen}
           onOpenVisualPicker={() => handleOpenModal('tripPicker')}
@@ -2747,6 +2815,10 @@ function WardrobeStudio({
           onUpdateTripItemStatus={handleUpdateTripItemStatus}
           onUpsertOotdLog={handleUpsertOotdLog}
           onDeleteOotdLog={handleDeleteOotdLog}
+          onLoadOotdToCanvas={handleLoadOotdToCanvas}
+          onUpdateOotd={handleUpdateOotd}
+          onDeleteOotd={handleDeleteOotd}
+          onCopyText={copyToClipboard}
           onLoadCodesToCanvas={handleLoadCodesToCanvas}
           onNotify={notify}
           onClose={() => handleRequestClose('studio')}
@@ -2760,6 +2832,22 @@ function WardrobeStudio({
           canvasCount={canvasItems.length}
           onClose={() => handleRequestClose()}
           onSave={handleSaveOotd}
+        />
+      )}
+
+      {showSavePlannedModal && (
+        <PlannedLookFormModal
+          items={items}
+          weather={effectiveWeather}
+          initialItemCodes={currentCanvasGarments
+            .map((g) => normalizeItemCode(g.item_code) || g.id)
+            .filter(Boolean)}
+          fromCanvas
+          onSave={(payload) => {
+            handleCreatePlannedLook(payload);
+            handleRequestClose();
+          }}
+          onClose={() => handleRequestClose()}
         />
       )}
 

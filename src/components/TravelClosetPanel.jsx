@@ -15,6 +15,7 @@ import {
   Download,
   Edit3,
   PackageCheck,
+  Layers,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
@@ -35,13 +36,18 @@ import {
 import AdvancedFilterBar from './AdvancedFilterBar';
 import GarmentIllustration from './GarmentIllustration';
 import TravelItemPickerModal from './TravelItemPickerModal';
+import LookbookCard from './LookbookCard';
+
+const VALID_TRAVEL_SUBTABS = new Set(['checklist', 'ootd', 'travel-ootd', 'stats']);
 
 export default function TravelClosetPanel({
   items = [],
+  savedOotds = [],
   trips = [],
   tripItems = [],
   ootdLogs = [],
   activeTripId = null,
+  initialSubTab = 'checklist',
   canvasGarments = [],
   isVisualPickerOpen,
   onOpenVisualPicker,
@@ -56,6 +62,10 @@ export default function TravelClosetPanel({
   onUpdateTripItemStatus,
   onUpsertOotdLog,
   onDeleteOotdLog,
+  onLoadOotdToCanvas,
+  onUpdateOotd,
+  onDeleteOotd,
+  onCopyText,
   onLoadCodesToCanvas,
   onNotify,
   onClose,
@@ -63,8 +73,17 @@ export default function TravelClosetPanel({
   const [selectedTripId, setSelectedTripId] = useState(
     activeTripId || trips[0]?.id || ''
   );
-  const [activeSubTab, setActiveSubTab] = useState('checklist'); // 'checklist' | 'ootd' | 'stats'
+  const [activeSubTab, setActiveSubTab] = useState(() =>
+    VALID_TRAVEL_SUBTABS.has(initialSubTab) ? initialSubTab : 'checklist'
+  ); // 'checklist' | 'ootd' | 'travel-ootd' | 'stats'
+  const [travelOotdTripFilter, setTravelOotdTripFilter] = useState('all');
   const [showVisualPicker, setShowVisualPicker] = useState(Boolean(isVisualPickerOpen));
+
+  useEffect(() => {
+    if (VALID_TRAVEL_SUBTABS.has(initialSubTab)) {
+      setActiveSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   useEffect(() => {
     if (typeof isVisualPickerOpen === 'boolean') {
@@ -104,6 +123,137 @@ export default function TravelClosetPanel({
     }
     return map;
   }, [items]);
+
+  const itemById = useMemo(() => {
+    const map = {};
+    for (const it of Array.isArray(items) ? items : []) {
+      if (it?.id) map[it.id] = it;
+    }
+    return map;
+  }, [items]);
+
+  const tripNameMap = useMemo(() => {
+    const map = {};
+    for (const t of Array.isArray(trips) ? trips : []) {
+      if (t?.id) map[t.id] = t.name || '旅行行程';
+    }
+    return map;
+  }, [trips]);
+
+  // All Travel OOTDs (moved from Lookbook into Travel Closet, lossless across both savedOotds & ootdLogs)
+  const travelOotdEntries = useMemo(() => {
+    const list = [];
+
+    for (const o of Array.isArray(savedOotds) ? savedOotds : []) {
+      if (!o || typeof o !== 'object' || !o.trip_id) continue;
+      const derivedCodes =
+        Array.isArray(o.item_codes) && o.item_codes.length > 0
+          ? o.item_codes
+          : (o.items || [])
+              .map((ci) => {
+                const found = ci?.itemId ? itemById[ci.itemId] : null;
+                return found?.item_code || ci?.itemId || '';
+              })
+              .filter(Boolean);
+
+      list.push({
+        uid: `saved:${o.id}`,
+        source: 'savedOotds',
+        rawId: o.id,
+        raw: o,
+        isTrip: true,
+        tripId: o.trip_id,
+        tripName: tripNameMap[o.trip_id] || '旅行行程',
+        dayLabel: '',
+        name: o.name || '旅行穿搭',
+        occasion: o.occasion || '',
+        tempNote: o.weatherNote || o.tempNote || '',
+        note: o.note || '',
+        dateLabel: o.createdAt || '',
+        canvasMode: o.canvasMode || null,
+        coverImage: o.coverImage || '',
+        item_codes: derivedCodes,
+        canvasItems: Array.isArray(o.items) ? o.items : [],
+      });
+    }
+
+    for (const log of Array.isArray(ootdLogs) ? ootdLogs : []) {
+      if (!log || typeof log !== 'object' || !log.trip_id) continue;
+      list.push({
+        uid: `log:${log.id}`,
+        source: 'ootdLogs',
+        rawId: log.id,
+        raw: log,
+        isTrip: true,
+        tripId: log.trip_id,
+        tripName: tripNameMap[log.trip_id] || '旅行行程',
+        dayLabel: log.day_label || '',
+        name: log.occasion || log.day_label || '行程穿搭記錄',
+        occasion: log.occasion || '',
+        tempNote: log.weather_note || '',
+        note: log.note || '',
+        dateLabel:
+          log.date || (log.createdAt ? String(log.createdAt).slice(0, 10) : ''),
+        canvasMode: log.canvasMode || null,
+        coverImage: '',
+        item_codes: Array.isArray(log.item_codes) ? log.item_codes : [],
+        canvasItems: [],
+      });
+    }
+
+    return list;
+  }, [savedOotds, ootdLogs, itemById, tripNameMap]);
+
+  const filteredTravelOotdEntries = useMemo(() => {
+    if (travelOotdTripFilter === 'all') return travelOotdEntries;
+    return travelOotdEntries.filter((e) => e.tripId === travelOotdTripFilter);
+  }, [travelOotdEntries, travelOotdTripFilter]);
+
+  const handleApplyTravelOotdToCanvas = (entry) => {
+    if (onLoadOotdToCanvas) {
+      onLoadOotdToCanvas({
+        ...entry.raw,
+        name: entry.name,
+        note: entry.note,
+        canvasMode: entry.canvasMode,
+        item_codes: entry.item_codes,
+        items: entry.canvasItems,
+      });
+    } else if (entry?.item_codes?.length > 0) {
+      onLoadCodesToCanvas?.(entry.item_codes);
+    }
+    onClose?.();
+  };
+
+  const handleUpdateTravelOotdEntry = (entry, patch) => {
+    if (entry.source === 'savedOotds') {
+      onUpdateOotd?.(entry.rawId, {
+        name: patch.name,
+        occasion: patch.occasion,
+        tempNote: patch.tempNote,
+        weatherNote: patch.tempNote,
+        note: patch.note,
+      });
+    } else {
+      onUpsertOotdLog?.({
+        ...entry.raw,
+        id: entry.rawId,
+        occasion: patch.name || patch.occasion,
+        weather_note: patch.tempNote,
+        note: patch.note,
+      });
+      onNotify?.(`已更新「${patch.name}」備註`);
+    }
+  };
+
+  const handleDeleteTravelOotdEntry = (entry) => {
+    if (entry.source === 'savedOotds') {
+      onDeleteOotd?.(entry.rawId);
+    } else {
+      onDeleteOotdLog?.(entry.rawId);
+      onNotify?.('已刪除該旅行 OOTD 記錄');
+    }
+  };
 
   const currentTripItems = useMemo(
     () => (selectedTrip ? getTripItemsForTrip(tripItems, selectedTrip.id) : []),
@@ -327,18 +477,21 @@ export default function TravelClosetPanel({
         aria-modal="true"
         aria-label="旅行衣櫃工作室"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[92vh] flex flex-col animate-editorial-in"
+        className="w-full max-w-5xl bg-[#F6F5F2] border border-[#18181B] shadow-float h-[90dvh] max-h-[90dvh] md:h-[85vh] md:max-h-[85vh] flex flex-col overflow-hidden animate-editorial-in"
       >
         {/* Header */}
         <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="flex items-start justify-between gap-2.5 w-full md:w-auto min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Luggage className="w-5 h-5 text-[#52525B] shrink-0" />
-              <div>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Luggage className="w-5 h-5 text-[#52525B] shrink-0 mt-1" />
+              <div className="min-w-0">
                 <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-                  TRAVEL CLOSET // 實際帶咩 × 每日 OOTD × 減重分析
+                  TRAVEL CLOSET // 行程清單 × 旅行 OOTD × 減重分析
                 </p>
-                <h3 className="text-base font-bold text-[#18181B]">🧳 旅行衣櫃管理</h3>
+                <h3 className="text-base font-bold text-[#18181B]">旅行衣櫃</h3>
+                <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
+                  規劃行程行李及旅行 OOTD
+                </p>
               </div>
             </div>
             {/* Mobile-only Close Button */}
@@ -540,9 +693,10 @@ export default function TravelClosetPanel({
         {/* Sub-Tabs */}
         <div className="px-4 sm:px-5 bg-white border-b border-[#E2DFD7] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
           {[
-            { id: 'checklist', icon: PackageCheck, label: `執箱 Checklist (${progress.total})` },
-            { id: 'ootd', icon: Calendar, label: `每日 OOTD (${currentTripLogs.length})` },
-            { id: 'stats', icon: BarChart3, label: '重複穿著與減重分析' },
+            { id: 'checklist', icon: PackageCheck, label: '行程清單', count: progress.total },
+            { id: 'ootd', icon: Calendar, label: '每日規劃', count: currentTripLogs.length },
+            { id: 'travel-ootd', icon: Layers, label: '旅行 OOTD', count: travelOotdEntries.length },
+            { id: 'stats', icon: BarChart3, label: '減重分析', count: null },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeSubTab === tab.id;
@@ -559,6 +713,9 @@ export default function TravelClosetPanel({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
+                {tab.count !== null && (
+                  <span className="font-mono text-[10.5px] tabular-nums">({tab.count})</span>
+                )}
               </button>
             );
           })}
@@ -578,8 +735,98 @@ export default function TravelClosetPanel({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {!selectedTrip ? (
+        <div className="flex-1 overflow-y-scroll [scrollbar-gutter:stable] p-4 sm:p-5 space-y-4 min-h-0">
+          {activeSubTab === 'travel-ootd' ? (
+            /* Moved Travel OOTD Gallery (formerly inside Lookbook) */
+            <div className="space-y-4">
+              {trips.length > 0 && (
+                <div className="bg-white border border-[#E2DFD7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setTravelOotdTripFilter('all')}
+                      className={`px-2.5 py-1 border text-xs font-semibold transition-colors whitespace-nowrap ${
+                        travelOotdTripFilter === 'all'
+                          ? 'bg-[#18181B] text-white border-[#18181B]'
+                          : 'bg-[#FAF9F6] text-[#52525B] border-[#D8D4CB] hover:border-[#18181B]'
+                      }`}
+                    >
+                      <span>全部行程</span>
+                      <span className="ml-1 font-mono text-[10px] tabular-nums">
+                        ({travelOotdEntries.length})
+                      </span>
+                    </button>
+                    {trips.map((t) => {
+                      const count = travelOotdEntries.filter((e) => e.tripId === t.id).length;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTravelOotdTripFilter(t.id)}
+                          className={`px-2.5 py-1 border text-xs font-semibold transition-colors whitespace-nowrap ${
+                            travelOotdTripFilter === t.id
+                              ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                              : 'bg-[#FAF9F6] text-[#52525B] border-[#D8D4CB] hover:border-[#9A5B32]'
+                          }`}
+                        >
+                          <span>{t.name}</span>
+                          <span className="ml-1 font-mono text-[10px] tabular-nums">
+                            ({count})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('ootd')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#F4EAE2] hover:bg-[#9A5B32] text-[#7C4421] hover:text-white border border-[#9A5B32]/35 text-[11px] font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <Calendar className="w-3 h-3" />
+                    <span>前往每日規劃 (Day 1–N)</span>
+                  </button>
+                </div>
+              )}
+
+              {filteredTravelOotdEntries.length === 0 ? (
+                <div className="py-14 px-6 text-center bg-white border border-dashed border-[#D8D4CB] space-y-3">
+                  <Layers className="w-7 h-7 text-[#9A5B32] mx-auto opacity-80" />
+                  <div>
+                    <p className="text-sm font-bold text-[#18181B] mb-1">
+                      尚未建立旅行 OOTD 記錄
+                    </p>
+                    <p className="text-xs text-[#71717A] max-w-md mx-auto">
+                      可於「每日規劃」分頁中為行程 Day 1 ~ Day N 指派或存入每日 OOTD，所有旅行穿搭記錄均會集中顯示於此。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('ootd')}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>開始規劃每日 OOTD</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredTravelOotdEntries.map((entry, idx) => (
+                    <LookbookCard
+                      key={entry.uid}
+                      entry={entry}
+                      index={idx}
+                      items={items}
+                      trips={trips}
+                      onApplyToCanvas={handleApplyTravelOotdToCanvas}
+                      onUpdateEntry={handleUpdateTravelOotdEntry}
+                      onDeleteEntry={handleDeleteTravelOotdEntry}
+                      onCopyText={onCopyText}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : !selectedTrip ? (
             <div className="bg-white border border-dashed border-[#D8D4CB] p-8 text-center">
               <p className="text-sm font-semibold text-[#18181B]">尚未建立旅行行程</p>
               <button
@@ -1052,7 +1299,7 @@ export default function TravelClosetPanel({
                           <button
                             type="button"
                             onClick={() => {
-                              onLoadCodesToCanvas?.(codes, `${selectedTrip.name} ${dayLabel}`);
+                              onLoadCodesToCanvas?.(codes);
                               onClose?.();
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-[#18181B] hover:text-white border border-[#18181B]/30 text-[10.5px] font-semibold"
