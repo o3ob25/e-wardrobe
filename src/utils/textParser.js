@@ -5,16 +5,40 @@ import {
   isValidSubCategory,
   SUB_CATEGORY_TO_MAIN,
 } from './taxonomy.js';
+import { THICKNESS_OPTIONS } from './itemMeta.js';
+
+/**
+ * Maps free-text thickness words to canonical dropdown values (`薄` / `中` / `厚`).
+ * Moderate patterns (`中厚` / `適中` / etc.) are evaluated BEFORE `厚` so `中厚` resolves to `中`.
+ */
+export function normalizeThicknessInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (THICKNESS_OPTIONS.includes(s)) return s;
+  if (/中厚|適中|中等|常規|一般|標準|medium|regular|\bmid\b/i.test(s)) return '中';
+  if (/薄款|輕薄|超薄|偏薄|薄|thin|lightweight|light/i.test(s)) return '薄';
+  if (/厚款|加厚|厚實|偏厚|重磅|厚|thick|heavyweight|heavy/i.test(s)) return '厚';
+  return '';
+}
+
+function alignAccessorySubCategorySynonym(rawSub, mainCategory) {
+  if (mainCategory !== '配飾') return '';
+  const s = String(rawSub || '').trim();
+  if (!s) return '';
+  if (/襪子|中筒襪|短襪|長襪|船襪|襪款/i.test(s)) return '襪款';
+  if (/腰帶|皮帶/i.test(s)) return '皮帶';
+  return '';
+}
 
 /**
  * Parses quick paste string format.
  * Supports:
- * 1. New 9-field labeled format:
- *    品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/
- * 2. Legacy 8-field labeled format (`分類：xxx` without `細分類` — auto-infers `sub_category` from name/category)
- * 3. Legacy 7-field labeled format (without `品牌` or `細分類`)
- * 4. Pure pipe-separated positional format:
- *    `品牌 | 名稱 | 主分類 | 細分類 | 顏色 | 適溫 | 版型 | 標籤 | 連結` (or 8-field without 細分類)
+ * 1. 11-field labeled format:
+ *    品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 物料：針織／羊毛 | 厚薄：厚 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/
+ * 2. Legacy 9-field labeled format (without `物料` / `厚薄`)
+ * 3. Legacy 8-field labeled format (`分類：xxx` without `細分類` — auto-infers `sub_category` from name/category)
+ * 4. Legacy 7-field labeled format (without `品牌` or `細分類`)
+ * 5. Pure pipe-separated positional format (11-column with 物料/厚薄, 9-column, or 8-column)
  */
 export function parseQuickImportText(input) {
   const trimmed = (input || '').trim();
@@ -34,6 +58,8 @@ export function parseQuickImportText(input) {
     category: '上衣',
     sub_category: '',
     color: '',
+    material: '',
+    thickness: '',
     tempRange: '',
     fit: '',
     tags: [],
@@ -51,6 +77,7 @@ export function parseQuickImportText(input) {
 
   if (!hasLabeledSegments && segments.length >= 4) {
     // Support pure pipe-separated positional format:
+    // 11 columns: 品牌 | 名稱 | 主分類 | 細分類 | 顏色 | 物料 | 厚薄 | 適溫 | 版型 | 標籤 | 連結
     // 9 columns: 品牌 | 名稱 | 主分類 | 細分類 | 顏色 | 適溫 | 版型 | 標籤 | 連結
     // 8 columns: 品牌 | 名稱 | 主分類 | 顏色 | 適溫 | 版型 | 標籤 | 連結 (or 9-col without URL)
     result.brand = segments[0] || '';
@@ -58,7 +85,9 @@ export function parseQuickImportText(input) {
     explicitMainCategory = segments[2] || '';
 
     const resolvedMain = normalizeMainCategory(explicitMainCategory, result.name);
-    const maybeSub = normalizeSubCategory(segments[3] || '', resolvedMain);
+    const maybeSub =
+      alignAccessorySubCategorySynonym(segments[3] || '', resolvedMain) ||
+      normalizeSubCategory(segments[3] || '', resolvedMain);
     const hasSubColumn =
       segments.length >= 9 ||
       Boolean(maybeSub && isValidSubCategory(resolvedMain, maybeSub));
@@ -70,6 +99,13 @@ export function parseQuickImportText(input) {
     }
 
     result.color = segments[offset] || '';
+
+    if (segments.length >= 11) {
+      result.material = (segments[offset + 1] || '').trim();
+      result.thickness = normalizeThicknessInput(segments[offset + 2] || '');
+      offset += 2;
+    }
+
     result.tempRange = segments[offset + 1] || '';
     result.fit = segments[offset + 2] || '';
     if (segments[offset + 3]) {
@@ -120,6 +156,15 @@ export function parseQuickImportText(input) {
       } else if (/^(顏色|色系|色|color|colour)$/.test(key)) {
         result.color = val;
         matchedFields++;
+      } else if (/^(物料|材質|面料|質料|布料|material|fabric)$/.test(key)) {
+        result.material = val;
+        matchedFields++;
+      } else if (/^(厚薄|厚度|厚薄度|thickness)$/.test(key)) {
+        const normTh = normalizeThicknessInput(val);
+        if (normTh) {
+          result.thickness = normTh;
+        }
+        matchedFields++;
       } else if (/^(適溫|溫度|氣溫|temp|temperature)$/.test(key)) {
         result.tempRange = val;
         matchedFields++;
@@ -143,20 +188,25 @@ export function parseQuickImportText(input) {
     return {
       ok: false,
       error:
-        '無法解析格式，請確認使用「品牌：xxx | 名稱：xxx | 主分類：xxx | 細分類：xxx ...」格式。',
+        '無法解析格式，請確認使用「品牌：xxx | 名稱：xxx | 主分類：xxx | 細分類：xxx | 顏色：xxx | 物料：xxx | 厚薄：xxx ...」格式。',
     };
   }
 
   const hint = `${result.brand} ${result.name} ${result.fit} ${result.tags.join(' ')}`;
 
-  // Resolve canonical main & sub category (compatible with both 9-field and legacy 8-field formats)
+  // Resolve canonical main & sub category (compatible with 11-field, 9-field, and legacy 8-field formats)
   let mainCategory = explicitMainCategory
     ? normalizeMainCategory(explicitMainCategory, `${explicitSubCategory} ${hint}`)
     : '';
 
-  const normalizedSub = explicitSubCategory
-    ? normalizeSubCategory(explicitSubCategory, mainCategory)
-    : '';
+  const alignedAccessorySub = alignAccessorySubCategorySynonym(
+    explicitSubCategory,
+    mainCategory
+  );
+
+  const normalizedSub =
+    alignedAccessorySub ||
+    (explicitSubCategory ? normalizeSubCategory(explicitSubCategory, mainCategory) : '');
 
   if (!mainCategory && normalizedSub && SUB_CATEGORY_TO_MAIN[normalizedSub]) {
     mainCategory = SUB_CATEGORY_TO_MAIN[normalizedSub];

@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Link2,
+  Copy,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import {
@@ -51,7 +52,7 @@ import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
 
 const SAMPLE_PASTE =
-  '品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
+  '品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 物料：針織／羊毛 | 厚薄：厚 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/';
 
 export default function AddItemModal({
   profileId = MAIN_PROFILE_ID,
@@ -655,6 +656,8 @@ export default function AddItemModal({
       }
     }
     if (d.color) setColor(d.color);
+    if (d.material) setMaterial(d.material);
+    if (d.thickness) setThickness(d.thickness);
     if (d.tempRange) setTempRange(d.tempRange);
     if (d.fit) setFit(d.fit);
     if (d.tags.length > 0) setTagsText(d.tags.join(', '));
@@ -664,6 +667,26 @@ export default function AddItemModal({
       type: 'success',
       text: `已成功解析並自動填入 ${res.matchedFields} 個欄位！`,
     });
+  };
+
+  const handleCopySample = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(SAMPLE_PASTE);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = SAMPLE_PASTE;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      onNotify?.('已複製快速入庫範例格式');
+    } catch {
+      onNotify?.('複製失敗，請檢查瀏覽器剪貼簿權限', 'error');
+    }
   };
 
   const handleImageUpload = async (e) => {
@@ -820,21 +843,34 @@ export default function AddItemModal({
                   AI 快速匯入文字框（或直接按 Ctrl + V 貼圖由 Gemini Vision 自動填表）
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setQuickText(SAMPLE_PASTE)}
-                className="text-[10.5px] font-mono text-[#9A5B32] hover:underline shrink-0"
-              >
-                填入範例格式
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopySample}
+                  className="inline-flex items-center gap-1 text-[10.5px] font-mono text-[#52525B] hover:text-[#18181B] hover:underline shrink-0"
+                >
+                  <Copy className="w-3 h-3 shrink-0" />
+                  <span>複製範例</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickText(SAMPLE_PASTE)}
+                  className="text-[10.5px] font-mono text-[#9A5B32] hover:underline shrink-0"
+                >
+                  填入範例格式
+                </button>
+              </div>
             </div>
             <textarea
               rows={2}
               value={quickText}
               onChange={(e) => setQuickText(e.target.value)}
-              placeholder="品牌：Musinsa Standard | 名稱：深炭灰羊毛大衣 | 主分類：外套 | 細分類：大衣／風衣 | 顏色：深炭灰 | 適溫：5-14°C | 版型：寬鬆剪裁 | 標籤：韓系極簡, 冬季, 顯瘦 | 連結：https://www.musinsa.com/"
+              placeholder={SAMPLE_PASTE}
               className="w-full min-w-0 max-w-full p-2 text-xs bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:bg-white focus:outline-none font-mono leading-relaxed"
             />
+            <p className="text-[10px] text-[#71717A] leading-snug">
+              支援欄位：品牌｜名稱｜主分類｜細分類｜顏色｜物料（材質／面料）｜厚薄（薄／中／厚，自動對齊薄款・適中・厚款）｜適溫｜版型｜標籤｜連結
+            </p>
             <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
               <div className="text-[11px] min-w-0 break-words">
                 {parseMsg && (

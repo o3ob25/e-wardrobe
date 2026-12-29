@@ -168,13 +168,13 @@ export default function CatalogView({
         </div>
 
         {/* Action & Filter Toolbar */}
-        <div className="px-4 sm:px-6 py-2.5 bg-[#FAF9F6] border-b border-[#E2DFD7] space-y-2.5 shrink-0">
+        <div className="px-3 sm:px-6 py-2.5 bg-[#FAF9F6] border-b border-[#E2DFD7] space-y-2.5 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
               <button
                 type="button"
                 onClick={handleCopyMarkdown}
-                className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 border text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-3 border text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
                   copiedMode === 'md'
                     ? 'bg-emerald-700 text-white border-emerald-700'
                     : 'bg-[#18181B] text-white border-[#18181B] hover:bg-[#9A5B32] hover:border-[#9A5B32]'
@@ -185,13 +185,14 @@ export default function CatalogView({
                 ) : (
                   <FileText className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span>一鍵複製給 AI (Markdown)</span>
+                <span className="sm:hidden">一鍵複製 Markdown</span>
+                <span className="hidden sm:inline">一鍵複製給 AI (Markdown)</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyJson}
-                className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 border text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-3 border text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
                   copiedMode === 'json'
                     ? 'bg-emerald-700 text-white border-emerald-700'
                     : 'bg-white text-[#18181B] border-[#D8D4CB] hover:bg-[#18181B] hover:text-white hover:border-[#18181B]'
@@ -202,7 +203,8 @@ export default function CatalogView({
                 ) : (
                   <FileJson className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span>一鍵複製給 AI (JSON)</span>
+                <span className="sm:hidden">一鍵複製 JSON</span>
+                <span className="hidden sm:inline">一鍵複製給 AI (JSON)</span>
               </button>
             </div>
 
