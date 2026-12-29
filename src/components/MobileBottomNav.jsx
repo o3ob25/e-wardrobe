@@ -1,17 +1,25 @@
 import React from 'react';
 import { Shirt, Layers, Sparkles } from 'lucide-react';
 
-export default function MobileBottomNav({ activeTab, onChangeTab, canvasCount }) {
-  const tabs = [
+export default function MobileBottomNav({
+  activeTab,
+  onChangeTab,
+  canvasCount,
+  showAiTab = true,
+}) {
+  const allTabs = [
     { id: 'wardrobe', label: '衣櫃清單', icon: Shirt },
     { id: 'studio', label: '穿搭畫布', icon: Layers, badge: canvasCount },
     { id: 'ai', label: 'AI 造型', icon: Sparkles },
   ];
+  const tabs = showAiTab ? allTabs : allTabs.filter((t) => t.id !== 'ai');
 
   return (
     <nav
       aria-label="手機版主分頁導覽"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DCD8CF] grid grid-cols-3 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))]"
+      className={`md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DCD8CF] grid ${
+        showAiTab ? 'grid-cols-3' : 'grid-cols-2'
+      } pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))]`}
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;

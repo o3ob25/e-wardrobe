@@ -1,14 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
-  Image as ImageIcon,
   Database,
   History,
   Download,
   Upload,
   Loader2,
-  Zap,
-  RefreshCw,
   KeyRound,
   UserCheck,
   Cloud,
@@ -20,6 +17,10 @@ import {
   Users,
   Cpu,
   ShieldCheck,
+  Table2,
+  Smartphone,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   CHANGELOG_ENTRIES,
@@ -50,7 +51,6 @@ const OPENAI_ENDPOINT_PRESETS = [
 
 export default function SettingsModal({
   itemCount = 0,
-  photoCount = 0,
   profile = null,
   profileName = 'Samuel',
   syncStatus = 'idle',
@@ -75,15 +75,16 @@ export default function SettingsModal({
   onSaveAiConfig,
   onUpdateFetchedGeminiModels,
   onOpenApiSettings,
-  autoTrimmingAll = false,
-  onAutoTrimOldImages,
-  onOpenBatchPaste,
+  showMobileAiTab = true,
+  onToggleShowMobileAiTab,
+  onOpenCatalogView,
   onExportJson,
   onImportJsonFile,
   onNotify,
   onClose,
 }) {
   const fileInputRef = useRef(null);
+  const [showOlderChangelog, setShowOlderChangelog] = useState(false);
 
   // User & PIN states
   const [nameDraft, setNameDraft] = useState(profile?.name || profileName || 'Samuel');
@@ -298,22 +299,22 @@ export default function SettingsModal({
         aria-modal="true"
         aria-label="衣櫃設定與更新日誌"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[90vh] flex flex-col animate-editorial-in"
+        className="w-full max-w-full sm:max-w-2xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[90dvh] md:max-h-[90vh] flex flex-col overflow-hidden animate-editorial-in"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
               SETTINGS // 系統與同步設定
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-bold text-[#18181B]">設定與更新日誌</h3>
-              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAE2] text-[#7C4421] border border-[#9A5B32]/35">
+              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EAE2] text-[#7C4421] border border-[#9A5B32]/35 tabular-nums">
                 {formatVersionLabel(APP_VERSION)}
               </span>
             </div>
             <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
-              管理帳戶、同步狀態及更新日誌
+              管理帳戶、同步狀態、AI 清單與更新日誌
             </p>
           </div>
           <button
@@ -327,14 +328,178 @@ export default function SettingsModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="overflow-y-auto p-5 space-y-5">
-          {/* Section 1: 用戶與雲端同步 */}
-          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3.5">
+        <div className="flex-1 min-h-0 w-full max-w-full overflow-y-scroll overflow-x-hidden [scrollbar-gutter:stable] touch-pan-y overscroll-contain p-4 sm:p-5 space-y-5">
+          {/* 更新日誌（直接融入背景，不設卡片框或數字序號） */}
+          <section className="pb-4 border-b border-[#E2DFD7] space-y-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                <History className="w-4 h-4 text-[#9A5B32] shrink-0" />
+                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
+                  更新日誌
+                </h4>
+              </div>
+              <span className="font-mono text-[10px] text-[#71717A] tabular-nums">
+                目前 {formatVersionLabel(APP_VERSION)} · 共 {CHANGELOG_ENTRIES.length} 個版本
+              </span>
+            </div>
+
+            {CHANGELOG_ENTRIES[0] && (
+              <div className="border-t border-[#E2DFD7] pt-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#9A5B32] text-white tabular-nums shrink-0">
+                      {formatVersionLabel(CHANGELOG_ENTRIES[0].version)}
+                    </span>
+                    <span className="text-xs font-bold text-[#18181B] break-words">
+                      {CHANGELOG_ENTRIES[0].title}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#71717A] whitespace-nowrap tabular-nums">
+                    {CHANGELOG_ENTRIES[0].date}
+                    {CHANGELOG_ENTRIES[0].commit && CHANGELOG_ENTRIES[0].commit !== '最新'
+                      ? ` · ${CHANGELOG_ENTRIES[0].commit}`
+                      : ''}
+                  </span>
+                </div>
+                <ul className="space-y-1">
+                  {CHANGELOG_ENTRIES[0].changes.map((line, i) => (
+                    <li
+                      key={i}
+                      className="text-[11px] text-[#52525B] leading-relaxed pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-[#9A5B32]"
+                    >
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {CHANGELOG_ENTRIES.length > 1 && (
+              <div className="border-t border-[#E2DFD7] pt-2.5 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOlderChangelog((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#18181B] transition-colors"
+                >
+                  {showOlderChangelog ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                  )}
+                  <span className="tabular-nums">
+                    {showOlderChangelog
+                      ? '收起較舊版本紀錄'
+                      : `展開較舊版本紀錄（${CHANGELOG_ENTRIES.length - 1} 個版本）`}
+                  </span>
+                </button>
+
+                {showOlderChangelog && (
+                  <div className="max-h-72 overflow-y-auto pr-1 divide-y divide-[#E2DFD7]">
+                    {CHANGELOG_ENTRIES.slice(1).map((entry) => (
+                      <div key={`${entry.version}-${entry.commit}`} className="py-2.5 first:pt-1 last:pb-0">
+                        <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2] tabular-nums shrink-0">
+                              {formatVersionLabel(entry.version)}
+                            </span>
+                            <span className="text-xs font-bold text-[#18181B] break-words">
+                              {entry.title}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] text-[#71717A] whitespace-nowrap tabular-nums">
+                            {entry.date}
+                            {entry.commit && entry.commit !== '最新' ? ` · ${entry.commit}` : ''}
+                          </span>
+                        </div>
+                        <ul className="space-y-1 mt-1">
+                          {entry.changes.map((line, i) => (
+                            <li
+                              key={i}
+                              className="text-[11px] text-[#52525B] leading-relaxed pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-[#9A5B32]"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* 介面與工具 */}
+          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3 min-w-0">
+            <div className="flex items-center gap-2">
+              <Table2 className="w-4 h-4 text-[#9A5B32] shrink-0" />
+              <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
+                介面與工具
+              </h4>
+            </div>
+
+            <div className="divide-y divide-[#EFECE5]">
+              {/* AI 清單總覽 Entry */}
+              <div className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#18181B]">AI 清單總覽</p>
+                  <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
+                    以純文字表格檢視全部衣物資料（共 <span className="tabular-nums">{itemCount}</span> 件），一鍵複製 Markdown 或 JSON 給 AI。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenCatalogView?.()}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Table2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>開啟 AI 清單總覽</span>
+                </button>
+              </div>
+
+              {/* Mobile Bottom Nav AI Tab Toggle */}
+              <div className="pt-3 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-start gap-2">
+                  <Smartphone className="w-4 h-4 text-[#9A5B32] shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#18181B]">
+                      手機版顯示底部「AI 造型」分頁
+                    </p>
+                    <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
+                      關閉後手機版底部導覽列改為「衣櫃清單」與「穿搭畫布」左右雙分頁。
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showMobileAiTab}
+                  aria-label="手機版顯示底部「AI 造型」分頁"
+                  onClick={() => onToggleShowMobileAiTab?.(!showMobileAiTab)}
+                  className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                >
+                  <span className="text-[10.5px] font-medium text-[#52525B] whitespace-nowrap">
+                    {showMobileAiTab ? '顯示中' : '已隱藏'}
+                  </span>
+                  <span
+                    className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                      showMobileAiTab ? 'bg-[#9A5B32] justify-end' : 'bg-[#D8D4CB] justify-start'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 用戶與雲端同步 */}
+          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3.5 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  1. 👤 用戶與雲端同步
+                  👤 用戶與雲端同步
                 </h4>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -525,13 +690,13 @@ export default function SettingsModal({
             </div>
           </section>
 
-          {/* Section 2: 雙 AI 引擎與 API Key 設定 */}
-          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
+          {/* 雙 AI 引擎與 API Key 設定 */}
+          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  2. 🤖 AI 引擎與 API Key 設定（雙引擎＋三層備援）
+                  🤖 AI 引擎與 API Key 設定（雙引擎＋三層備援）
                 </h4>
               </div>
               <span
@@ -906,70 +1071,13 @@ export default function SettingsModal({
             </form>
           </section>
 
-          {/* Section 3: 圖片維護 */}
-          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-[#9A5B32] shrink-0" />
-                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">3. 圖片維護</h4>
-              </div>
-              <span className="font-mono text-[10px] text-[#71717A]">
-                目前實拍圖：{photoCount}／{itemCount} 件
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="bg-[#FAF9F6] border border-[#E2DFD7] p-3 flex flex-col justify-between gap-2.5">
-                <div>
-                  <p className="text-xs font-semibold text-[#18181B]">自動整理舊圖尺寸</p>
-                  <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
-                    自動壓縮並裁切多餘白邊，統一現有衣櫃單品圖片尺寸與顯示比例。
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onAutoTrimOldImages}
-                  disabled={autoTrimmingAll}
-                  className="w-full py-2 px-3 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#D8D4CB] hover:border-[#9A5B32] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  {autoTrimmingAll ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9A5B32]" />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5 text-[#9A5B32]" />
-                  )}
-                  <span>{autoTrimmingAll ? '整理裁邊中...' : '自動整理舊圖尺寸'}</span>
-                </button>
-              </div>
-
-              <div className="bg-[#FAF9F6] border border-[#E2DFD7] p-3 flex flex-col justify-between gap-2.5">
-                <div>
-                  <p className="text-xs font-semibold text-[#18181B]">批量貼圖換圖</p>
-                  <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
-                    開啟大網格貼圖牆，為多件現有單品批次替換或補上實拍圖片（支援 Ctrl + V）。
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose?.();
-                    onOpenBatchPaste?.();
-                  }}
-                  className="w-full py-2 px-3 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>開啟批量貼圖換圖</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Section 4: 資料備份與還原 */}
-          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          {/* 資料備份與還原 */}
+          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-[#9A5B32] shrink-0" />
                 <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  4. 資料備份與還原
+                  資料備份與還原
                 </h4>
               </div>
               <span className="text-[10.5px] text-[#71717A]">
@@ -1011,63 +1119,6 @@ export default function SettingsModal({
                   <span>匯入還原</span>
                 </button>
               </div>
-            </div>
-          </section>
-
-          {/* Section 5: 更新日誌（Changelog） */}
-          <section className="bg-white border border-[#E2DFD7] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <History className="w-4 h-4 text-[#9A5B32] shrink-0" />
-                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
-                  5. 更新日誌（Changelog）
-                </h4>
-              </div>
-              <span className="font-mono text-[10px] text-[#71717A]">
-                目前 {formatVersionLabel(APP_VERSION)} · 共 {CHANGELOG_ENTRIES.length} 個版本紀錄
-              </span>
-            </div>
-
-            <div className="max-h-72 overflow-y-auto pr-1.5 space-y-2.5 border-t border-[#EFECE5] pt-3">
-              {CHANGELOG_ENTRIES.map((entry, idx) => (
-                <div
-                  key={`${entry.version}-${entry.commit}`}
-                  className={`p-3 border ${
-                    idx === 0
-                      ? 'bg-[#FFFDF9] border-[#9A5B32]/45'
-                      : 'bg-[#FAF9F6] border-[#EFECE5]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={`font-mono text-[10px] font-bold px-1.5 py-0.5 ${
-                          idx === 0
-                            ? 'bg-[#9A5B32] text-white'
-                            : 'bg-[#18181B] text-[#F4EAE2]'
-                        }`}
-                      >
-                        {formatVersionLabel(entry.version)}
-                      </span>
-                      <span className="text-xs font-bold text-[#18181B]">{entry.title}</span>
-                    </div>
-                    <span className="font-mono text-[10px] text-[#71717A] whitespace-nowrap">
-                      {entry.date}
-                      {entry.commit && entry.commit !== '最新' ? ` · ${entry.commit}` : ''}
-                    </span>
-                  </div>
-                  <ul className="space-y-1 mt-1.5">
-                    {entry.changes.map((line, i) => (
-                      <li
-                        key={i}
-                        className="text-[11px] text-[#52525B] leading-relaxed pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-[#9A5B32]"
-                      >
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
             </div>
           </section>
         </div>

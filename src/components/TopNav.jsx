@@ -6,7 +6,6 @@ import {
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
-  Table2,
   Lock,
   Bookmark,
   Settings,
@@ -20,15 +19,6 @@ const DESKTOP_LOCKED_BTN_CLASS =
   'inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-[#9A5B32] text-white border border-[#9A5B32] hover:bg-[#7C4421] text-xs font-semibold transition-colors whitespace-nowrap shrink-0';
 const SECONDARY_ICON_CLASS = 'w-3.5 h-3.5 text-[#52525B] shrink-0';
 
-// Mobile (<768px): Uniform Square Icon-Only Buttons
-const MOBILE_PRIMARY_BTN_CLASS =
-  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#18181B] hover:bg-[#9A5B32] text-white transition-colors shrink-0';
-const MOBILE_SECONDARY_BTN_CLASS =
-  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#52525B] hover:text-[#18181B] transition-colors shrink-0';
-const MOBILE_LOCKED_BTN_CLASS =
-  'w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#9A5B32] text-white border border-[#9A5B32] hover:bg-[#7C4421] transition-colors shrink-0';
-const MOBILE_ICON_CLASS = 'w-4 h-4 shrink-0';
-
 export default function TopNav({
   weather,
   weatherLoading,
@@ -38,7 +28,6 @@ export default function TopNav({
   onOpenLookbook,
   onOpenTravelCloset,
   activeTrip = null,
-  onOpenCatalogView,
   onOpenSettings,
   isAiPanelOpen,
   onToggleAiPanel,
@@ -50,9 +39,9 @@ export default function TopNav({
 
   return (
     <header className="w-full bg-[#F6F5F2] border-b border-[#E2DFD7] shrink-0 z-30">
-      <div className="w-full px-3 sm:px-5 py-2 min-h-[56px] sm:min-h-[60px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* Left: Minimalist Editorial Brand + HKO Tuen Mun / Fukuoka Weather Badge */}
-        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 shrink-0">
+      <div className="w-full px-3 sm:px-5 py-2 min-h-[56px] sm:min-h-[60px] flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4">
+        {/* Row 1 on mobile / Left on desktop: Brand + Weather Badge */}
+        <div className="w-full md:w-auto flex items-center justify-between md:justify-start gap-2.5 sm:gap-4 min-w-0 shrink-0">
           <div className="flex flex-col leading-none select-none shrink-0">
             <div className="flex items-baseline gap-2">
               <h1 className="text-[15px] sm:text-xl font-bold tracking-[0.14em] sm:tracking-[0.2em] text-[#18181B] whitespace-nowrap">
@@ -95,7 +84,7 @@ export default function TopNav({
           </button>
         </div>
 
-        {/* Right: Desktop Minimalist Actions */}
+        {/* Right: Desktop Minimalist Actions (4 primary entries + collapsible AI sidebar toggle) */}
         <div className="hidden md:flex flex-wrap items-center justify-end gap-1.5 lg:gap-2 shrink-0 ml-auto">
           <button
             type="button"
@@ -131,19 +120,8 @@ export default function TopNav({
 
           <button
             type="button"
-            onClick={onOpenCatalogView}
-            title="切換至 AI 清單總覽模式（純文字表格・一鍵複製 Markdown／JSON）"
-            aria-label="清單總覽"
-            className={DESKTOP_SECONDARY_BTN_CLASS}
-          >
-            <Table2 className={SECONDARY_ICON_CLASS} />
-            <span>清單總覽</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenLookbook}
-            title="開啟穿搭簿（日常穿搭與預訂裝束）"
+            title="開啟穿搭簿（日常穿搭、預訂裝束與穿搭歷史）"
             aria-label="穿搭簿"
             className={DESKTOP_SECONDARY_BTN_CLASS}
           >
@@ -154,7 +132,7 @@ export default function TopNav({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="開啟設定（用戶與雲端同步、AI 引擎設定、圖片維護、JSON 備份與還原、更新日誌）"
+            title="開啟設定（更新日誌、AI 清單總覽、介面選項、雲端同步、AI 引擎與備份）"
             aria-label="設定"
             className={DESKTOP_SECONDARY_BTN_CLASS}
           >
@@ -181,56 +159,56 @@ export default function TopNav({
           </button>
         </div>
 
-        {/* Right: Mobile Compact Actions (Uniform Square Icon-Only Buttons) */}
-        <div className="flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Row 2 on mobile (<768px): 4 single-row entries (+, 旅行衣櫃, 穿搭簿, 設定) */}
+        <div className="flex md:hidden items-center gap-1.5 w-full flex-nowrap min-w-0">
           <button
             type="button"
             onClick={onOpenAddItem}
             aria-label="新增單品"
             title="新增單品"
-            className={MOBILE_PRIMARY_BTN_CLASS}
+            className="w-9 h-8 flex items-center justify-center bg-[#18181B] hover:bg-[#9A5B32] text-white transition-colors shrink-0"
           >
             <Plus className="w-4 h-4 text-white shrink-0" />
           </button>
+
           <button
             type="button"
             onClick={onOpenTravelCloset}
             aria-label={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
             title={activeTrip ? `旅行衣櫃（鎖定：${activeTrip.name}）` : '旅行衣櫃'}
-            className={activeTrip ? MOBILE_LOCKED_BTN_CLASS : MOBILE_SECONDARY_BTN_CLASS}
+            className={`flex-1 min-w-0 h-8 px-2 inline-flex items-center justify-center gap-1 text-xs font-medium whitespace-nowrap transition-colors ${
+              activeTrip
+                ? 'bg-[#9A5B32] text-white border border-[#9A5B32] hover:bg-[#7C4421] font-semibold'
+                : 'bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B]'
+            }`}
           >
             {activeTrip ? (
-              <Lock className="w-4 h-4 text-white shrink-0" />
+              <Lock className="w-3.5 h-3.5 text-white shrink-0" />
             ) : (
-              <Luggage className={MOBILE_ICON_CLASS} />
+              <Luggage className="w-3.5 h-3.5 text-[#52525B] shrink-0" />
             )}
+            <span className="truncate">{activeTrip ? activeTrip.name : '旅行衣櫃'}</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenCatalogView}
-            aria-label="清單總覽"
-            title="清單總覽"
-            className={MOBILE_SECONDARY_BTN_CLASS}
-          >
-            <Table2 className={MOBILE_ICON_CLASS} />
-          </button>
+
           <button
             type="button"
             onClick={onOpenLookbook}
             aria-label="穿搭簿"
             title="開啟穿搭簿"
-            className={MOBILE_SECONDARY_BTN_CLASS}
+            className="flex-1 min-w-0 h-8 px-2 inline-flex items-center justify-center gap-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#18181B] text-xs font-medium whitespace-nowrap transition-colors"
           >
-            <Bookmark className={MOBILE_ICON_CLASS} />
+            <Bookmark className="w-3.5 h-3.5 text-[#52525B] shrink-0" />
+            <span className="whitespace-nowrap">穿搭簿</span>
           </button>
+
           <button
             type="button"
             onClick={onOpenSettings}
             aria-label="設定"
             title="設定"
-            className={MOBILE_SECONDARY_BTN_CLASS}
+            className="w-9 h-8 flex items-center justify-center bg-white border border-[#D8D4CB] hover:border-[#18181B] text-[#52525B] hover:text-[#18181B] transition-colors shrink-0"
           >
-            <Settings className={MOBILE_ICON_CLASS} />
+            <Settings className="w-4 h-4 shrink-0" />
           </button>
         </div>
       </div>

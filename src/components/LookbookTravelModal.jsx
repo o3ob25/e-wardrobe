@@ -75,6 +75,7 @@ function PlannedLookCard({
   onPromoteToDaily,
   onLoadToCanvas,
   onLogToHistory,
+  onEdit,
   onDelete,
 }) {
   const resolvedSlots = useMemo(() => {
@@ -158,13 +159,14 @@ function PlannedLookCard({
 
       {/* Body */}
       <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
-        <div>
-          <h4 className="text-sm font-bold text-[#18181B] leading-snug">
+        <div className="min-w-0">
+          <h4 className="text-sm font-bold text-[#18181B] leading-snug break-words">
             {displayTitle}
           </h4>
 
           {entry.note && (
-            <p className="text-[11px] text-[#52525B] leading-relaxed mt-1 line-clamp-2">
+            <p className="text-[11px] text-[#52525B] bg-[#FAF9F6] border-l-2 border-[#9A5B32]/45 px-2 py-1 leading-relaxed mt-1.5 break-words">
+              <span className="font-semibold text-[#7C4421] mr-1">Memo：</span>
               {entry.note}
             </p>
           )}
@@ -192,7 +194,7 @@ function PlannedLookCard({
           </div>
         </div>
 
-        {/* Action Buttons: 轉存日常穿搭 / 記入歷史 / 載入畫布 / 刪除 */}
+        {/* Action Buttons: 轉存日常穿搭 / 編輯 / 記入歷史 / 載入畫布 / 刪除 */}
         <div className="pt-2 border-t border-[#F0EDE6] space-y-1.5">
           <button
             type="button"
@@ -204,14 +206,14 @@ function PlannedLookCard({
             <span>轉存日常穿搭</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {onLogToHistory && (
               <button
                 type="button"
                 disabled={validGarments.length === 0}
                 onClick={() => onLogToHistory?.(entry)}
-                title="記入穿搭歷史（可選是否移走此預訂裝束）"
-                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#9A5B32]/40 hover:border-[#9A5B32] text-[#7C4421] text-xs font-semibold transition-colors whitespace-nowrap"
+                title="記入或更新對應的穿搭歷史紀錄"
+                className="flex-1 min-w-[78px] inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#9A5B32]/40 hover:border-[#9A5B32] text-[#7C4421] text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <History className="w-3.5 h-3.5 shrink-0" />
                 <span>記入歷史</span>
@@ -221,11 +223,22 @@ function PlannedLookCard({
               type="button"
               disabled={validGarments.length === 0}
               onClick={() => onLoadToCanvas?.(entry)}
-              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+              className="flex-1 min-w-[78px] inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap"
             >
               <span>載入畫布</span>
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
             </button>
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit?.(entry)}
+                title="編輯此預訂裝束與 Memo"
+                className="inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-white hover:bg-[#F6F5F2] text-[#52525B] hover:text-[#18181B] border border-[#E2DFD7] hover:border-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
+              >
+                <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                <span>編輯</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onDelete?.(entry.id)}
@@ -252,6 +265,7 @@ export default function LookbookTravelModal({
   plannedExpiryMode = '3',
   onChangePlannedExpiryMode,
   onCreatePlannedLook,
+  onUpdatePlannedLook,
   onDeletePlannedLook,
   onPromotePlannedLook,
   onLoadPlannedLookToCanvas,
@@ -281,6 +295,7 @@ export default function LookbookTravelModal({
     initialTab === 'planned' ? 'planned' : initialTab === 'history' ? 'history' : 'daily'
   ); // 'daily' | 'planned' | 'history'
   const [showAddPlannedModal, setShowAddPlannedModal] = useState(false);
+  const [editingPlannedEntry, setEditingPlannedEntry] = useState(null);
   const [historySearchQuery, setHistorySearchQuery] = useState('');
 
   useEffect(() => {
@@ -704,6 +719,7 @@ export default function LookbookTravelModal({
                         onPromoteToDaily={onPromotePlannedLook}
                         onLoadToCanvas={handleLoadPlanned}
                         onLogToHistory={onLogPlannedToHistory}
+                        onEdit={setEditingPlannedEntry}
                         onDelete={onDeletePlannedLook}
                       />
                     ))}
@@ -786,7 +802,11 @@ export default function LookbookTravelModal({
                         {/* Chrome History style Date Group Header */}
                         <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#D8D4CB]">
                           <div className="flex items-baseline gap-2 min-w-0">
-                            <h4 className="text-sm font-bold text-[#18181B] truncate">
+                            <h4
+                              className={`text-sm font-bold truncate ${
+                                group.isFuture ? 'text-[#7C4421]' : 'text-[#18181B]'
+                              }`}
+                            >
                               {group.headerLabel}
                             </h4>
                             <span className="font-mono text-[10.5px] text-[#71717A] tabular-nums shrink-0">
@@ -807,6 +827,7 @@ export default function LookbookTravelModal({
                               garment: findItemByCodeOrId(items, code) || null,
                             }));
                             const validCount = resolvedList.filter((r) => Boolean(r.garment)).length;
+                            const isPlannedBadge = Boolean(group.isFuture);
 
                             return (
                               <article
@@ -819,6 +840,11 @@ export default function LookbookTravelModal({
                                     <span className="font-mono text-[10.5px] font-semibold text-[#18181B] tabular-nums">
                                       {entry.wornDate}
                                     </span>
+                                    {isPlannedBadge && (
+                                      <span className="px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/40 text-[10px] font-semibold text-[#7C4421]">
+                                        預訂
+                                      </span>
+                                    )}
                                     <span className="px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] font-mono text-[10px] text-[#52525B] tabular-nums">
                                       {codes.length} 件
                                     </span>
@@ -961,6 +987,19 @@ export default function LookbookTravelModal({
           weather={weather}
           onSave={handleSaveNewPlanned}
           onClose={() => setShowAddPlannedModal(false)}
+        />
+      )}
+
+      {editingPlannedEntry && (
+        <PlannedLookFormModal
+          items={items}
+          weather={weather}
+          initialEntry={editingPlannedEntry}
+          onSave={(payload) => {
+            onUpdatePlannedLook?.(editingPlannedEntry.id, payload);
+            setEditingPlannedEntry(null);
+          }}
+          onClose={() => setEditingPlannedEntry(null)}
         />
       )}
     </div>

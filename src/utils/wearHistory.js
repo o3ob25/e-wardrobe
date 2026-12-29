@@ -64,6 +64,8 @@ export function normalizeWearHistoryEntry(raw) {
   const humidity = normalizeOptionalNumber(raw.humidity, { min: 0, max: 100 });
   const weatherText = String(raw.weatherText || '').trim();
   const note = String(raw.note || '').trim();
+  const linkedPlannedId =
+    typeof raw.linkedPlannedId === 'string' ? raw.linkedPlannedId.trim() : '';
 
   let createdAt = '';
   if (typeof raw.createdAt === 'string' && raw.createdAt.trim()) {
@@ -74,7 +76,7 @@ export function normalizeWearHistoryEntry(raw) {
     createdAt = new Date().toISOString();
   }
 
-  return {
+  const normalized = {
     id: String(
       raw.id || `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     ),
@@ -86,6 +88,10 @@ export function normalizeWearHistoryEntry(raw) {
     note,
     createdAt,
   };
+  if (linkedPlannedId) {
+    normalized.linkedPlannedId = linkedPlannedId;
+  }
+  return normalized;
 }
 
 export function normalizeWearHistoryList(rawList) {
@@ -108,6 +114,7 @@ export function createWearHistoryEntry({
   humidity = null,
   weatherText = '',
   note = '',
+  linkedPlannedId = '',
 } = {}) {
   return normalizeWearHistoryEntry({
     id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -117,6 +124,7 @@ export function createWearHistoryEntry({
     humidity,
     weatherText,
     note,
+    linkedPlannedId,
     createdAt: new Date().toISOString(),
   });
 }
@@ -148,7 +156,7 @@ export function getDaysAgoFromDate(wornDate, todayStr = getLocalTodayDateStr()) 
 export function formatHistoryDateGroupHeader(wornDate, todayStr = getLocalTodayDateStr()) {
   const m = String(wornDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) {
-    return { label: wornDate || '未知日期', subLabel: '', diffDays: null };
+    return { label: wornDate || '未知日期', subLabel: '', diffDays: null, isFuture: false };
   }
   const year = Number(m[1]);
   const month = Number(m[2]);
@@ -159,15 +167,21 @@ export function formatHistoryDateGroupHeader(wornDate, todayStr = getLocalTodayD
   const diffDays = getDaysAgoFromDate(wornDate, todayStr);
 
   if (diffDays === 0) {
-    return { label: '今日', subLabel: `${month}月${day}日`, diffDays };
+    return { label: '今日', subLabel: `${month}月${day}日`, diffDays, isFuture: false };
   }
   if (diffDays === 1) {
-    return { label: '尋日', subLabel: `${month}月${day}日`, diffDays };
+    return { label: '尋日', subLabel: `${month}月${day}日`, diffDays, isFuture: false };
   }
   if (typeof diffDays === 'number' && diffDays > 1) {
-    return { label: `${mdText}（${diffDays} 日前）`, subLabel: wornDate, diffDays };
+    return { label: `${mdText}（${diffDays} 日前）`, subLabel: wornDate, diffDays, isFuture: false };
   }
-  return { label: `${mdText}（未來日期）`, subLabel: wornDate, diffDays };
+  const daysAhead = typeof diffDays === 'number' ? Math.abs(diffDays) : 0;
+  return {
+    label: daysAhead > 0 ? `${mdText}（${daysAhead} 日後 · 預訂）` : `${mdText}（預訂）`,
+    subLabel: wornDate,
+    diffDays,
+    isFuture: true,
+  };
 }
 
 export function groupWearHistoryByDate(list = [], todayStr = getLocalTodayDateStr()) {
@@ -182,6 +196,7 @@ export function groupWearHistoryByDate(list = [], todayStr = getLocalTodayDateSt
         headerLabel: header.label,
         subLabel: header.subLabel,
         diffDays: header.diffDays,
+        isFuture: Boolean(header.isFuture),
         entries: [],
       };
       groups.push(lastGroup);

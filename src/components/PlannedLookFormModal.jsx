@@ -9,6 +9,7 @@ import GarmentIllustration from './GarmentIllustration';
 export default function PlannedLookFormModal({
   items = [],
   weather = null,
+  initialEntry = null,
   initialItemCodes = [],
   fromCanvas = false,
   onSave,
@@ -16,14 +17,24 @@ export default function PlannedLookFormModal({
 }) {
   const todayStr = getLocalDateStr(0);
   const tomorrowStr = getLocalDateStr(1);
+  const isEdit = Boolean(initialEntry && initialEntry.id);
 
-  const [targetDate, setTargetDate] = useState(tomorrowStr);
-  const [title, setTitle] = useState('');
-  const [note, setNote] = useState('');
-  const [selectedCodes, setSelectedCodes] = useState(() =>
-    Array.isArray(initialItemCodes) ? [...initialItemCodes] : []
+  const [targetDate, setTargetDate] = useState(() =>
+    isEdit ? initialEntry.targetDate || tomorrowStr : tomorrowStr
   );
-  const [showPicker, setShowPicker] = useState(!fromCanvas);
+  const [title, setTitle] = useState(() => (isEdit ? initialEntry.title || '' : ''));
+  const [note, setNote] = useState(() => (isEdit ? initialEntry.note || '' : ''));
+  const [selectedCodes, setSelectedCodes] = useState(() => {
+    const raw = isEdit
+      ? Array.isArray(initialEntry.itemCodes)
+        ? initialEntry.itemCodes
+        : []
+      : Array.isArray(initialItemCodes)
+      ? initialItemCodes
+      : [];
+    return [...raw];
+  });
+  const [showPicker, setShowPicker] = useState(isEdit || !fromCanvas);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCat, setActiveCat] = useState('全部');
   const [activeSubCat, setActiveSubCat] = useState('全部');
@@ -33,10 +44,16 @@ export default function PlannedLookFormModal({
     [activeCat]
   );
 
-  const weatherPlaceholder =
+  const memoPlaceholder =
     weather?.temp !== undefined
-      ? `例如：${weather.cityName || '屯門'} ${weather.temp}°C・見客／晚餐`
-      : '例如：18°C 陰天・見客／出街';
+      ? `例如：同邊個出街／場合／${weather.cityName || '屯門'} ${weather.temp}°C 備註`
+      : '例如：同邊個出街／場合／天氣備註';
+
+  const modalTitle = isEdit
+    ? '編輯預訂裝束'
+    : fromCanvas
+    ? '存為預訂裝束'
+    : '新增預訂裝束';
 
   const toggleItemCode = (code) => {
     if (!code) return;
@@ -73,31 +90,33 @@ export default function PlannedLookFormModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[60] bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5"
+      className="fixed inset-0 z-[60] bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 overflow-x-hidden"
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
-        aria-label={fromCanvas ? '存為預訂裝束' : '新增預訂裝束'}
-        className={`w-full ${
+        aria-label={modalTitle}
+        className={`w-full max-w-full ${
           showPicker
-            ? 'max-w-3xl h-[90dvh] max-h-[90dvh] md:h-[85vh] md:max-h-[85vh]'
-            : 'max-w-lg max-h-[90dvh]'
+            ? 'sm:max-w-3xl h-[90dvh] max-h-[90dvh] md:h-[85vh] md:max-h-[85vh]'
+            : 'sm:max-w-lg max-h-[90dvh]'
         } bg-[#F6F5F2] border border-[#18181B] shadow-float flex flex-col overflow-hidden animate-editorial-in`}
       >
         {/* Fixed Header */}
         <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex items-start justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-              PLANNED LOOK // 預訂裝束
+              {isEdit ? 'PLANNED LOOK // 編輯預訂裝束' : 'PLANNED LOOK // 預訂裝束'}
             </p>
             <h3 className="text-sm sm:text-base font-bold text-[#18181B]">
-              {fromCanvas ? '存為預訂裝束' : '新增預訂裝束'}
+              {modalTitle}
             </h3>
             <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
-              為指定日期暫存配搭，方便到日檢視或轉存至日常穿搭
+              {isEdit
+                ? '更新目標日期、單品或 Memo，並同步更新對應的穿搭歷史'
+                : '為指定日期暫存配搭，新增後將自動同步攝入穿搭歷史'}
             </p>
           </div>
           <button
@@ -111,10 +130,10 @@ export default function PlannedLookFormModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-scroll [scrollbar-gutter:stable] p-4 sm:p-5 space-y-4 min-h-0">
-          {/* Date, Title & Note */}
-          <div className="bg-white border border-[#E2DFD7] p-3.5 space-y-3">
-            <div className="space-y-1.5">
+        <div className="flex-1 w-full max-w-full overflow-y-scroll overflow-x-hidden [scrollbar-gutter:stable] touch-pan-y overscroll-contain p-4 sm:p-5 space-y-4 min-h-0">
+          {/* Date, Title & Memo */}
+          <div className="bg-white border border-[#E2DFD7] p-3.5 space-y-3 min-w-0 w-full max-w-full">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <label className="text-[11px] font-semibold text-[#18181B] inline-flex items-center gap-1">
                   <CalendarDays className="w-3.5 h-3.5 text-[#9A5B32]" />
@@ -150,33 +169,35 @@ export default function PlannedLookFormModal({
                 required
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs font-mono"
               />
             </div>
 
-            <label className="block space-y-1">
+            <label className="block space-y-1 min-w-0">
               <span className="block text-[11px] font-semibold text-[#18181B]">
-                標題（選填）
+                標題
+                <span className="text-[10px] font-normal text-[#71717A] ml-1">選填</span>
               </span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="例如：除夕聚餐、星期一見客"
-                className="w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs"
+                className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs"
               />
             </label>
 
-            <label className="block space-y-1">
+            <label className="block space-y-1 min-w-0">
               <span className="block text-[11px] font-semibold text-[#18181B]">
-                備註（選填）
+                Memo（備註）
+                <span className="text-[10px] font-normal text-[#71717A] ml-1">選填</span>
               </span>
               <textarea
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder={weatherPlaceholder}
-                className="w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs resize-none"
+                placeholder={memoPlaceholder}
+                className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs resize-none"
               />
             </label>
           </div>
@@ -350,7 +371,7 @@ export default function PlannedLookFormModal({
             disabled={selectedCodes.length === 0}
             className="px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
           >
-            儲存預訂裝束
+            {isEdit ? '儲存變更' : '儲存預訂裝束'}
           </button>
         </div>
       </form>

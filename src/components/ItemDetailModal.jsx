@@ -1523,7 +1523,7 @@ export default function ItemDetailModal({
             </div>
 
             {/* MOBILE (< 768px) READ-ONLY VIEW — COMPACT ONE-SCREEN ("一版睇晒・免捲動") */}
-            <div className="flex md:hidden flex-col max-h-[92dvh] overflow-hidden">
+            <div className="flex md:hidden flex-col w-full max-w-full max-h-[90dvh] overflow-hidden">
               {/* Compact Mobile Top Bar */}
               <div className="px-3.5 py-2 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -1549,7 +1549,7 @@ export default function ItemDetailModal({
               {/* Compact Mobile Content Body (Designed to fit 100% on iPhone screen without horizontal drift) */}
               <div className="flex-1 min-h-0 w-full max-w-full p-3.5 space-y-3 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain">
                 {/* 1. Top Left-Thumbnail (108×108, strict single photo + compact switcher if dual) + Right Summary */}
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0 w-full">
                   <div className="w-[108px] shrink-0 space-y-1">
                     <div
                       className="w-[108px] h-[108px] relative rounded-lg border border-[#E2DFD7] flex items-center justify-center p-1.5 overflow-hidden"
@@ -1615,16 +1615,16 @@ export default function ItemDetailModal({
                   </div>
 
                   <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[108px] py-0.5">
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       {brand.trim() && (
                         <span className="inline-block font-mono text-[9.5px] font-semibold tracking-[0.06em] px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] uppercase max-w-full truncate">
                           {brand.trim()}
                         </span>
                       )}
-                      <h3 className="text-[13.5px] font-bold text-[#18181B] leading-snug line-clamp-2">
+                      <h3 className="text-[13.5px] font-bold text-[#18181B] leading-snug line-clamp-2 break-words">
                         {name || item.name}
                       </h3>
-                      <p className="text-[11px] font-medium text-[#71717A]">
+                      <p className="text-[11px] font-medium text-[#71717A] truncate">
                         {category} · {subCategory}
                       </p>
                     </div>
@@ -1718,7 +1718,7 @@ export default function ItemDetailModal({
                   </div>
 
                   {/* Full-width Style Tags Pills */}
-                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6]">
+                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] min-w-0">
                     <p className="text-[10px] text-[#71717A] mb-1">風格標籤</p>
                     {parsedTags.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
@@ -1793,7 +1793,7 @@ export default function ItemDetailModal({
                   </button>
 
                   {travelExpanded && (
-                    <div className="mt-2 p-3 bg-[#FAF9F6] border border-[#E2DFD7] space-y-2.5">
+                    <div className="mt-2 p-3 bg-[#FAF9F6] border border-[#E2DFD7] space-y-2.5 min-w-0 w-full max-w-full">
                       {trips.length === 0 ? (
                         <div className="text-center space-y-2 py-1">
                           <p className="text-[11px] text-[#52525B]">
@@ -1826,7 +1826,7 @@ export default function ItemDetailModal({
                                   localStorage.setItem(LAST_TRIP_STORAGE_KEY, nextId);
                                 } catch {}
                               }}
-                              className="w-full px-2.5 py-1.5 bg-white border border-[#D8D4CB] text-xs font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none"
+                              className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#D8D4CB] text-xs font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none"
                             >
                               {trips.map((t) => (
                                 <option key={t.id} value={t.id}>
@@ -1928,7 +1928,7 @@ export default function ItemDetailModal({
               </div>
 
               {/* Sticky Bottom Dual Action Bar: Solid Black "+ 加入畫布" & Outline "✏️ 編輯資料" */}
-              <div className="px-3.5 py-2.5 bg-white border-t border-[#E2DFD7] grid grid-cols-2 gap-2.5 shrink-0">
+              <div className="w-full max-w-full px-3.5 py-2.5 bg-white border-t border-[#E2DFD7] grid grid-cols-2 gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleAddThisToCanvas}

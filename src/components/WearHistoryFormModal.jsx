@@ -206,7 +206,7 @@ export default function WearHistoryFormModal({
         weatherText: weatherText.trim(),
         note: note.trim(),
       },
-      { removePlannedLook: mode === 'planned' && removePlannedLook }
+      { removePlannedLook: Boolean(plannedLookTitle) && removePlannedLook }
     );
   };
 
@@ -565,18 +565,25 @@ export default function WearHistoryFormModal({
 
         {/* Fixed Footer */}
         <div className="px-4 sm:px-5 py-3 bg-white border-t border-[#E2DFD7] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
-          {mode === 'planned' ? (
-            <label className="inline-flex items-center gap-2 text-[11px] text-[#52525B] cursor-pointer select-none min-w-0">
-              <input
-                type="checkbox"
-                checked={removePlannedLook}
-                onChange={(e) => setRemovePlannedLook(e.target.checked)}
-                className="accent-[#9A5B32] shrink-0"
-              />
-              <span className="leading-snug">
-                記入歷史後同時從「預訂裝束」移除{plannedLookTitle ? `「${plannedLookTitle}」` : '此卡片'}
-              </span>
-            </label>
+          {plannedLookTitle ? (
+            <div className="space-y-1 min-w-0">
+              {isEdit && (
+                <p className="text-[10.5px] text-[#7C4421] leading-snug">
+                  已偵測此預訂裝束的對應歷史紀錄，儲存將直接更新原紀錄而不重複新增
+                </p>
+              )}
+              <label className="inline-flex items-center gap-2 text-[11px] text-[#52525B] cursor-pointer select-none min-w-0">
+                <input
+                  type="checkbox"
+                  checked={removePlannedLook}
+                  onChange={(e) => setRemovePlannedLook(e.target.checked)}
+                  className="accent-[#9A5B32] shrink-0"
+                />
+                <span className="leading-snug">
+                  {isEdit ? '更新歷史後' : '記入歷史後'}同時從「預訂裝束」移除「{plannedLookTitle}」
+                </span>
+              </label>
+            </div>
           ) : (
             <span className="hidden sm:inline text-[10.5px] text-[#71717A]">
               僅儲存短 ID，縮圖即時由衣櫃讀取

@@ -474,55 +474,6 @@ export async function processMainGarmentImage(
 }
 
 /**
- * Batch Auto-Trim helper for already-saved garment images (fast canvas border/solid-margin trim).
- */
-export async function autoTrimExistingDataUrl(
-  dataUrl,
-  { removeBackground = true, maxSize = 720 } = {}
-) {
-  if (!dataUrl || typeof dataUrl !== 'string') {
-    return { dataUrl, trimmed: false, bgRemoved: false };
-  }
-  const img = await resolveImageSourceToImage(dataUrl);
-  const canvas = drawResizedCanvas(img, maxSize);
-
-  let bgRemoved = false;
-  let hasAlpha = hasCanvasTransparency(canvas);
-
-  if (removeBackground && !hasAlpha) {
-    try {
-      const result = removeSolidBackgroundFromCanvas(canvas, 38);
-      if (!result.skipped) {
-        bgRemoved = !result.alreadyTransparent;
-        hasAlpha = true;
-      }
-    } catch (err) {
-      console.warn('[ImageProcessing] Solid background trim fallback:', err);
-    }
-  }
-
-  let outputCanvas = canvas;
-  let trimmed = false;
-  try {
-    const trimResult = autoTrimCanvas(canvas, 2);
-    outputCanvas = trimResult.canvas;
-    trimmed = trimResult.trimmed;
-  } catch (err) {
-    console.warn('[ImageProcessing] Auto-Trim fallback:', err);
-  }
-
-  return {
-    dataUrl: hasAlpha
-      ? outputCanvas.toDataURL('image/png')
-      : outputCanvas.toDataURL('image/jpeg', 0.86),
-    bgRemoved,
-    trimmed,
-    width: outputCanvas.width,
-    height: outputCanvas.height,
-  };
-}
-
-/**
  * Extracts first image File/Blob from a ClipboardEvent (supports both `clipboardData.items` & `clipboardData.files`).
  */
 export function extractImageBlobFromClipboard(clipboardEvent) {

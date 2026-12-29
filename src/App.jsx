@@ -8,10 +8,7 @@ import AddItemModal from './components/AddItemModal';
 import ItemDetailModal from './components/ItemDetailModal';
 import LookbookTravelModal from './components/LookbookTravelModal';
 import SaveOotdModal from './components/SaveOotdModal';
-import BatchPasteWallModal from './components/BatchPasteWallModal';
-import AiCompositeModal from './components/AiCompositeModal';
 import ProfileSelectorScreen from './components/ProfileSelectorScreen';
-import CloudSettingsModal from './components/CloudSettingsModal';
 import SettingsModal from './components/SettingsModal';
 import ApiSettingsModal from './components/ApiSettingsModal';
 import TravelClosetPanel from './components/TravelClosetPanel';
@@ -32,12 +29,14 @@ import {
   loadPlannedExpiryMode,
   savePlannedExpiryMode,
   resolvePlannedLooksFromPayload,
+  normalizePlannedLook,
   createPlannedLook,
   pruneExpiredPlannedLooks,
   removeAllExpiredPlannedLooks,
   formatMonthDay,
 } from './utils/plannedLooks';
 import {
+  getLocalTodayDateStr,
   normalizeWearHistoryEntry,
   normalizeWearHistoryList,
   createWearHistoryEntry,
@@ -78,7 +77,6 @@ import {
 import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
 import { migrateItemsTaxonomy } from './utils/taxonomy';
 import { fetchCityWeather, CITIES } from './utils/weather';
-import { autoTrimExistingDataUrl } from './utils/imageProcessing';
 import { reorderItemsById } from './utils/wardrobeSort';
 import {
   isSupabaseConfigured,
@@ -89,7 +87,6 @@ import {
   deleteCloudWardrobe,
   fetchCloudProfiles,
   pushCloudProfiles,
-  uploadDataUrlToSupabaseStorage,
 } from './utils/supabaseClient';
 import {
   isProfileUnlocked,
@@ -425,6 +422,29 @@ function WardrobeStudio({
   const [mobileTab, setMobileTab] = useState(
     initialUrlParams?.canvasCodes?.length > 0 ? 'studio' : 'wardrobe'
   ); // 'wardrobe' | 'studio' | 'ai'
+  const [showMobileAiTab, setShowMobileAiTab] = useState(() => {
+    try {
+      const raw = localStorage.getItem('e_wardrobe_show_mobile_ai_tab_v1');
+      return raw === null ? true : raw !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleShowMobileAiTab = useCallback((nextVal) => {
+    const enabled = Boolean(nextVal);
+    setShowMobileAiTab(enabled);
+    try {
+      localStorage.setItem('e_wardrobe_show_mobile_ai_tab_v1', enabled ? 'true' : 'false');
+    } catch {}
+    if (!enabled) {
+      setMobileTab((prev) => (prev === 'ai' ? 'studio' : prev));
+    }
+  }, []);
+  useEffect(() => {
+    if (!showMobileAiTab && mobileTab === 'ai') {
+      setMobileTab('studio');
+    }
+  }, [showMobileAiTab, mobileTab]);
   const [canvasMode, setCanvasMode] = useState(initialUrlParams?.canvasMode || 'flatlay'); // 'flatlay' | 'editorialOffset' | 'proportion'
   const [isSmartCasual, setIsSmartCasual] = useState(false); // 預設關閉：日常出街模式（High-Low 街頭混搭去返工感）
   const [activeTripId, setActiveTripId] = useState(null);
@@ -447,7 +467,6 @@ function WardrobeStudio({
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [syncError, setSyncError] = useState('');
   const [syncProgressText, setSyncProgressText] = useState('');
-  const [showCloudSettingsModal, setShowCloudSettingsModal] = useState(false);
 
   const isMountedRef = useRef(true);
   const cloudHydratedRef = useRef(false);
@@ -512,13 +531,10 @@ function WardrobeStudio({
   );
   const [showSaveOotdModal, setShowSaveOotdModal] = useState(false);
   const [showSavePlannedModal, setShowSavePlannedModal] = useState(false);
-  const [showBatchPasteModal, setShowBatchPasteModal] = useState(false);
-  const [showAiCompositeModal, setShowAiCompositeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(
     initialUrlParams?.view === 'settings'
   );
   const [showApiSettingsModal, setShowApiSettingsModal] = useState(false);
-  const [autoTrimmingAll, setAutoTrimmingAll] = useState(false);
 
   // Editorial Toast
   const [toast, setToast] = useState(null);
@@ -1004,11 +1020,6 @@ function WardrobeStudio({
     onSwitchProfile();
   };
 
-  const handleLockNowSafe = () => {
-    flushPendingSyncIfNeeded();
-    onLockNow();
-  };
-
   // Manual Safety Button 1: Force upload local data & images to overwrite cloud
   const handleForceUploadCloud = async () => {
     await performCloudPush({ silent: false, showProgress: true });
@@ -1227,56 +1238,6 @@ function WardrobeStudio({
     },
     [notify]
   );
-
-  // One-Click Batch Auto-Trim for all previously uploaded wardrobe photos
-  const handleAutoTrimOldImages = async () => {
-    const withImages = items.filter((i) => Boolean(i.mainImage));
-    if (withImages.length === 0) {
-      notify('目前衣櫃尚未上傳實物圖片，可使用「⚡ 批量貼圖換圖」秒速入圖！');
-      return;
-    }
-
-    setAutoTrimmingAll(true);
-    let trimmedCount = 0;
-    try {
-      const updatedMap = {};
-      for (const item of withImages) {
-        try {
-          const res = await autoTrimExistingDataUrl(item.mainImage, {
-            removeBackground: true,
-          });
-          if (res.trimmed || res.bgRemoved) {
-            let finalUrl = res.dataUrl;
-            if (isSupabaseConfigured) {
-              const up = await uploadDataUrlToSupabaseStorage(
-                res.dataUrl,
-                `trimmed-${item.id}`,
-                profileId
-              );
-              if (up.uploaded && up.url) finalUrl = up.url;
-            }
-            updatedMap[item.id] = finalUrl;
-            trimmedCount++;
-          }
-        } catch (err) {
-          console.warn(`[AutoTrimAll] Skipped ${item.name}:`, err);
-        }
-      }
-
-      if (trimmedCount > 0) {
-        setItems((prev) =>
-          prev.map((it) =>
-            updatedMap[it.id] ? { ...it, mainImage: updatedMap[it.id] } : it
-          )
-        );
-        notify(`🔄 已自動整理並裁切 ${trimmedCount} / ${withImages.length} 張舊圖多餘白邊！`);
-      } else {
-        notify(`已檢查全部 ${withImages.length} 張衣櫃圖片，均已緊貼邊界無多餘白邊！`);
-      }
-    } finally {
-      setAutoTrimmingAll(false);
-    }
-  };
 
   // Switch canvas mode; ALWAYS re-computes layout coordinates, rotation & scale so switching
   // between IG 平鋪 (0° clean grid) <-> 29CM 雜誌拼貼 (staggered angled collage) <-> 175cm 比例參考線 works every time!
@@ -1614,12 +1575,10 @@ function WardrobeStudio({
     setTravelPickerOpen(state?.modal === 'tripPicker' || state?.subScreen === 'tripPicker');
     setShowSaveOotdModal(m === 'saveOotd');
     setShowSavePlannedModal(m === 'savePlannedLook');
-    setShowBatchPasteModal(m === 'batchPaste');
-    setShowAiCompositeModal(m === 'aiComposite');
     setShowApiSettingsModal(m === 'apiSettings');
   }, []);
 
-  // Planned Looks (預訂裝束) handlers — strictly separate from permanent savedOotds
+  // Planned Looks (預訂裝束) handlers — synced into wearHistory with linkedPlannedId (anti-duplicate, retained on delete)
   const handleChangePlannedExpiryMode = useCallback(
     (nextMode) => {
       const saved = savePlannedExpiryMode(nextMode);
@@ -1633,7 +1592,7 @@ function WardrobeStudio({
           return res.removedCount > 0 ? res.list : prev;
         });
         if (removed > 0) {
-          notify(`已按新規則自動清理 ${removed} 套過期預訂裝束`);
+          notify(`已按新規則自動清理 ${removed} 套過期預訂裝束（相關歷史紀錄已保留）`);
         }
       }
     },
@@ -1657,7 +1616,7 @@ function WardrobeStudio({
       return res.removedCount > 0 ? res.list : prev;
     });
     if (removed > 0) {
-      notify(`已清除 ${removed} 套已過期預訂裝束`);
+      notify(`已清除 ${removed} 套已過期預訂裝束（相關歷史紀錄已保留）`);
     }
   }, [notify]);
 
@@ -1666,17 +1625,109 @@ function WardrobeStudio({
       const created = createPlannedLook(payload);
       if (!created || created.itemCodes.length === 0) return;
       setPlannedLooks((prev) => [created, ...prev]);
+
+      // Auto-ingest into wearHistory (weather prefilled ONLY when targetDate === today)
+      const todayStr = getLocalTodayDateStr();
+      const isTargetToday = created.targetDate === todayStr;
+      const mergedNote = [created.title, created.note].filter(Boolean).join(' · ');
+      const linkedHist = createWearHistoryEntry({
+        wornDate: created.targetDate,
+        itemCodes: created.itemCodes,
+        tempC:
+          isTargetToday &&
+          effectiveWeather?.temp !== undefined &&
+          effectiveWeather?.temp !== null &&
+          Number.isFinite(Number(effectiveWeather.temp))
+            ? Number(effectiveWeather.temp)
+            : null,
+        humidity:
+          isTargetToday &&
+          effectiveWeather?.humidity !== undefined &&
+          effectiveWeather?.humidity !== null &&
+          Number.isFinite(Number(effectiveWeather.humidity))
+            ? Number(effectiveWeather.humidity)
+            : null,
+        weatherText: isTargetToday
+          ? [effectiveWeather?.cityName, effectiveWeather?.condition].filter(Boolean).join(' ').trim()
+          : '',
+        note: mergedNote,
+        linkedPlannedId: created.id,
+      });
+      if (linkedHist) {
+        setWearHistory((prev) => [linkedHist, ...prev]);
+      }
+
       notify(
-        `已儲存預訂裝束「${created.title || formatMonthDay(created.targetDate)}」（目標日期：${created.targetDate}）`
+        `已儲存預訂裝束「${created.title || formatMonthDay(created.targetDate)}」（已同步寫入穿搭歷史）`
       );
     },
-    [notify]
+    [effectiveWeather, notify]
+  );
+
+  const handleUpdatePlannedLook = useCallback(
+    (plannedId, payload) => {
+      if (!plannedId) return;
+      const existing = plannedLooks.find((p) => p && p.id === plannedId);
+      if (!existing) return;
+      const updated = normalizePlannedLook({
+        ...existing,
+        ...payload,
+        id: plannedId,
+        createdAt: existing.createdAt,
+      });
+      if (!updated || updated.itemCodes.length === 0) return;
+
+      setPlannedLooks((prev) => prev.map((p) => (p.id === plannedId ? updated : p)));
+
+      // Sync linked wearHistory ONLY if it still exists (do NOT recreate if user deleted it)
+      const hasLinked = wearHistory.some((h) => h && h.linkedPlannedId === plannedId);
+      if (hasLinked) {
+        const todayStr = getLocalTodayDateStr();
+        const isTargetToday = updated.targetDate === todayStr;
+        const mergedNote = [updated.title, updated.note].filter(Boolean).join(' · ');
+        setWearHistory((prev) =>
+          prev.map((h) => {
+            if (!h || h.linkedPlannedId !== plannedId) return h;
+            const noWeatherYet =
+              (h.tempC === null || h.tempC === undefined) &&
+              (h.humidity === null || h.humidity === undefined) &&
+              !String(h.weatherText || '').trim();
+            return normalizeWearHistoryEntry({
+              ...h,
+              wornDate: updated.targetDate,
+              itemCodes: updated.itemCodes,
+              note: mergedNote,
+              tempC:
+                isTargetToday && noWeatherYet && Number.isFinite(Number(effectiveWeather?.temp))
+                  ? Number(effectiveWeather.temp)
+                  : h.tempC,
+              humidity:
+                isTargetToday && noWeatherYet && Number.isFinite(Number(effectiveWeather?.humidity))
+                  ? Number(effectiveWeather.humidity)
+                  : h.humidity,
+              weatherText:
+                isTargetToday && noWeatherYet
+                  ? [effectiveWeather?.cityName, effectiveWeather?.condition]
+                      .filter(Boolean)
+                      .join(' ')
+                      .trim()
+                  : h.weatherText,
+              linkedPlannedId: plannedId,
+            });
+          })
+        );
+        notify('已更新預訂裝束並同步更新穿搭歷史');
+      } else {
+        notify('已更新預訂裝束');
+      }
+    },
+    [plannedLooks, wearHistory, effectiveWeather, notify]
   );
 
   const handleDeletePlannedLook = useCallback(
     (plannedId) => {
       setPlannedLooks((prev) => prev.filter((p) => p.id !== plannedId));
-      notify('已刪除該預訂裝束');
+      notify('已移除預訂裝束，相關紀錄仍保留於穿搭歷史');
     },
     [notify]
   );
@@ -1716,6 +1767,21 @@ function WardrobeStudio({
 
       setSavedOotds((prev) => [newOotd, ...prev]);
       setPlannedLooks((prev) => prev.filter((p) => p.id !== entry.id));
+
+      // Keep any linked wearHistory in-sync without creating duplicate entries
+      const mergedNote = [entry.title, entry.note].filter(Boolean).join(' · ');
+      setWearHistory((prev) =>
+        prev.map((h) => {
+          if (!h || h.linkedPlannedId !== entry.id) return h;
+          return normalizeWearHistoryEntry({
+            ...h,
+            itemCodes,
+            note: mergedNote || h.note,
+            linkedPlannedId: entry.id,
+          });
+        })
+      );
+
       notify(`已將「${displayName}」轉存至日常穿搭，並由預訂裝束移除`);
     },
     [items, notify]
@@ -1777,16 +1843,31 @@ function WardrobeStudio({
     });
   }, [canvasItems, items]);
 
-  const handleOpenPlannedWearHistory = useCallback((plannedEntry) => {
-    if (!plannedEntry) return;
-    setWearHistoryModalConfig({
-      mode: 'planned',
-      initialItemCodes: Array.isArray(plannedEntry.itemCodes) ? plannedEntry.itemCodes : [],
-      initialNote: [plannedEntry.title, plannedEntry.note].filter(Boolean).join(' · '),
-      plannedLookId: plannedEntry.id,
-      plannedLookTitle: plannedEntry.title || formatMonthDay(plannedEntry.targetDate),
-    });
-  }, []);
+  const handleOpenPlannedWearHistory = useCallback(
+    (plannedEntry) => {
+      if (!plannedEntry) return;
+      const existingLinked = wearHistory.find(
+        (h) => h && h.linkedPlannedId === plannedEntry.id
+      );
+      if (existingLinked) {
+        setWearHistoryModalConfig({
+          mode: 'edit',
+          initialEntry: existingLinked,
+          plannedLookId: plannedEntry.id,
+          plannedLookTitle: plannedEntry.title || formatMonthDay(plannedEntry.targetDate),
+        });
+        return;
+      }
+      setWearHistoryModalConfig({
+        mode: 'planned',
+        initialItemCodes: Array.isArray(plannedEntry.itemCodes) ? plannedEntry.itemCodes : [],
+        initialNote: [plannedEntry.title, plannedEntry.note].filter(Boolean).join(' · '),
+        plannedLookId: plannedEntry.id,
+        plannedLookTitle: plannedEntry.title || formatMonthDay(plannedEntry.targetDate),
+      });
+    },
+    [wearHistory]
+  );
 
   const handleOpenDailyWearHistory = useCallback((dailyEntry, validGarments = []) => {
     if (!dailyEntry) return;
@@ -1824,17 +1905,31 @@ function WardrobeStudio({
       if (wearHistoryModalConfig?.mode === 'edit' && wearHistoryModalConfig?.initialEntry?.id) {
         const targetId = wearHistoryModalConfig.initialEntry.id;
         const originalCreatedAt = wearHistoryModalConfig.initialEntry.createdAt;
+        const preservedLinkedId = wearHistoryModalConfig.initialEntry.linkedPlannedId || '';
         const updated = normalizeWearHistoryEntry({
           ...payload,
           id: targetId,
+          linkedPlannedId: preservedLinkedId,
           createdAt: originalCreatedAt,
         });
         if (updated) {
           setWearHistory((prev) => prev.map((h) => (h.id === targetId ? updated : h)));
-          notify('已更新該筆穿搭歷史紀錄');
+          if (options?.removePlannedLook && wearHistoryModalConfig?.plannedLookId) {
+            const removeId = wearHistoryModalConfig.plannedLookId;
+            setPlannedLooks((prev) => prev.filter((p) => p.id !== removeId));
+            notify(`已更新穿搭歷史（${updated.wornDate}），並由預訂裝束移除`);
+          } else {
+            notify('已更新該筆穿搭歷史紀錄');
+          }
         }
       } else {
-        const created = createWearHistoryEntry(payload);
+        const created = createWearHistoryEntry({
+          ...payload,
+          linkedPlannedId:
+            wearHistoryModalConfig?.mode === 'planned'
+              ? wearHistoryModalConfig.plannedLookId || ''
+              : '',
+        });
         if (created && created.itemCodes.length > 0) {
           setWearHistory((prev) => [created, ...prev]);
           if (
@@ -2481,103 +2576,10 @@ function WardrobeStudio({
     notify('已刪除該造型');
   };
 
-  // Save AI-synthesized unzipped flat-lay as OOTD cover image (auto-uploads to Supabase Storage if connected)
-  const handleSaveAsOotdCover = async ({ coverImage, targetOotdId, newOotdName, tempNote }) => {
-    let finalCover = coverImage;
-    if (isSupabaseConfigured) {
-      const up = await uploadDataUrlToSupabaseStorage(
-        coverImage,
-        'ootd-cover',
-        profileId
-      );
-      if (up.uploaded && up.url) finalCover = up.url;
-    }
-
-    if (targetOotdId) {
-      setSavedOotds((prev) =>
-        prev.map((o) => (o.id === targetOotdId ? { ...o, coverImage: finalCover } : o))
-      );
-      notify('已更新該 OOTD 的 AI 層次封面圖！');
-    } else {
-      const newOotd = {
-        id: `ootd-${Date.now()}`,
-        name: newOotdName,
-        tempNote,
-        note: autoOutfitNote
-          ? `${autoOutfitNote.reason} ${autoOutfitNote.tip || ''}`.trim()
-          : '由 AI 合成拉開拉鍊 29CM 雜誌平鋪層次封面。',
-        createdAt: new Date().toISOString().slice(0, 10),
-        items: canvasItems.map((ci) => ({ ...ci })),
-        coverImage: finalCover,
-      };
-      setSavedOotds((prev) => [newOotd, ...prev]);
-      notify(`已建立「${newOotdName}」並儲存 AI 封面圖至穿搭簿！`);
-    }
-  };
-
   const activeDetailItem = items.find((i) => i.id === activeDetailItemId) || null;
   const currentCanvasGarments = canvasItems
     .map((ci) => items.find((i) => i.id === ci.itemId))
     .filter(Boolean);
-
-  if (viewMode === 'catalog') {
-    return (
-      <>
-        <CatalogView
-          items={items}
-          activeTrip={activeTrip}
-          tripItems={tripItems}
-          ootdLogs={ootdLogs}
-          onBackToStudio={() => handleRequestClose('studio')}
-          onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
-          onNotify={notify}
-        />
-        {activeDetailItem && (
-          <ItemDetailModal
-            profileId={profileId}
-            item={activeDetailItem}
-            geminiApiKey={geminiApiKey}
-            geminiModel={geminiModel}
-            geminiLiteModel={geminiLiteModel}
-            geminiThinkingLevel={geminiThinkingLevel}
-            trips={trips}
-            tripItems={tripItems}
-            externalIsEditing={detailSubScreen === 'edit'}
-            onStartEdit={() => handleOpenDetailEdit(activeDetailItemId)}
-            onEndEdit={() => handleRequestClose()}
-            onAddTripItem={handleAddTripItem}
-            onUpdateTripItemStatus={handleUpdateTripItemStatus}
-            onRemoveTripItem={handleRemoveTripItem}
-            onOpenTravelCloset={() => handleSwitchTopView('trips')}
-            onClose={() => handleRequestClose()}
-            onSaveItem={handleSaveItem}
-            onPatchItem={handlePatchItem}
-            onDeleteItem={(id) => {
-              handleDeleteItem(id);
-              handleCloseMultiple(detailSubScreen === 'edit' ? 2 : 1);
-            }}
-            onAddToCanvas={(g) => {
-              handleAddToCanvas(g);
-              handleSwitchTopView('studio');
-            }}
-            onNotify={notify}
-          />
-        )}
-        {toast && (
-          <div
-            role="status"
-            className={`fixed bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border backdrop-blur-sm pointer-events-none select-none animate-editorial-in max-w-[92vw] text-center ${
-              toast.type === 'error'
-                ? 'bg-red-700/50 text-white border-red-900/50'
-                : 'bg-[#18181B]/50 text-white border-[#9A5B32]/50'
-            }`}
-          >
-            {toast.message}
-          </div>
-        )}
-      </>
-    );
-  }
 
   return (
     <div className="w-full h-[100dvh] flex flex-col bg-[#F6F5F2] text-[#18181B] overflow-hidden">
@@ -2593,7 +2595,6 @@ function WardrobeStudio({
         onOpenLookbook={() => handleOpenTopView('lookbook')}
         onOpenTravelCloset={() => handleOpenTopView('trips')}
         activeTrip={activeTrip}
-        onOpenCatalogView={() => handleOpenTopView('catalog')}
         onOpenSettings={() => handleOpenTopView('settings')}
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((v) => !v)}
@@ -2666,7 +2667,6 @@ function WardrobeStudio({
             isSmartCasual={isSmartCasual}
             onToggleSmartCasual={handleToggleSmartCasual}
             onOpenSaveOotd={() => handleOpenModal('saveOotd')}
-            onOpenAiComposite={() => handleOpenModal('aiComposite')}
             onSnapToProportion={handleSnapToProportion}
             onOpenItemDetail={(garment) => handleOpenModal('detail', garment.id)}
             weather={effectiveWeather}
@@ -2782,7 +2782,6 @@ function WardrobeStudio({
               isSmartCasual={isSmartCasual}
               onToggleSmartCasual={handleToggleSmartCasual}
               onOpenSaveOotd={() => handleOpenModal('saveOotd')}
-              onOpenAiComposite={() => handleOpenModal('aiComposite')}
               onSnapToProportion={handleSnapToProportion}
               onOpenItemDetail={(garment) => handleOpenModal('detail', garment.id)}
               weather={effectiveWeather}
@@ -2794,7 +2793,7 @@ function WardrobeStudio({
             />
           </div>
         )}
-        {mobileTab === 'ai' && (
+        {showMobileAiTab && mobileTab === 'ai' && (
           <div className="w-full h-full">
             <AiStylistPanel
               items={activeTrip ? activeTripGarments : items}
@@ -2835,6 +2834,7 @@ function WardrobeStudio({
         activeTab={mobileTab}
         onChangeTab={setMobileTab}
         canvasCount={canvasItems.length}
+        showAiTab={showMobileAiTab}
       />
 
       {/* Modals */}
@@ -2848,6 +2848,18 @@ function WardrobeStudio({
           geminiThinkingLevel={geminiThinkingLevel}
           onClose={() => handleRequestClose()}
           onAddItem={handleAddItem}
+          onNotify={notify}
+        />
+      )}
+
+      {viewMode === 'catalog' && (
+        <CatalogView
+          items={items}
+          activeTrip={activeTrip}
+          tripItems={tripItems}
+          ootdLogs={ootdLogs}
+          onBackToStudio={() => handleRequestClose('studio')}
+          onSelectItemDetail={(item) => handleOpenModal('detail', item.id)}
           onNotify={notify}
         />
       )}
@@ -2876,7 +2888,10 @@ function WardrobeStudio({
             handleDeleteItem(id);
             handleCloseMultiple(detailSubScreen === 'edit' ? 2 : 1);
           }}
-          onAddToCanvas={handleAddToCanvas}
+          onAddToCanvas={(g) => {
+            handleAddToCanvas(g);
+            if (viewMode === 'catalog') handleSwitchTopView('studio');
+          }}
           onNotify={notify}
           lastWornInfo={
             activeDetailItem
@@ -2892,7 +2907,6 @@ function WardrobeStudio({
       {showSettingsModal && (
         <SettingsModal
           itemCount={items.length}
-          photoCount={items.filter((i) => Boolean(i.mainImage)).length}
           profile={profile}
           profileName={profile.name}
           syncStatus={syncStatus}
@@ -2917,9 +2931,9 @@ function WardrobeStudio({
           onSaveAiConfig={handleSaveAiConfig}
           onUpdateFetchedGeminiModels={setFetchedGeminiModels}
           onOpenApiSettings={() => handleOpenModal('apiSettings')}
-          autoTrimmingAll={autoTrimmingAll}
-          onAutoTrimOldImages={handleAutoTrimOldImages}
-          onOpenBatchPaste={() => handleOpenModal('batchPaste')}
+          showMobileAiTab={showMobileAiTab}
+          onToggleShowMobileAiTab={handleToggleShowMobileAiTab}
+          onOpenCatalogView={() => handleSwitchTopView('catalog')}
           onExportJson={handleExportJson}
           onImportJsonFile={handleImportJsonFile}
           onNotify={notify}
@@ -2946,36 +2960,6 @@ function WardrobeStudio({
         />
       )}
 
-      {showBatchPasteModal && (
-        <BatchPasteWallModal
-          profileId={profileId}
-          items={items}
-          sortBy={wardrobeSortBy}
-          onChangeSortBy={setWardrobeSortBy}
-          onReorderItems={handleReorderItems}
-          geminiApiKey={geminiApiKey}
-          geminiModel={geminiModel}
-          geminiLiteModel={geminiLiteModel}
-          geminiThinkingLevel={geminiThinkingLevel}
-          onPatchItem={handlePatchItem}
-          onClose={() => handleRequestClose()}
-          onNotify={notify}
-        />
-      )}
-
-      {showAiCompositeModal && (
-        <AiCompositeModal
-          canvasGarments={currentCanvasGarments}
-          savedOotds={savedOotds}
-          weather={effectiveWeather}
-          geminiApiKey={geminiApiKey}
-          fetchedGeminiModels={fetchedGeminiModels}
-          onClose={() => handleRequestClose()}
-          onSaveAsOotdCover={handleSaveAsOotdCover}
-          onNotify={notify}
-        />
-      )}
-
       {showLookbookModal && (
         <LookbookTravelModal
           items={items}
@@ -2987,6 +2971,7 @@ function WardrobeStudio({
           plannedExpiryMode={plannedExpiryMode}
           onChangePlannedExpiryMode={handleChangePlannedExpiryMode}
           onCreatePlannedLook={handleCreatePlannedLook}
+          onUpdatePlannedLook={handleUpdatePlannedLook}
           onDeletePlannedLook={handleDeletePlannedLook}
           onPromotePlannedLook={handlePromotePlannedLook}
           onLoadPlannedLookToCanvas={handleLoadPlannedLookToCanvas}
@@ -3091,22 +3076,6 @@ function WardrobeStudio({
           plannedLookTitle={wearHistoryModalConfig.plannedLookTitle || ''}
           onSave={handleSaveWearHistoryModal}
           onClose={() => setWearHistoryModalConfig(null)}
-        />
-      )}
-
-      {showCloudSettingsModal && (
-        <CloudSettingsModal
-          activeProfile={profile}
-          items={items}
-          syncStatus={syncStatus}
-          lastSyncedAt={lastSyncedAt}
-          syncError={syncError}
-          syncProgressText={syncProgressText}
-          onForceUploadCloud={handleForceUploadCloud}
-          onForcePullCloud={handleForcePullCloud}
-          onLockNow={handleLockNowSafe}
-          onClose={() => handleRequestClose()}
-          onNotify={notify}
         />
       )}
 

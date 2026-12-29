@@ -199,7 +199,6 @@ export default function CanvasStudio({
   isSmartCasual = false,
   onToggleSmartCasual,
   onOpenSaveOotd,
-  onOpenAiComposite,
   onSnapToProportion,
   onOpenItemDetail,
   weather,
@@ -605,7 +604,7 @@ export default function CanvasStudio({
       {/* Studio Top Bar with 3-Mode Switcher + Smart Casual Style Toggle */}
       <div className="px-3 sm:px-4 py-2 bg-[#F6F5F2] border-b border-[#E2DFD7] flex flex-col gap-2 shrink-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex flex-wrap items-start justify-between gap-1.5 w-full md:w-auto pt-0.5">
+          <div className="flex flex-col gap-2 w-full md:w-auto pt-0.5 min-w-0">
             <div className="min-w-0">
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
@@ -627,14 +626,14 @@ export default function CanvasStudio({
               </p>
             </div>
 
-            {/* Mobile Top-Row Save OOTD, Save Planned Look, Log History & Trash Actions */}
-            <div className="flex md:hidden items-center gap-1 shrink-0 flex-wrap justify-end">
+            {/* Mobile Dedicated Action Row (Method A): 存入穿搭簿 — 預訂裝束 — 記入歷史 — Trash */}
+            <div className="flex md:hidden items-center gap-1.5 w-full min-w-0">
               <button
                 type="button"
                 onClick={onOpenSaveOotd}
                 disabled={canvasItems.length === 0}
                 title="一鍵將目前畫布穿搭存入穿搭簿"
-                className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[10.5px] font-semibold transition-colors whitespace-nowrap"
+                className="flex-1 min-w-0 h-8 px-1.5 inline-flex items-center justify-center gap-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold whitespace-nowrap transition-colors"
               >
                 <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
                 <span>存入穿搭簿</span>
@@ -645,11 +644,12 @@ export default function CanvasStudio({
                   type="button"
                   onClick={onOpenSavePlannedLook}
                   disabled={canvasItems.length === 0}
-                  title="存為預訂裝束（選擇目標日期與備註）"
-                  aria-label="存為預訂裝束"
-                  className="inline-flex items-center justify-center p-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] disabled:opacity-40 text-[#7C4421] transition-colors shrink-0"
+                  title="存為預訂裝束（選擇目標日期與 Memo）"
+                  aria-label="預訂裝束"
+                  className="flex-1 min-w-0 h-8 px-1.5 inline-flex items-center justify-center gap-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold whitespace-nowrap transition-colors"
                 >
-                  <CalendarDays className="w-3.5 h-3.5" />
+                  <CalendarDays className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                  <span>預訂裝束</span>
                 </button>
               )}
 
@@ -660,7 +660,7 @@ export default function CanvasStudio({
                   disabled={canvasItems.length === 0}
                   title="記入穿搭歷史（可選日期、天氣與備註）"
                   aria-label="記入歷史"
-                  className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#9A5B32] disabled:opacity-40 text-[#18181B] text-[10.5px] font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="flex-1 min-w-0 h-8 px-1.5 inline-flex items-center justify-center gap-1 bg-white border border-[#D8D4CB] hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold whitespace-nowrap transition-colors"
                 >
                   <History className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
                   <span>記入歷史</span>
@@ -676,7 +676,7 @@ export default function CanvasStudio({
                 disabled={canvasItems.length === 0}
                 aria-label="清空畫布"
                 title="清空畫布"
-                className="inline-flex items-center justify-center p-1.5 bg-white border border-[#E2DFD7] hover:border-red-400 hover:text-red-600 disabled:opacity-40 text-[#52525B] transition-colors shrink-0"
+                className="w-8 h-8 shrink-0 inline-flex items-center justify-center bg-white border border-[#D8D4CB] hover:border-red-400 hover:text-red-600 disabled:opacity-40 text-[#52525B] transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1460,19 +1460,9 @@ export default function CanvasStudio({
               {autoOutfitNote && isOutfitNoteOpen ? '✨ 收起點評 ▴' : '✨ 造型師點評 ▾'}
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={onOpenAiComposite}
-            disabled={canvasItems.length === 0}
-            title="將目前畫布單品送至 Gemini 圖像生成模型，合成外套拉鍊拉開一半的 29CM 雜誌層次平鋪效果圖"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-40 text-[#7C4421] hover:text-white border border-[#9A5B32]/45 text-xs font-semibold tracking-wide transition-all whitespace-nowrap"
-          >
-            <span>🪄 AI 合成拉開拉鍊層次效果圖</span>
-          </button>
         </div>
 
-        {/* Save OOTD & Clear Canvas (Desktop bottom bar; Mobile moved to top row) */}
+        {/* Save OOTD & Clear Canvas (Desktop bottom bar; Mobile moved to dedicated row below title) */}
         <div className="hidden md:flex items-center gap-1.5">
           <button
             type="button"
@@ -1490,11 +1480,11 @@ export default function CanvasStudio({
               type="button"
               onClick={onOpenSavePlannedLook}
               disabled={canvasItems.length === 0}
-              title="存為預訂裝束（選擇目標日期與備註）"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] hover:bg-[#F4EAE2] disabled:opacity-40 text-[#7C4421] text-xs font-medium transition-colors whitespace-nowrap"
+              title="存為預訂裝束（選擇目標日期與 Memo）"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
             >
               <CalendarDays className="w-3.5 h-3.5 text-[#9A5B32]" />
-              <span>存為預訂裝束</span>
+              <span>預訂裝束</span>
             </button>
           )}
 
@@ -1504,7 +1494,7 @@ export default function CanvasStudio({
               onClick={onOpenLogWearHistory}
               disabled={canvasItems.length === 0}
               title="將目前畫布單品記入穿搭歷史（可選日期、天氣與備註）"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#9A5B32] hover:text-[#9A5B32] disabled:opacity-40 text-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
             >
               <History className="w-3.5 h-3.5 text-[#9A5B32]" />
               <span>記入歷史</span>
