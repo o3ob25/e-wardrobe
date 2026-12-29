@@ -17,6 +17,7 @@ import ApiSettingsModal from './components/ApiSettingsModal';
 import TravelClosetPanel from './components/TravelClosetPanel';
 import CatalogView from './components/CatalogView';
 import PlannedLookFormModal from './components/PlannedLookFormModal';
+import WearHistoryFormModal from './components/WearHistoryFormModal';
 import {
   ensureItemsHaveCodes,
   findItemByCodeOrId,
@@ -36,6 +37,13 @@ import {
   removeAllExpiredPlannedLooks,
   formatMonthDay,
 } from './utils/plannedLooks';
+import {
+  normalizeWearHistoryEntry,
+  normalizeWearHistoryList,
+  createWearHistoryEntry,
+  buildLastWornMap,
+  formatWearHistoryWeatherSummary,
+} from './utils/wearHistory';
 import {
   parseStudioUrlParams,
   buildCanvasShareUrl,
@@ -350,6 +358,14 @@ function WardrobeStudio({
     const resolved = resolvePlannedLooksFromPayload(initialData.current);
     return pruneExpiredPlannedLooks(resolved, loadPlannedExpiryMode()).list;
   });
+  const [wearHistory, setWearHistory] = useState(() =>
+    normalizeWearHistoryList(initialData.current.wearHistory)
+  );
+  const [wearHistoryModalConfig, setWearHistoryModalConfig] = useState(null);
+  const lastWornMap = React.useMemo(
+    () => buildLastWornMap(wearHistory),
+    [wearHistory]
+  );
   const [legacyAiWornLibrary, setLegacyAiWornLibrary] = useState(() =>
     Array.isArray(initialData.current.aiWornLibrary)
       ? initialData.current.aiWornLibrary
@@ -482,6 +498,8 @@ function WardrobeStudio({
   const [lookbookInitialTab, setLookbookInitialTab] = useState(
     initialUrlParams?.view === 'lookbook' && initialUrlParams?.tab === 'planned'
       ? 'planned'
+      : initialUrlParams?.view === 'lookbook' && initialUrlParams?.tab === 'history'
+      ? 'history'
       : 'daily'
   );
   const [showTravelClosetModal, setShowTravelClosetModal] = useState(
@@ -522,6 +540,7 @@ function WardrobeStudio({
         trip_items: tripItems,
         ootd_logs: ootdLogs,
         plannedLooks,
+        wearHistory,
         aiWornLibrary: legacyAiWornLibrary,
         canvasItems,
         aiProvider,
@@ -557,6 +576,7 @@ function WardrobeStudio({
     tripItems,
     ootdLogs,
     plannedLooks,
+    wearHistory,
     legacyAiWornLibrary,
     canvasItems,
     aiProvider,
@@ -588,6 +608,7 @@ function WardrobeStudio({
     trip_items: tripItems,
     ootd_logs: ootdLogs,
     plannedLooks,
+    wearHistory,
     aiWornLibrary: legacyAiWornLibrary,
     canvasItems,
     aiProvider,
@@ -749,6 +770,9 @@ function WardrobeStudio({
           plannedExpiryModeRef.current
         );
         setPlannedLooks(pruned.list);
+      }
+      if (Array.isArray(cloudPayload.wearHistory)) {
+        setWearHistory(normalizeWearHistoryList(cloudPayload.wearHistory));
       }
       if (Array.isArray(cloudPayload.aiWornLibrary)) {
         setLegacyAiWornLibrary(cloudPayload.aiWornLibrary);
@@ -944,6 +968,7 @@ function WardrobeStudio({
     tripItems,
     ootdLogs,
     plannedLooks,
+    wearHistory,
     canvasItems,
     wardrobeSortBy,
     wardrobeSeasonMode,
@@ -1076,6 +1101,7 @@ function WardrobeStudio({
         trip_items: tripItems,
         ootd_logs: ootdLogs,
         plannedLooks,
+        wearHistory,
         aiWornLibrary: legacyAiWornLibrary,
         canvasItems,
         aiProvider,
@@ -1113,6 +1139,7 @@ function WardrobeStudio({
       setTripItems(restored.trip_items || []);
       setOotdLogs(restored.ootd_logs || []);
       setPlannedLooks(resolvePlannedLooksFromPayload(restored));
+      setWearHistory(normalizeWearHistoryList(restored.wearHistory));
       if (Array.isArray(restored.aiWornLibrary)) {
         setLegacyAiWornLibrary(restored.aiWornLibrary);
       }
@@ -1575,7 +1602,9 @@ function WardrobeStudio({
     if (v === 'trips') {
       setTravelInitialSubTab(tab === 'travel-ootd' ? 'travel-ootd' : 'checklist');
     } else if (v === 'lookbook') {
-      setLookbookInitialTab(tab === 'planned' ? 'planned' : 'daily');
+      setLookbookInitialTab(
+        tab === 'planned' ? 'planned' : tab === 'history' ? 'history' : 'daily'
+      );
     }
 
     const m = state?.modal || null;
@@ -1707,6 +1736,185 @@ function WardrobeStudio({
       setCanvasItems(layoutOutfitItemsOnCanvas(matched, canvasMode));
       setMobileTab('studio');
       notify(`已將預訂裝束（${matched.length} 件單品）載入畫布！`);
+    },
+    [items, canvasMode, notify]
+  );
+
+  // Sync Lookbook tab query param cleanly without pushing extra history entries
+  const handleChangeLookbookTab = useCallback(
+    (tabId) => {
+      const safeTab = tabId === 'planned' ? 'planned' : tabId === 'history' ? 'history' : 'daily';
+      setLookbookInitialTab(safeTab);
+      if (typeof window !== 'undefined' && window.history?.state?.view === 'lookbook') {
+        const nextUrl = getUrlWithView('lookbook', safeTab === 'daily' ? null : safeTab);
+        window.history.replaceState(
+          { ...window.history.state, view: 'lookbook', tab: safeTab },
+          '',
+          nextUrl
+        );
+      }
+    },
+    [getUrlWithView]
+  );
+
+  // Wear History (穿搭歷史) handlers — strictly derived from canvasItems & items (no TDZ reference)
+  const handleOpenCanvasWearHistory = useCallback(() => {
+    const seen = new Set();
+    const codes = [];
+    for (const ci of Array.isArray(canvasItems) ? canvasItems : []) {
+      const found = items.find((it) => it.id === ci.itemId);
+      const code = normalizeItemCode(found?.item_code) || found?.id || '';
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        codes.push(code);
+      }
+    }
+    if (codes.length === 0) return;
+    setWearHistoryModalConfig({
+      mode: 'canvas',
+      initialItemCodes: codes,
+      initialNote: '',
+    });
+  }, [canvasItems, items]);
+
+  const handleOpenPlannedWearHistory = useCallback((plannedEntry) => {
+    if (!plannedEntry) return;
+    setWearHistoryModalConfig({
+      mode: 'planned',
+      initialItemCodes: Array.isArray(plannedEntry.itemCodes) ? plannedEntry.itemCodes : [],
+      initialNote: [plannedEntry.title, plannedEntry.note].filter(Boolean).join(' · '),
+      plannedLookId: plannedEntry.id,
+      plannedLookTitle: plannedEntry.title || formatMonthDay(plannedEntry.targetDate),
+    });
+  }, []);
+
+  const handleOpenDailyWearHistory = useCallback((dailyEntry, validGarments = []) => {
+    if (!dailyEntry) return;
+    const codes =
+      Array.isArray(validGarments) && validGarments.length > 0
+        ? validGarments.map((g) => normalizeItemCode(g.item_code) || g.id).filter(Boolean)
+        : Array.isArray(dailyEntry.item_codes)
+        ? dailyEntry.item_codes
+        : [];
+    setWearHistoryModalConfig({
+      mode: 'daily',
+      initialItemCodes: codes,
+      initialNote: [dailyEntry.name, dailyEntry.note].filter(Boolean).join(' · '),
+    });
+  }, []);
+
+  const handleOpenBackfillWearHistory = useCallback(() => {
+    setWearHistoryModalConfig({
+      mode: 'backfill',
+      initialItemCodes: [],
+      initialNote: '',
+    });
+  }, []);
+
+  const handleOpenEditWearHistory = useCallback((historyEntry) => {
+    if (!historyEntry) return;
+    setWearHistoryModalConfig({
+      mode: 'edit',
+      initialEntry: historyEntry,
+    });
+  }, []);
+
+  const handleSaveWearHistoryModal = useCallback(
+    (payload, options = {}) => {
+      if (wearHistoryModalConfig?.mode === 'edit' && wearHistoryModalConfig?.initialEntry?.id) {
+        const targetId = wearHistoryModalConfig.initialEntry.id;
+        const originalCreatedAt = wearHistoryModalConfig.initialEntry.createdAt;
+        const updated = normalizeWearHistoryEntry({
+          ...payload,
+          id: targetId,
+          createdAt: originalCreatedAt,
+        });
+        if (updated) {
+          setWearHistory((prev) => prev.map((h) => (h.id === targetId ? updated : h)));
+          notify('已更新該筆穿搭歷史紀錄');
+        }
+      } else {
+        const created = createWearHistoryEntry(payload);
+        if (created && created.itemCodes.length > 0) {
+          setWearHistory((prev) => [created, ...prev]);
+          if (
+            wearHistoryModalConfig?.mode === 'planned' &&
+            options?.removePlannedLook &&
+            wearHistoryModalConfig?.plannedLookId
+          ) {
+            const removeId = wearHistoryModalConfig.plannedLookId;
+            setPlannedLooks((prev) => prev.filter((p) => p.id !== removeId));
+            notify(`已記入穿搭歷史（${created.wornDate}），並由預訂裝束移除`);
+          } else {
+            notify(`已記入穿搭歷史（${created.wornDate} · ${created.itemCodes.length} 件單品）`);
+          }
+        }
+      }
+      setWearHistoryModalConfig(null);
+    },
+    [wearHistoryModalConfig, notify]
+  );
+
+  const handleDeleteWearHistory = useCallback(
+    (historyId) => {
+      setWearHistory((prev) => prev.filter((h) => h.id !== historyId));
+      notify('已刪除該筆穿搭歷史');
+    },
+    [notify]
+  );
+
+  const handleSaveHistoryToDaily = useCallback(
+    (historyEntry) => {
+      if (!historyEntry) return;
+      const codes = Array.isArray(historyEntry.itemCodes) ? historyEntry.itemCodes : [];
+      const resolvedGarments = [];
+      for (const code of codes) {
+        const found = findItemByCodeOrId(items, code);
+        if (found && !resolvedGarments.some((g) => g.id === found.id)) {
+          resolvedGarments.push(found);
+        }
+      }
+      if (resolvedGarments.length === 0) {
+        notify('找不到有效單品，未能收藏至日常穿搭', 'error');
+        return;
+      }
+      const weatherSummary = formatWearHistoryWeatherSummary(historyEntry);
+      const newOotd = {
+        id: `ootd-${Date.now()}`,
+        trip_id: null,
+        name: `${formatMonthDay(historyEntry.wornDate)} 實穿造型`,
+        occasion: '',
+        tempNote: weatherSummary,
+        weatherNote: weatherSummary,
+        note: historyEntry.note || '',
+        canvasMode: 'flatlay',
+        item_codes: resolvedGarments
+          .map((g) => normalizeItemCode(g.item_code) || g.id)
+          .filter(Boolean),
+        createdAt: historyEntry.wornDate,
+        items: layoutOutfitItemsOnCanvas(resolvedGarments, 'flatlay'),
+      };
+      setSavedOotds((prev) => [newOotd, ...prev]);
+      notify('已收藏至「日常穿搭」（原歷史紀錄保留）');
+    },
+    [items, notify]
+  );
+
+  const handleLoadHistoryToCanvas = useCallback(
+    (historyEntry) => {
+      const codes = Array.isArray(historyEntry?.itemCodes) ? historyEntry.itemCodes : [];
+      const matched = [];
+      for (const code of codes) {
+        const found = findItemByCodeOrId(items, code);
+        if (found && !matched.some((g) => g.id === found.id)) matched.push(found);
+      }
+      if (!matched.length) {
+        notify('找不到對應的單品，無法載入畫布', 'error');
+        return;
+      }
+      setCanvasItems(layoutOutfitItemsOnCanvas(matched, canvasMode));
+      setMobileTab('studio');
+      notify(`已將歷史穿搭（${matched.length} 件單品）載入畫布！`);
     },
     [items, canvasMode, notify]
   );
@@ -2412,6 +2620,7 @@ function WardrobeStudio({
             activeTrip={activeTrip}
             tripItems={tripItems}
             tripUsageMap={activeTripUsageMap}
+            lastWornMap={lastWornMap}
             onOpenTravelCloset={() => handleOpenTopView('trips')}
             onUnlockTripMode={() => {
               setActiveTripId(null);
@@ -2465,6 +2674,7 @@ function WardrobeStudio({
             onCopyOutfitList={handleCopyOutfitList}
             onCopyShareUrl={handleCopyShareUrl}
             onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
+            onOpenLogWearHistory={handleOpenCanvasWearHistory}
             allowCanvasDrop={wardrobeSortBy !== 'custom'}
             onDropItemToCanvas={(garment, dropCoords) =>
               handleAddToCanvas(garment, dropCoords)
@@ -2530,6 +2740,7 @@ function WardrobeStudio({
               activeTrip={activeTrip}
               tripItems={tripItems}
               tripUsageMap={activeTripUsageMap}
+              lastWornMap={lastWornMap}
               onOpenTravelCloset={() => handleOpenTopView('trips')}
               onUnlockTripMode={() => {
                 setActiveTripId(null);
@@ -2578,7 +2789,8 @@ function WardrobeStudio({
               activeTrip={activeTrip}
               onCopyOutfitList={handleCopyOutfitList}
               onCopyShareUrl={handleCopyShareUrl}
-            onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
+              onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
+              onOpenLogWearHistory={handleOpenCanvasWearHistory}
             />
           </div>
         )}
@@ -2666,6 +2878,14 @@ function WardrobeStudio({
           }}
           onAddToCanvas={handleAddToCanvas}
           onNotify={notify}
+          lastWornInfo={
+            activeDetailItem
+              ? lastWornMap[
+                  normalizeItemCode(activeDetailItem.item_code) ||
+                    String(activeDetailItem.item_code || '').trim().toUpperCase()
+                ] || null
+              : null
+          }
         />
       )}
 
@@ -2763,6 +2983,7 @@ function WardrobeStudio({
           trips={trips}
           ootdLogs={ootdLogs}
           plannedLooks={plannedLooks}
+          wearHistory={wearHistory}
           plannedExpiryMode={plannedExpiryMode}
           onChangePlannedExpiryMode={handleChangePlannedExpiryMode}
           onCreatePlannedLook={handleCreatePlannedLook}
@@ -2771,6 +2992,14 @@ function WardrobeStudio({
           onLoadPlannedLookToCanvas={handleLoadPlannedLookToCanvas}
           onAutoPrunePlannedLooks={handleAutoPrunePlannedLooks}
           onClearExpiredPlannedLooks={handleClearExpiredPlannedLooks}
+          onOpenNewWearHistory={handleOpenBackfillWearHistory}
+          onOpenEditWearHistory={handleOpenEditWearHistory}
+          onDeleteWearHistory={handleDeleteWearHistory}
+          onLoadHistoryToCanvas={handleLoadHistoryToCanvas}
+          onSaveHistoryToDaily={handleSaveHistoryToDaily}
+          onLogPlannedToHistory={handleOpenPlannedWearHistory}
+          onLogDailyToHistory={handleOpenDailyWearHistory}
+          onChangeActiveTab={handleChangeLookbookTab}
           initialTab={lookbookInitialTab}
           weather={effectiveWeather}
           onClose={() => handleRequestClose('studio')}
@@ -2848,6 +3077,20 @@ function WardrobeStudio({
             handleRequestClose();
           }}
           onClose={() => handleRequestClose()}
+        />
+      )}
+
+      {wearHistoryModalConfig && (
+        <WearHistoryFormModal
+          mode={wearHistoryModalConfig.mode}
+          items={items}
+          weather={effectiveWeather}
+          initialEntry={wearHistoryModalConfig.initialEntry || null}
+          initialItemCodes={wearHistoryModalConfig.initialItemCodes || []}
+          initialNote={wearHistoryModalConfig.initialNote || ''}
+          plannedLookTitle={wearHistoryModalConfig.plannedLookTitle || ''}
+          onSave={handleSaveWearHistoryModal}
+          onClose={() => setWearHistoryModalConfig(null)}
         />
       )}
 

@@ -116,7 +116,19 @@ export function inferDefaultThickness(item) {
   const sub = item.sub_category || '';
   const cat = item.category || '';
 
-  if (cat === '鞋履' || sub === '耳機／數碼裝備' || sub === '眼鏡／太陽眼鏡' || sub === '首飾／其他配飾') {
+  if (
+    cat === '鞋履' ||
+    sub === '耳機／數碼裝備' ||
+    sub === '眼鏡／太陽眼鏡' ||
+    sub === '首飾／其他配飾' ||
+    sub === '皮帶'
+  ) {
+    return '';
+  }
+
+  if (sub === '襪款') {
+    if (/厚|羊毛|毛巾底|重磅|wool|thick|heavy/i.test(text)) return '厚';
+    if (/薄|船襪|隱形襪|透氣|thin/i.test(text)) return '薄';
     return '';
   }
 

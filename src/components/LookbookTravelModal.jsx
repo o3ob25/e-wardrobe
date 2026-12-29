@@ -10,6 +10,11 @@ import {
   BookmarkCheck,
   CalendarDays,
   Clock,
+  Search,
+  Copy,
+  Edit3,
+  History,
+  CloudSun,
 } from 'lucide-react';
 import { findItemByCodeOrId, normalizeItemCode } from '../utils/itemMeta';
 import {
@@ -18,6 +23,12 @@ import {
   sortPlannedLooks,
   countExpiredPlannedLooks,
 } from '../utils/plannedLooks';
+import {
+  normalizeWearHistoryList,
+  groupWearHistoryByDate,
+  formatWearHistoryWeatherSummary,
+  formatWearHistoryPlainText,
+} from '../utils/wearHistory';
 import GarmentIllustration from './GarmentIllustration';
 import LookbookCard from './LookbookCard';
 import PlannedLookFormModal from './PlannedLookFormModal';
@@ -63,6 +74,7 @@ function PlannedLookCard({
   items = [],
   onPromoteToDaily,
   onLoadToCanvas,
+  onLogToHistory,
   onDelete,
 }) {
   const resolvedSlots = useMemo(() => {
@@ -180,7 +192,7 @@ function PlannedLookCard({
           </div>
         </div>
 
-        {/* 3 Action Buttons: 轉存日常穿搭 / 載入畫布 / 刪除 */}
+        {/* Action Buttons: 轉存日常穿搭 / 記入歷史 / 載入畫布 / 刪除 */}
         <div className="pt-2 border-t border-[#F0EDE6] space-y-1.5">
           <button
             type="button"
@@ -193,11 +205,23 @@ function PlannedLookCard({
           </button>
 
           <div className="flex items-center gap-1.5">
+            {onLogToHistory && (
+              <button
+                type="button"
+                disabled={validGarments.length === 0}
+                onClick={() => onLogToHistory?.(entry)}
+                title="記入穿搭歷史（可選是否移走此預訂裝束）"
+                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#9A5B32]/40 hover:border-[#9A5B32] text-[#7C4421] text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <History className="w-3.5 h-3.5 shrink-0" />
+                <span>記入歷史</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={validGarments.length === 0}
               onClick={() => onLoadToCanvas?.(entry)}
-              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-semibold transition-colors whitespace-nowrap"
             >
               <span>載入畫布</span>
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -206,10 +230,10 @@ function PlannedLookCard({
               type="button"
               onClick={() => onDelete?.(entry.id)}
               title="刪除此預訂裝束"
-              className="inline-flex items-center justify-center gap-1 py-1.5 px-2.5 bg-white hover:bg-red-50 text-[#71717A] hover:text-red-600 border border-[#E2DFD7] hover:border-red-300 text-xs font-medium transition-colors"
+              className="inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-white hover:bg-red-50 text-[#71717A] hover:text-red-600 border border-[#E2DFD7] hover:border-red-300 text-xs font-medium transition-colors whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>刪除</span>
+              <span className="sr-only sm:not-sr-only">刪除</span>
             </button>
           </div>
         </div>
@@ -224,6 +248,7 @@ export default function LookbookTravelModal({
   trips = [],
   ootdLogs = [],
   plannedLooks = [],
+  wearHistory = [],
   plannedExpiryMode = '3',
   onChangePlannedExpiryMode,
   onCreatePlannedLook,
@@ -232,6 +257,14 @@ export default function LookbookTravelModal({
   onLoadPlannedLookToCanvas,
   onAutoPrunePlannedLooks,
   onClearExpiredPlannedLooks,
+  onOpenNewWearHistory,
+  onOpenEditWearHistory,
+  onDeleteWearHistory,
+  onLoadHistoryToCanvas,
+  onSaveHistoryToDaily,
+  onLogPlannedToHistory,
+  onLogDailyToHistory,
+  onChangeActiveTab,
   initialTab = 'daily',
   weather = null,
   onClose,
@@ -245,15 +278,21 @@ export default function LookbookTravelModal({
   onNotify,
 }) {
   const [filterTab, setFilterTab] = useState(
-    initialTab === 'planned' ? 'planned' : 'daily'
-  ); // 'daily' | 'planned'
+    initialTab === 'planned' ? 'planned' : initialTab === 'history' ? 'history' : 'daily'
+  ); // 'daily' | 'planned' | 'history'
   const [showAddPlannedModal, setShowAddPlannedModal] = useState(false);
+  const [historySearchQuery, setHistorySearchQuery] = useState('');
 
   useEffect(() => {
-    if (initialTab === 'planned' || initialTab === 'daily') {
+    if (initialTab === 'planned' || initialTab === 'daily' || initialTab === 'history') {
       setFilterTab(initialTab);
     }
   }, [initialTab]);
+
+  const handleSelectTab = (tabId) => {
+    setFilterTab(tabId);
+    onChangeActiveTab?.(tabId);
+  };
 
   // Auto-prune expired planned looks whenever entering 預訂裝束 tab (unless manual mode)
   useEffect(() => {
@@ -344,6 +383,35 @@ export default function LookbookTravelModal({
     [sortedPlannedLooks]
   );
 
+  const normalizedHistory = useMemo(
+    () => normalizeWearHistoryList(wearHistory),
+    [wearHistory]
+  );
+
+  const filteredHistory = useMemo(() => {
+    const q = historySearchQuery.trim().toLowerCase();
+    if (!q) return normalizedHistory;
+    return normalizedHistory.filter((entry) => {
+      if (!entry) return false;
+      const metaHay = `${entry.wornDate || ''} ${entry.weatherText || ''} ${entry.note || ''}`.toLowerCase();
+      if (metaHay.includes(q)) return true;
+      for (const code of Array.isArray(entry.itemCodes) ? entry.itemCodes : []) {
+        if (String(code || '').toLowerCase().includes(q)) return true;
+        const g = findItemByCodeOrId(items, code);
+        if (g) {
+          const itemHay = `${g.item_code || ''} ${g.brand || ''} ${g.name || ''} ${g.category || ''} ${g.sub_category || ''}`.toLowerCase();
+          if (itemHay.includes(q)) return true;
+        }
+      }
+      return false;
+    });
+  }, [normalizedHistory, historySearchQuery, items]);
+
+  const historyGroups = useMemo(
+    () => groupWearHistoryByDate(filteredHistory),
+    [filteredHistory]
+  );
+
   const handleApplyToCanvas = (entry) => {
     onLoadOotdToCanvas?.({
       ...entry.raw,
@@ -419,10 +487,15 @@ export default function LookbookTravelModal({
     onClose?.();
   };
 
+  const handleLoadHistory = (entry) => {
+    onLoadHistoryToCanvas?.(entry);
+    onClose?.();
+  };
+
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto overflow-x-hidden"
     >
       <div
         role="dialog"
@@ -437,8 +510,8 @@ export default function LookbookTravelModal({
             {/* Row 1 on mobile / Left Title Block on desktop */}
             <div className="flex items-start justify-between gap-3 w-full md:w-auto min-w-0">
               <div className="min-w-0">
-                <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32]">
-                  OOTD LOOKBOOK // 日常穿搭 · 預訂裝束
+                <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32]">
+                  OOTD LOOKBOOK // 日常穿搭 · 預訂裝束 · 穿搭歷史
                 </p>
                 <h3 className="text-base font-bold text-[#18181B]">穿搭簿</h3>
                 <p className="text-[11px] text-[#71717A] leading-tight mt-0.5">
@@ -456,17 +529,18 @@ export default function LookbookTravelModal({
               </button>
             </div>
 
-            {/* 2 Filter Tabs: 日常穿搭 -> 預訂裝束 */}
-            <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5 w-full md:w-auto shrink-0">
+            {/* 3 Filter Tabs: 日常穿搭 -> 預訂裝束 -> 穿搭歷史 */}
+            <div className="inline-flex border border-[#E2DFD7] bg-[#F6F5F2] p-0.5 w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar whitespace-nowrap">
               {[
                 { id: 'daily', label: '日常穿搭', count: dailyEntries.length },
                 { id: 'planned', label: '預訂裝束', count: sortedPlannedLooks.length },
+                { id: 'history', label: '穿搭歷史', count: normalizedHistory.length },
               ].map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setFilterTab(tab.id)}
-                  className={`flex-1 md:flex-initial px-3 sm:px-4 py-1 text-xs font-semibold transition-colors whitespace-nowrap text-center ${
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`flex-1 md:flex-initial shrink-0 px-3 sm:px-3.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap text-center ${
                     filterTab === tab.id
                       ? tab.id === 'planned'
                         ? 'bg-[#9A5B32] text-white'
@@ -505,7 +579,7 @@ export default function LookbookTravelModal({
           </div>
 
           {/* Independently Scrollable Content Body */}
-          <div className="flex-1 overflow-y-scroll [scrollbar-gutter:stable] p-4 sm:p-6 min-h-0">
+          <div className="flex-1 overflow-y-scroll overflow-x-hidden [scrollbar-gutter:stable] touch-pan-y overscroll-contain p-4 sm:p-6 min-h-0">
             {filterTab === 'daily' ? (
               dailyEntries.length === 0 ? (
                 <div className="py-14 px-6 text-center bg-white border border-dashed border-[#D8D4CB] space-y-3">
@@ -539,12 +613,13 @@ export default function LookbookTravelModal({
                       onUpdateEntry={handleUpdateEntry}
                       onDeleteEntry={handleDeleteEntry}
                       onAddToTripDay={handleAddToTripDay}
+                      onLogToHistory={onLogDailyToHistory}
                       onCopyText={onCopyText}
                     />
                   ))}
                 </div>
               )
-            ) : (
+            ) : filterTab === 'planned' ? (
               /* Tab 2: 預訂裝束 */
               <div className="space-y-4">
                 {/* Planned Looks Control Bar */}
@@ -628,8 +703,249 @@ export default function LookbookTravelModal({
                         items={items}
                         onPromoteToDaily={onPromotePlannedLook}
                         onLoadToCanvas={handleLoadPlanned}
+                        onLogToHistory={onLogPlannedToHistory}
                         onDelete={onDeletePlannedLook}
                       />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Tab 3: 穿搭歷史 (Chrome History Style) */
+              <div className="space-y-4">
+                {/* Search + Backfill Toolbar */}
+                <div className="bg-white border border-[#E2DFD7] px-3 sm:px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={historySearchQuery}
+                      onChange={(e) => setHistorySearchQuery(e.target.value)}
+                      placeholder="搜尋備註（人名／場合）、單品短 ID（如 OUT-003）或名稱..."
+                      className="w-full min-w-0 max-w-full pl-8 pr-7 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none text-xs"
+                    />
+                    {historySearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setHistorySearchQuery('')}
+                        aria-label="清除搜尋"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#18181B]"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenNewWearHistory?.()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>補記歷史</span>
+                  </button>
+                </div>
+
+                {normalizedHistory.length === 0 ? (
+                  <div className="py-14 px-6 text-center bg-white border border-dashed border-[#D8D4CB] space-y-3">
+                    <History className="w-7 h-7 text-[#9A5B32] mx-auto opacity-80" />
+                    <div>
+                      <p className="text-sm font-bold text-[#18181B] mb-1">
+                        尚未有任何穿搭歷史
+                      </p>
+                      <p className="text-xs text-[#71717A] max-w-md mx-auto">
+                        你可以在主畫布、預訂裝束或日常穿搭卡片點擊「記入歷史」，或點擊上方「＋ 補記歷史」記錄過往日期的實穿單品（只存短 ID，縮圖即時由衣櫃讀取）。
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenNewWearHistory?.()}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] text-white text-xs font-semibold transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>補記第一筆歷史</span>
+                    </button>
+                  </div>
+                ) : historyGroups.length === 0 ? (
+                  <div className="py-12 px-6 text-center bg-white border border-dashed border-[#D8D4CB] space-y-2.5">
+                    <p className="text-xs text-[#52525B]">
+                      找不到符合「<span className="font-semibold text-[#18181B]">{historySearchQuery}</span>」的穿搭歷史。
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setHistorySearchQuery('')}
+                      className="px-3 py-1 bg-[#18181B] text-white text-xs font-medium"
+                    >
+                      清除搜尋
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {historyGroups.map((group) => (
+                      <section key={group.wornDate} className="space-y-2.5">
+                        {/* Chrome History style Date Group Header */}
+                        <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#D8D4CB]">
+                          <div className="flex items-baseline gap-2 min-w-0">
+                            <h4 className="text-sm font-bold text-[#18181B] truncate">
+                              {group.headerLabel}
+                            </h4>
+                            <span className="font-mono text-[10.5px] text-[#71717A] tabular-nums shrink-0">
+                              {group.subLabel}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] text-[#71717A] tabular-nums shrink-0">
+                            {group.entries.length} 筆
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {group.entries.map((entry) => {
+                            const weatherSummary = formatWearHistoryWeatherSummary(entry);
+                            const codes = Array.isArray(entry.itemCodes) ? entry.itemCodes : [];
+                            const resolvedList = codes.map((code) => ({
+                              code,
+                              garment: findItemByCodeOrId(items, code) || null,
+                            }));
+                            const validCount = resolvedList.filter((r) => Boolean(r.garment)).length;
+
+                            return (
+                              <article
+                                key={entry.id}
+                                className="bg-white border border-[#E2DFD7] hover:border-[#18181B] transition-colors p-3 sm:p-3.5 space-y-2.5 min-w-0 overflow-hidden"
+                              >
+                                {/* Meta Row */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                    <span className="font-mono text-[10.5px] font-semibold text-[#18181B] tabular-nums">
+                                      {entry.wornDate}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] font-mono text-[10px] text-[#52525B] tabular-nums">
+                                      {codes.length} 件
+                                    </span>
+                                    {weatherSummary && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FAF9F6] border border-[#E2DFD7] text-[10.5px] text-[#52525B] max-w-full">
+                                        <CloudSun className="w-3 h-3 text-[#9A5B32] shrink-0" />
+                                        <span className="truncate">{weatherSummary}</span>
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onCopyText?.(
+                                        formatWearHistoryPlainText(entry, items),
+                                        '已複製該筆穿搭歷史文字（含日期、天氣、短 ID 與備註）'
+                                      )
+                                    }
+                                    title="複製此筆歷史文字（方便貼俾其他 AI）"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FAF9F6] hover:bg-[#EFECE5] border border-[#E2DFD7] text-[10.5px] font-medium text-[#52525B] hover:text-[#18181B] transition-colors whitespace-nowrap shrink-0"
+                                  >
+                                    <Copy className="w-3 h-3 text-[#9A5B32]" />
+                                    <span>複製文字</span>
+                                  </button>
+                                </div>
+
+                                {/* Optional Note */}
+                                {entry.note && (
+                                  <p className="text-xs text-[#18181B] bg-[#FAF9F6] border-l-2 border-[#9A5B32]/55 px-2.5 py-1.5 leading-relaxed break-words">
+                                    {entry.note}
+                                  </p>
+                                )}
+
+                                {/* Mini Thumbnails + Short IDs (live lookup from wardrobe items) */}
+                                <div className="flex flex-wrap gap-2 min-w-0">
+                                  {resolvedList.map(({ code, garment }) => (
+                                    <div
+                                      key={code}
+                                      title={`${code}｜${
+                                        garment
+                                          ? `${garment.brand?.trim() ? `${garment.brand.trim()} ` : ''}${garment.name}`
+                                          : '原單品已從衣櫃移除'
+                                      }`}
+                                      className="flex flex-col items-center w-[54px] shrink-0"
+                                    >
+                                      <div
+                                        className={`w-11 h-11 rounded flex items-center justify-center p-1 overflow-hidden ${
+                                          garment
+                                            ? 'bg-white border border-[#E2DFD7]'
+                                            : 'bg-[#ECEAE4] border border-dashed border-[#C8C3B8]'
+                                        }`}
+                                      >
+                                        {garment?.mainImage ? (
+                                          <img
+                                            src={garment.mainImage}
+                                            alt={garment.name}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="max-w-full max-h-full object-contain"
+                                          />
+                                        ) : garment ? (
+                                          <GarmentIllustration
+                                            item={garment}
+                                            className="w-full h-full"
+                                          />
+                                        ) : (
+                                          <span className="text-[9px] font-medium text-[#71717A] select-none">
+                                            已刪
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span
+                                        className={`mt-1 font-mono text-[9.5px] leading-none tracking-tight truncate max-w-full ${
+                                          garment
+                                            ? 'font-semibold text-[#18181B]'
+                                            : 'font-medium text-[#71717A]'
+                                        }`}
+                                      >
+                                        {code}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                {/* Actions */}
+                                <div className="pt-2 border-t border-[#F0EDE6] flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={validCount === 0}
+                                    onClick={() => handleLoadHistory(entry)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                                  >
+                                    <span>載入畫布</span>
+                                    <ArrowUpRight className="w-3 h-3 shrink-0" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={validCount === 0}
+                                    onClick={() => onSaveHistoryToDaily?.(entry)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-40 border border-[#9A5B32]/40 text-[#7C4421] hover:text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                                  >
+                                    <BookmarkCheck className="w-3 h-3 shrink-0" />
+                                    <span>收藏至日常穿搭</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenEditWearHistory?.(entry)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-[#F6F5F2] border border-[#E2DFD7] hover:border-[#18181B] text-[#52525B] hover:text-[#18181B] text-[11px] font-medium transition-colors whitespace-nowrap"
+                                  >
+                                    <Edit3 className="w-3 h-3 shrink-0" />
+                                    <span>編輯</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteWearHistory?.(entry.id)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-red-50 border border-[#E2DFD7] hover:border-red-300 text-[#71717A] hover:text-red-600 text-[11px] font-medium transition-colors whitespace-nowrap"
+                                  >
+                                    <Trash2 className="w-3 h-3 shrink-0" />
+                                    <span>刪除</span>
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </section>
                     ))}
                   </div>
                 )}

@@ -9,6 +9,7 @@ import {
   Edit3,
   Check,
   CalendarPlus,
+  History,
 } from 'lucide-react';
 import { findItemByCodeOrId, normalizeItemCode } from '../utils/itemMeta';
 import {
@@ -34,6 +35,7 @@ export default function LookbookCard({
   onUpdateEntry,
   onDeleteEntry,
   onAddToTripDay,
+  onLogToHistory,
   onCopyText,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -404,6 +406,18 @@ export default function LookbookCard({
               <Link2 className="w-3 h-3 text-[#9A5B32]" />
               <span>分享連結</span>
             </button>
+            {!entry.isTrip && onLogToHistory && (
+              <button
+                type="button"
+                disabled={validGarments.length === 0}
+                onClick={() => onLogToHistory(entry, validGarments)}
+                title="記入穿搭歷史（保留此日常穿搭卡片）"
+                className="inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] hover:border-[#9A5B32] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#52525B] hover:text-[#7C4421]"
+              >
+                <History className="w-3 h-3 text-[#9A5B32]" />
+                <span>記入歷史</span>
+              </button>
+            )}
             {!entry.isTrip && trips.length > 0 && onAddToTripDay && (
               <button
                 type="button"

@@ -25,7 +25,7 @@ export function urlParamToCanvasMode(param = '') {
 export const VALID_STUDIO_VIEWS = ['catalog', 'trips', 'lookbook', 'settings'];
 
 /**
- * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, optional `&tab=...`, `?canvas=OUT-001,TOP-002&mode=ig`.
+ * Parses URL search parameters for `?view=catalog|trips|lookbook|settings`, optional `&tab=daily|planned|history|travel-ootd`, `?canvas=OUT-001,TOP-002&mode=ig`.
  * Legacy `?view=lookbook&tab=travel` automatically redirects to Travel Closet's Travel OOTD tab.
  */
 export function parseStudioUrlParams(searchString = '') {

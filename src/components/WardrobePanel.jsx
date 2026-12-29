@@ -11,6 +11,7 @@ import {
   Lock,
   Unlock,
   Luggage,
+  Clock,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
@@ -53,6 +54,7 @@ export default function WardrobePanel({
   activeTrip = null,
   tripItems = [],
   tripUsageMap = {},
+  lastWornMap = {},
   onOpenTravelCloset,
   onUnlockTripMode,
   onReorderItems,
@@ -545,6 +547,7 @@ export default function WardrobePanel({
               const binId = getItemWardrobeBin(item);
               const binMeta = getWardrobeBinMeta(binId);
               const itemCode = normalizeItemCode(item.item_code) || item.item_code || '';
+              const lastWorn = itemCode ? lastWornMap?.[itemCode] || null : null;
               const isReserved = hasItemReservedMarker(item);
               const tripItemEntry = activeTrip && itemCode ? activeTripItemByCode[itemCode] : null;
               const packingMeta = tripItemEntry
@@ -716,6 +719,15 @@ export default function WardrobePanel({
                           </span>
                         )}
                       </div>
+                      {lastWorn && (
+                        <p
+                          title={`上次着過：${lastWorn.detailLabel}`}
+                          className="mt-1 inline-flex items-center gap-1 text-[9.5px] text-[#71717A] font-mono tabular-nums max-w-full"
+                        >
+                          <Clock className="w-2.5 h-2.5 text-[#9A5B32]/80 shrink-0" />
+                          <span className="truncate">{lastWorn.cardLabel}</span>
+                        </p>
+                      )}
                       {activeTrip && packingMeta && (
                         <div className="mt-1.5 flex items-center gap-1 flex-wrap">
                           <span

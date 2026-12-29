@@ -19,6 +19,7 @@ import {
   Link2,
   Lock,
   CalendarDays,
+  History,
 } from 'lucide-react';
 import GarmentIllustration from './GarmentIllustration';
 import {
@@ -206,6 +207,7 @@ export default function CanvasStudio({
   onCopyOutfitList,
   onCopyShareUrl,
   onOpenSavePlannedLook,
+  onOpenLogWearHistory,
   allowCanvasDrop = false,
   onDropItemToCanvas,
 }) {
@@ -603,7 +605,7 @@ export default function CanvasStudio({
       {/* Studio Top Bar with 3-Mode Switcher + Smart Casual Style Toggle */}
       <div className="px-3 sm:px-4 py-2 bg-[#F6F5F2] border-b border-[#E2DFD7] flex flex-col gap-2 shrink-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-start justify-between gap-2 w-full md:w-auto pt-0.5">
+          <div className="flex flex-wrap items-start justify-between gap-1.5 w-full md:w-auto pt-0.5">
             <div className="min-w-0">
               <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#71717A]">
                 02 // 穿搭畫布工作室
@@ -625,14 +627,14 @@ export default function CanvasStudio({
               </p>
             </div>
 
-            {/* Mobile Top-Row Save OOTD, Save Planned Look & Trash Actions (easy one-handed access) */}
-            <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            {/* Mobile Top-Row Save OOTD, Save Planned Look, Log History & Trash Actions */}
+            <div className="flex md:hidden items-center gap-1 shrink-0 flex-wrap justify-end">
               <button
                 type="button"
                 onClick={onOpenSaveOotd}
                 disabled={canvasItems.length === 0}
                 title="一鍵將目前畫布穿搭存入穿搭簿"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#18181B] disabled:opacity-40 text-[#18181B] text-[10.5px] font-semibold transition-colors whitespace-nowrap"
               >
                 <BookmarkPlus className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
                 <span>存入穿搭簿</span>
@@ -648,6 +650,20 @@ export default function CanvasStudio({
                   className="inline-flex items-center justify-center p-1.5 bg-[#FAF9F6] border border-[#9A5B32]/40 hover:border-[#9A5B32] disabled:opacity-40 text-[#7C4421] transition-colors shrink-0"
                 >
                   <CalendarDays className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {onOpenLogWearHistory && (
+                <button
+                  type="button"
+                  onClick={onOpenLogWearHistory}
+                  disabled={canvasItems.length === 0}
+                  title="記入穿搭歷史（可選日期、天氣與備註）"
+                  aria-label="記入歷史"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#9A5B32] disabled:opacity-40 text-[#18181B] text-[10.5px] font-semibold transition-colors whitespace-nowrap shrink-0"
+                >
+                  <History className="w-3.5 h-3.5 text-[#9A5B32] shrink-0" />
+                  <span>記入歷史</span>
                 </button>
               )}
 
@@ -1479,6 +1495,19 @@ export default function CanvasStudio({
             >
               <CalendarDays className="w-3.5 h-3.5 text-[#9A5B32]" />
               <span>存為預訂裝束</span>
+            </button>
+          )}
+
+          {onOpenLogWearHistory && (
+            <button
+              type="button"
+              onClick={onOpenLogWearHistory}
+              disabled={canvasItems.length === 0}
+              title="將目前畫布單品記入穿搭歷史（可選日期、天氣與備註）"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#18181B]/25 hover:border-[#9A5B32] hover:text-[#9A5B32] disabled:opacity-40 text-[#18181B] text-xs font-medium transition-colors whitespace-nowrap"
+            >
+              <History className="w-3.5 h-3.5 text-[#9A5B32]" />
+              <span>記入歷史</span>
             </button>
           )}
 

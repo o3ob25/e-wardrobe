@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Check, Search, CalendarDays } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
+import { getSubCategoriesForMain } from '../utils/taxonomy';
 import { findItemByCodeOrId, normalizeItemCode } from '../utils/itemMeta';
 import { getLocalDateStr } from '../utils/plannedLooks';
 import GarmentIllustration from './GarmentIllustration';
@@ -25,6 +26,12 @@ export default function PlannedLookFormModal({
   const [showPicker, setShowPicker] = useState(!fromCanvas);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCat, setActiveCat] = useState('全部');
+  const [activeSubCat, setActiveSubCat] = useState('全部');
+
+  const subCatOptions = useMemo(
+    () => (activeCat === '全部' ? [] : getSubCategoriesForMain(activeCat)),
+    [activeCat]
+  );
 
   const weatherPlaceholder =
     weather?.temp !== undefined
@@ -43,11 +50,14 @@ export default function PlannedLookFormModal({
     return (Array.isArray(items) ? items : []).filter((item) => {
       if (!item) return false;
       if (activeCat !== '全部' && item.category !== activeCat) return false;
+      if (activeCat !== '全部' && activeSubCat !== '全部' && item.sub_category !== activeSubCat) {
+        return false;
+      }
       if (!q) return true;
-      const hay = `${item.item_code || ''} ${item.brand || ''} ${item.name || ''} ${item.category || ''} ${item.color || ''}`.toLowerCase();
+      const hay = `${item.item_code || ''} ${item.brand || ''} ${item.name || ''} ${item.category || ''} ${item.sub_category || ''} ${item.color || ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [items, activeCat, searchQuery]);
+  }, [items, activeCat, activeSubCat, searchQuery]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -245,7 +255,10 @@ export default function PlannedLookFormModal({
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => setActiveCat(cat)}
+                      onClick={() => {
+                        setActiveCat(cat);
+                        setActiveSubCat('全部');
+                      }}
                       className={`px-2 py-0.5 border text-[10.5px] font-medium whitespace-nowrap ${
                         activeCat === cat
                           ? 'bg-[#18181B] text-white border-[#18181B]'
@@ -256,6 +269,25 @@ export default function PlannedLookFormModal({
                     </button>
                   ))}
                 </div>
+
+                {activeCat !== '全部' && subCatOptions.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    {['全部', ...subCatOptions].map((sub) => (
+                      <button
+                        key={sub}
+                        type="button"
+                        onClick={() => setActiveSubCat(sub)}
+                        className={`px-2 py-0.5 border text-[10px] font-medium whitespace-nowrap ${
+                          activeSubCat === sub
+                            ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
+                            : 'bg-[#FAF9F6] text-[#52525B] border-[#E2DFD7] hover:border-[#9A5B32]'
+                        }`}
+                      >
+                        {sub}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
                   {filteredItems.map((item) => {

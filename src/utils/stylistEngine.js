@@ -116,7 +116,9 @@ export function getProportionSlotForGarment(garment) {
     garment?.sub_category === '領呔／頸巾' ||
     garment?.sub_category === '眼鏡／太陽眼鏡' ||
     garment?.sub_category === '首飾／其他配飾' ||
-    garment?.sub_category === '眼鏡／飾物'
+    garment?.sub_category === '眼鏡／飾物' ||
+    garment?.sub_category === '皮帶' ||
+    garment?.sub_category === '襪款'
   ) {
     return PROPORTION_CATEGORY_SLOTS['左配飾'];
   }
@@ -1930,7 +1932,9 @@ export function layoutOutfitItemsOnCanvas(selectedItems, canvasMode = 'flatlay')
         item.sub_category === '領呔／頸巾' ||
         item.sub_category === '眼鏡／太陽眼鏡' ||
         item.sub_category === '首飾／其他配飾' ||
-        item.sub_category === '眼鏡／飾物'
+        item.sub_category === '眼鏡／飾物' ||
+        item.sub_category === '皮帶' ||
+        item.sub_category === '襪款'
       ) {
         preferredKey = 'leftTop';
       }

@@ -16,6 +16,7 @@ import {
   resolvePlannedLooksFromPayload,
   normalizePlannedLooksList,
 } from './plannedLooks';
+import { normalizeWearHistoryList } from './wearHistory';
 import {
   ensureItemsHaveSeasons,
   resetItemsToDefaultWardrobeBins,
@@ -198,6 +199,7 @@ export function getDefaultAppData(profileId = MAIN_PROFILE_ID) {
     trip_items: travelInit.trip_items,
     ootd_logs: travelInit.ootd_logs,
     plannedLooks: [],
+    wearHistory: [],
     aiWornLibrary: [],
     canvasItems: isMain ? INITIAL_CANVAS_ITEMS : [],
     aiProvider: DEFAULT_AI_PROVIDER,
@@ -299,6 +301,7 @@ export function loadAppData(profileId = MAIN_PROFILE_ID) {
       trip_items: travelNormalized.trip_items,
       ootd_logs: travelNormalized.ootd_logs,
       plannedLooks: resolvePlannedLooksFromPayload(parsed),
+      wearHistory: normalizeWearHistoryList(parsed.wearHistory),
       aiWornLibrary: Array.isArray(parsed.aiWornLibrary) ? parsed.aiWornLibrary : [],
       canvasItems: Array.isArray(parsed.canvasItems) ? parsed.canvasItems : defaults.canvasItems,
       aiProvider:
@@ -408,6 +411,7 @@ export function exportBackupJson(data, profileMeta = null) {
       trip_items: Array.isArray(data.trip_items) ? data.trip_items : [],
       ootd_logs: Array.isArray(data.ootd_logs) ? data.ootd_logs : [],
       plannedLooks: normalizePlannedLooksList(data.plannedLooks),
+      wearHistory: normalizeWearHistoryList(data.wearHistory),
       ...(Array.isArray(data.aiWornLibrary) && data.aiWornLibrary.length > 0
         ? { aiWornLibrary: data.aiWornLibrary }
         : {}),
@@ -527,6 +531,7 @@ export function parseBackupJson(rawText) {
     trip_items: restoredTravel.trip_items,
     ootd_logs: restoredTravel.ootd_logs,
     plannedLooks: resolvePlannedLooksFromPayload(source),
+    wearHistory: normalizeWearHistoryList(source.wearHistory),
     aiWornLibrary: Array.isArray(source.aiWornLibrary) ? source.aiWornLibrary : [],
     canvasItems: Array.isArray(source.canvasItems) ? source.canvasItems : [],
     aiProvider: VALID_AI_PROVIDERS.has(source.aiProvider)

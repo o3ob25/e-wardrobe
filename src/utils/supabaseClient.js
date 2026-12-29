@@ -326,6 +326,9 @@ export async function pushCloudWardrobe(
     plannedLooks: Array.isArray(migratedPayload.plannedLooks)
       ? migratedPayload.plannedLooks
       : [],
+    wearHistory: Array.isArray(migratedPayload.wearHistory)
+      ? migratedPayload.wearHistory
+      : [],
     ...(Array.isArray(migratedPayload.aiWornLibrary) &&
     migratedPayload.aiWornLibrary.length > 0
       ? { aiWornLibrary: migratedPayload.aiWornLibrary }

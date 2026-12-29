@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
+  Clock,
 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/defaultWardrobe';
 import {
@@ -95,6 +96,7 @@ export default function ItemDetailModal({
   onDeleteItem,
   onAddToCanvas,
   onNotify,
+  lastWornInfo = null,
 }) {
   const LAST_TRIP_STORAGE_KEY = 'ewardrobe_last_travel_trip_id';
   const PACKING_STATUS_OPTIONS = [
@@ -1205,7 +1207,7 @@ export default function ItemDetailModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#18181B]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto overflow-x-hidden"
     >
       <div
         role="dialog"
@@ -1213,13 +1215,13 @@ export default function ItemDetailModal({
         aria-label={isEditing ? '編輯單品檔案' : '檢視單品檔案'}
         onClick={(e) => e.stopPropagation()}
         onPaste={handlePasteEvent}
-        className="w-full max-w-3xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[94dvh] md:max-h-[92vh] flex flex-col animate-editorial-in overflow-hidden"
+        className="w-full max-w-full sm:max-w-3xl bg-[#F6F5F2] border border-[#18181B] shadow-float max-h-[90dvh] md:max-h-[92vh] flex flex-col animate-editorial-in overflow-hidden"
       >
         {/* ======================== READ-ONLY VIEW MODE (DEFAULT) ======================== */}
         {!isEditing ? (
           <>
             {/* DESKTOP (>= 768px) READ-ONLY VIEW */}
-            <div className="hidden md:flex flex-col max-h-[92vh] overflow-hidden">
+            <div className="hidden md:flex flex-col max-h-[92vh] overflow-hidden w-full max-w-full">
               {/* Desktop Header: + 加入畫布, ✏️ 編輯資料, ✕ */}
               <div className="px-5 py-3.5 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
                 <div className="min-w-0">
@@ -1270,7 +1272,7 @@ export default function ItemDetailModal({
               </div>
 
               {/* Desktop Body: Spacious 2-column grid (Left Cutout + Single Search/Link CTA | Right Clean Vertical Metadata) */}
-              <div className="overflow-y-auto p-5 space-y-5">
+              <div className="overflow-y-auto overflow-x-hidden overscroll-contain w-full max-w-full p-5 space-y-5">
                 <div className="grid grid-cols-12 gap-5">
                   {/* Left Image Column (Read-Only: Strict Single Photo at a Time + Switcher only when 2 images exist) */}
                   <div className="col-span-5 space-y-2.5">
@@ -1417,6 +1419,14 @@ export default function ItemDetailModal({
                         </p>
                       </div>
 
+                      <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
+                        <p className="text-[10.5px] font-medium text-[#71717A]">上次着過</p>
+                        <p className="text-xs font-mono font-semibold text-[#18181B] tabular-nums inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-[#9A5B32] shrink-0" />
+                          <span>{lastWornInfo ? lastWornInfo.detailLabel : '未有紀錄'}</span>
+                        </p>
+                      </div>
+
                       {hasItemReservedMarker({ reserved_note: reservedNote, reserved_date: reservedDate }) && (
                         <div className="col-span-2 pt-1 border-t border-[#F0EDE6]">
                           <p className="text-[10.5px] font-medium text-[#71717A] mb-0.5">預留標記</p>
@@ -1536,8 +1546,8 @@ export default function ItemDetailModal({
                 </button>
               </div>
 
-              {/* Compact Mobile Content Body (Designed to fit 100% on iPhone screen without scrolling) */}
-              <div className="p-3.5 space-y-3 overflow-y-auto">
+              {/* Compact Mobile Content Body (Designed to fit 100% on iPhone screen without horizontal drift) */}
+              <div className="flex-1 min-h-0 w-full max-w-full p-3.5 space-y-3 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain">
                 {/* 1. Top Left-Thumbnail (108×108, strict single photo + compact switcher if dual) + Right Summary */}
                 <div className="flex items-start gap-3">
                   <div className="w-[108px] shrink-0 space-y-1">
@@ -1642,47 +1652,54 @@ export default function ItemDetailModal({
                 </div>
 
                 {/* 2. Middle Compact 2-Column Spec Grid */}
-                <div className="bg-white border border-[#E2DFD7] rounded-md p-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
-                  <div>
+                <div className="bg-white border border-[#E2DFD7] rounded-md p-2.5 grid grid-cols-2 gap-x-3 gap-y-2 min-w-0 w-full">
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">顏色</p>
                     <p className="text-xs font-semibold text-[#18181B] truncate">
                       {color.trim() || '未指定'}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">適溫</p>
                     <p className="text-xs font-mono font-semibold text-[#18181B] truncate">
                       {tempRange.trim() || '全年'}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">版型</p>
                     <p className="text-xs font-semibold text-[#18181B] truncate">
                       {fit.trim() || '標準'}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">季節</p>
                     <p className="text-[11px] font-semibold text-[#18181B] truncate">
                       {seasonLabels.join(' ')}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">物料</p>
                     <p className="text-[11px] font-semibold text-[#18181B] truncate">
                       {material.trim() || '未指定'}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-[#71717A]">厚薄</p>
                     <p className="text-[11px] font-semibold text-[#18181B] truncate">
                       {thickness.trim() || '未指定'}
                     </p>
                   </div>
+                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[10px] text-[#71717A] shrink-0">上次着過</span>
+                    <span className="text-[11px] font-mono font-semibold text-[#18181B] tabular-nums inline-flex items-center gap-1 min-w-0 truncate">
+                      <Clock className="w-3 h-3 text-[#9A5B32] shrink-0" />
+                      <span className="truncate">{lastWornInfo ? lastWornInfo.detailLabel : '未有紀錄'}</span>
+                    </span>
+                  </div>
                   {hasItemReservedMarker({ reserved_note: reservedNote, reserved_date: reservedDate }) && (
-                    <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-[#71717A]">預留標記</span>
-                      <span className="text-[11px] font-semibold text-amber-800 truncate">
+                    <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2 min-w-0">
+                      <span className="text-[10px] text-[#71717A] shrink-0">預留標記</span>
+                      <span className="text-[11px] font-semibold text-amber-800 truncate min-w-0">
                         {reservedDate ? `${reservedDate} · ` : ''}
                         {reservedNote || '已預留'}
                       </span>
@@ -1690,9 +1707,9 @@ export default function ItemDetailModal({
                   )}
 
                   {/* Read-Only Static Wardrobe Bin Display (editable only inside "✏️ 編輯資料") */}
-                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-[#71717A]">所屬衣櫃</span>
-                    <span className="text-[11px] font-semibold text-[#18181B]">
+                  <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[10px] text-[#71717A] shrink-0">所屬衣櫃</span>
+                    <span className="text-[11px] font-semibold text-[#18181B] truncate min-w-0">
                       {effectiveWardrobeBinMeta.label}
                       <span className="ml-1 font-mono text-[9.5px] font-normal text-[#71717A]">
                         （{isManualWardrobeBin ? '手動' : '預設'}）
@@ -1934,18 +1951,18 @@ export default function ItemDetailModal({
           /* ======================== FULL EDIT MODE (UNLOCKED) ======================== */
           <>
             {/* Edit Mode Header */}
-            <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
+            <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E2DFD7] flex items-center justify-between gap-2 shrink-0 w-full max-w-full overflow-hidden">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
                   {item.item_code && (
                     <span
                       title="固定短 ID（修改單品名稱後仍保持不變）"
-                      className="font-mono text-[10px] font-bold tracking-[0.06em] px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2]"
+                      className="font-mono text-[10px] font-bold tracking-[0.06em] px-1.5 py-0.5 bg-[#18181B] text-[#F4EAE2] shrink-0"
                     >
                       {item.item_code} · 固定編號
                     </span>
                   )}
-                  <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32]">
+                  <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#9A5B32] break-words">
                     編輯單品檔案 // {category} · {subCategory}
                   </p>
                   {brand.trim() && (
@@ -1971,12 +1988,13 @@ export default function ItemDetailModal({
               </button>
             </div>
 
-            {/* Scrollable Full Edit Form */}
-            <form onSubmit={handleSave} className="overflow-y-auto p-4 sm:p-5 space-y-5">
+            {/* Edit Form Shell with Fixed Footer + Vertically Locked Scroll Body */}
+            <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col w-full max-w-full overflow-hidden">
+              <div className="flex-1 min-h-0 w-full max-w-full overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain p-4 sm:p-5 space-y-5">
               {/* Top Grid: Main Image Tools + Editable Metadata */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 min-w-0 w-full">
                 {/* Left Image Column: Main Photo (Protected when populated) + Back Photo (2nd photo) */}
-                <div className="md:col-span-5 space-y-2.5">
+                <div className="md:col-span-5 space-y-2.5 min-w-0 w-full max-w-full">
                   <div
                     tabIndex={0}
                     onClick={() => setPasteTarget('main')}
@@ -1989,7 +2007,7 @@ export default function ItemDetailModal({
                     style={mainImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
                   >
                     <span
-                      className={`absolute top-2 left-2 z-10 px-1.5 py-0.5 text-[9.5px] font-mono border ${
+                      className={`absolute top-2 left-2 z-10 px-1.5 py-0.5 text-[9.5px] font-mono border max-w-[85%] truncate ${
                         pasteTarget === 'main'
                           ? 'bg-[#9A5B32] text-white border-[#9A5B32]'
                           : 'bg-white/90 text-[#52525B] border-[#E2DFD7]'
@@ -2030,9 +2048,11 @@ export default function ItemDetailModal({
                           </span>
                         )}
                         {collarAnchor && !processingMain && (
-                          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/90 border border-[#9A5B32]/40 text-[9.5px] font-mono text-[#9A5B32]">
-                            <Crosshair className="w-3 h-3" />
-                            領口座標 ({Math.round(collarAnchor.x * 100)}%, {Math.round(collarAnchor.y * 100)}%)
+                          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/90 border border-[#9A5B32]/40 text-[9.5px] font-mono text-[#9A5B32] max-w-[60%] truncate">
+                            <Crosshair className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              領口座標 ({Math.round(collarAnchor.x * 100)}%, {Math.round(collarAnchor.y * 100)}%)
+                            </span>
                           </span>
                         )}
                       </>
@@ -2075,7 +2095,7 @@ export default function ItemDetailModal({
                   />
 
                   {/* Studio Image Controls (Edit Mode ONLY) */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0 w-full">
                     <button
                       type="button"
                       onClick={() => {
@@ -2091,7 +2111,7 @@ export default function ItemDetailModal({
 
                     {mainImage && (
                       <>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-2 gap-1.5 min-w-0 w-full">
                           <button
                             type="button"
                             onClick={() =>
@@ -2099,7 +2119,7 @@ export default function ItemDetailModal({
                             }
                             disabled={processingMain || visionLoading}
                             title="由 Gemini Vision 看圖自動辨識並更新單品資料"
-                            className="py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors whitespace-nowrap"
+                            className="min-w-0 truncate py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors"
                           >
                             ✨ AI 辨識填表
                           </button>
@@ -2109,19 +2129,19 @@ export default function ItemDetailModal({
                             onClick={() => setCropTarget('main')}
                             disabled={processingMain || visionLoading}
                             title="基於最新原圖自由框選單件衣物、縮放微調位置並裁切"
-                            className="py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#18181B]/30 hover:border-[#9A5B32] text-xs font-semibold transition-colors whitespace-nowrap"
+                            className="min-w-0 truncate py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 text-[#18181B] border border-[#18181B]/30 hover:border-[#9A5B32] text-xs font-semibold transition-colors"
                           >
                             📐 剪裁／放大
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-2 gap-1.5 min-w-0 w-full">
                           <button
                             type="button"
                             onClick={handleManualRemoveBg}
                             disabled={processingMain || visionLoading}
                             title="基於完整原圖以瀏覽器 AI 去背並輸出透明底 PNG"
-                            className="py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                            className="min-w-0 truncate py-1.5 px-2 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 text-white text-xs font-semibold transition-colors"
                           >
                             ✂️ 去背
                           </button>
@@ -2140,7 +2160,7 @@ export default function ItemDetailModal({
                                 ? '目前顯示的已是未去背原圖'
                                 : '一鍵恢復為未去背的完整原圖'
                             }
-                            className="py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-semibold transition-colors whitespace-nowrap"
+                            className="min-w-0 truncate py-1.5 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 text-[#18181B] border border-[#D8D4CB] hover:border-[#18181B] text-xs font-semibold transition-colors"
                           >
                             🖼️ 還原原圖
                           </button>
@@ -2152,15 +2172,15 @@ export default function ItemDetailModal({
                   {mainImageError && (
                     <div
                       role="alert"
-                      className="flex items-start gap-1.5 px-2.5 py-2 bg-red-50 border border-red-200 text-[10.5px] text-red-700 leading-snug"
+                      className="flex items-start gap-1.5 px-2.5 py-2 bg-red-50 border border-red-200 text-[10.5px] text-red-700 leading-snug min-w-0"
                     >
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{mainImageError}</span>
+                      <span className="min-w-0 break-words">{mainImageError}</span>
                     </div>
                   )}
 
                   {mainImageNote && (
-                    <p className="text-[10.5px] text-[#9A5B32] leading-snug">{mainImageNote}</p>
+                    <p className="text-[10.5px] text-[#9A5B32] leading-snug break-words">{mainImageNote}</p>
                   )}
 
                   {/* Optional 2nd Photo / Back Image Section */}
@@ -2168,19 +2188,19 @@ export default function ItemDetailModal({
                     tabIndex={0}
                     onClick={() => setPasteTarget('back')}
                     onFocus={() => setPasteTarget('back')}
-                    className={`bg-white border p-2.5 space-y-2 transition-all cursor-pointer outline-none ${
+                    className={`bg-white border p-2.5 space-y-2 transition-all cursor-pointer outline-none min-w-0 w-full max-w-full overflow-hidden ${
                       pasteTarget === 'back'
                         ? 'border-[#9A5B32] ring-2 ring-[#9A5B32]/25'
                         : 'border-[#E2DFD7] hover:border-[#18181B]/40'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[11px] font-bold text-[#18181B]">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                      <span className="text-[11px] font-bold text-[#18181B] min-w-0">
                         第 2 張相／背面圖（選填）
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 flex-wrap shrink-0">
                         {pasteTarget === 'back' && (
-                          <span className="px-1.5 py-0.5 bg-[#9A5B32] text-white font-mono text-[9px]">
+                          <span className="px-1.5 py-0.5 bg-[#9A5B32] text-white font-mono text-[9px] whitespace-nowrap">
                             🎯 貼圖目標
                           </span>
                         )}
@@ -2193,9 +2213,9 @@ export default function ItemDetailModal({
                             }}
                             disabled={processingMain || processingBack}
                             title="一鍵對調正面主圖與背面圖"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#D8D4CB] text-[10px] font-semibold text-[#18181B] transition-colors"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#D8D4CB] text-[10px] font-semibold text-[#18181B] transition-colors whitespace-nowrap"
                           >
-                            <ArrowLeftRight className="w-2.5 h-2.5" />
+                            <ArrowLeftRight className="w-2.5 h-2.5 shrink-0" />
                             <span>前後對調</span>
                           </button>
                         )}
@@ -2211,7 +2231,7 @@ export default function ItemDetailModal({
                     />
 
                     {backImage ? (
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 min-w-0">
                         <div
                           className="relative aspect-[4/3] border border-[#E2DFD7] flex items-center justify-center p-2 overflow-hidden"
                           style={CHECKERBOARD_BG_STYLE}
@@ -2256,7 +2276,7 @@ export default function ItemDetailModal({
                           )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-2 gap-1.5 min-w-0 w-full">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -2265,7 +2285,7 @@ export default function ItemDetailModal({
                               backInputRef.current?.click();
                             }}
                             disabled={processingBack}
-                            className="py-1 px-2 bg-white hover:bg-[#18181B] hover:text-white border border-[#18181B]/30 text-[11px] font-medium transition-colors"
+                            className="min-w-0 truncate py-1 px-2 bg-white hover:bg-[#18181B] hover:text-white border border-[#18181B]/30 text-[11px] font-medium transition-colors"
                           >
                             更換背面圖
                           </button>
@@ -2276,7 +2296,7 @@ export default function ItemDetailModal({
                               setCropTarget('back');
                             }}
                             disabled={processingBack}
-                            className="py-1 px-2 bg-white hover:bg-[#F4EAE2] border border-[#18181B]/30 text-[11px] font-semibold transition-colors"
+                            className="min-w-0 truncate py-1 px-2 bg-white hover:bg-[#F4EAE2] border border-[#18181B]/30 text-[11px] font-semibold transition-colors"
                           >
                             📐 剪裁／放大
                           </button>
@@ -2287,7 +2307,7 @@ export default function ItemDetailModal({
                               handleBackRemoveBg();
                             }}
                             disabled={processingBack}
-                            className="py-1 px-2 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors"
+                            className="min-w-0 truncate py-1 px-2 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors"
                           >
                             ✂️ 去背
                           </button>
@@ -2302,7 +2322,7 @@ export default function ItemDetailModal({
                               !backOriginalImage ||
                               backImage === backOriginalImage
                             }
-                            className="py-1 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#D8D4CB] text-[11px] font-semibold transition-colors"
+                            className="min-w-0 truncate py-1 px-2 bg-white hover:bg-[#F4EAE2] disabled:opacity-40 border border-[#D8D4CB] text-[11px] font-semibold transition-colors"
                           >
                             🖼️ 還原原圖
                           </button>
@@ -2317,18 +2337,18 @@ export default function ItemDetailModal({
                           backInputRef.current?.click();
                         }}
                         disabled={processingBack}
-                        className="w-full py-2 px-2 bg-[#FAF9F6] hover:bg-[#18181B] hover:text-white border border-dashed border-[#D8D4CB] text-[11px] font-medium text-[#52525B] inline-flex items-center justify-center gap-1.5 transition-colors"
+                        className="w-full min-w-0 max-w-full py-2 px-2 bg-[#FAF9F6] hover:bg-[#18181B] hover:text-white border border-dashed border-[#D8D4CB] text-[11px] font-medium text-[#52525B] inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
                         {processingBack ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                         ) : (
-                          <Upload className="w-3.5 h-3.5" />
+                          <Upload className="w-3.5 h-3.5 shrink-0" />
                         )}
-                        <span>上載／點此後 Ctrl+V 貼上背面圖</span>
+                        <span className="truncate">上載／點此後 Ctrl+V 貼上背面圖</span>
                       </button>
                     )}
 
-                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1 min-w-0 w-full" onClick={(e) => e.stopPropagation()}>
                       <div className="relative flex-1 min-w-0">
                         <Link2 className="w-3 h-3 text-[#71717A] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
@@ -2342,7 +2362,7 @@ export default function ItemDetailModal({
                             }
                           }}
                           placeholder="貼上背面圖圖片連結 URL"
-                          className="w-full pl-6 pr-2 py-1 bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-[10.5px] font-mono"
+                          className="w-full min-w-0 max-w-full pl-6 pr-2 py-1 bg-[#FAF9F6] border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-[10.5px] font-mono"
                         />
                       </div>
                       <button
@@ -2356,17 +2376,25 @@ export default function ItemDetailModal({
                     </div>
 
                     {backImageError && (
-                      <p className="text-[10px] text-red-600 leading-snug">{backImageError}</p>
+                      <p className="text-[10px] text-red-600 leading-snug break-words">{backImageError}</p>
                     )}
                     {backImageNote && (
-                      <p className="text-[10px] text-[#9A5B32] leading-snug">{backImageNote}</p>
+                      <p className="text-[10px] text-[#9A5B32] leading-snug break-words">{backImageNote}</p>
                     )}
                   </div>
                 </div>
 
                 {/* Right Metadata Form Column */}
-                <div className="md:col-span-7 space-y-3">
-                  <div>
+                <div className="md:col-span-7 space-y-3 min-w-0 w-full max-w-full">
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#FAF9F6] border border-[#E2DFD7] text-[11px] min-w-0">
+                    <span className="text-[#71717A] shrink-0">上次着過</span>
+                    <span className="font-mono font-semibold text-[#18181B] tabular-nums inline-flex items-center gap-1 min-w-0 truncate">
+                      <Clock className="w-3 h-3 text-[#9A5B32] shrink-0" />
+                      <span className="truncate">{lastWornInfo ? lastWornInfo.detailLabel : '未有紀錄'}</span>
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       品牌／公司（選填）
                     </label>
@@ -2375,11 +2403,11 @@ export default function ItemDetailModal({
                       value={brand}
                       onChange={(e) => setBrand(e.target.value)}
                       placeholder="Adidas, Musinsa Standard, DRAW FIT..."
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       單品名稱
                     </label>
@@ -2388,13 +2416,13 @@ export default function ItemDetailModal({
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                     />
                   </div>
 
                   {/* Linked 2-Tier Main & Sub Category */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
+                  <div className="grid grid-cols-2 gap-2.5 min-w-0 w-full">
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         主分類
                       </label>
@@ -2402,7 +2430,7 @@ export default function ItemDetailModal({
                         aria-label="主分類"
                         value={category}
                         onChange={(e) => handleCategoryChange(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       >
                         {ITEM_CATEGORIES.map((c) => (
                           <option key={c} value={c}>
@@ -2411,7 +2439,7 @@ export default function ItemDetailModal({
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         細分類
                       </label>
@@ -2419,7 +2447,7 @@ export default function ItemDetailModal({
                         aria-label="細分類"
                         value={subCategory}
                         onChange={(e) => setSubCategory(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       >
                         {subCategoryOptions.map((sub) => (
                           <option key={sub} value={sub}>
@@ -2430,8 +2458,8 @@ export default function ItemDetailModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
+                  <div className="grid grid-cols-2 gap-2.5 min-w-0 w-full">
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         顏色
                       </label>
@@ -2439,10 +2467,10 @@ export default function ItemDetailModal({
                         type="text"
                         value={color}
                         onChange={(e) => setColor(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         適溫
                       </label>
@@ -2450,12 +2478,12 @@ export default function ItemDetailModal({
                         type="text"
                         value={tempRange}
                         onChange={(e) => setTempRange(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
                       />
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       版型
                     </label>
@@ -2463,11 +2491,11 @@ export default function ItemDetailModal({
                       type="text"
                       value={fit}
                       onChange={(e) => setFit(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       風格標籤（以逗號分隔）
                     </label>
@@ -2475,12 +2503,12 @@ export default function ItemDetailModal({
                       type="text"
                       value={tagsText}
                       onChange={(e) => setTagsText(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                      className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                     />
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="min-w-0 w-full">
+                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                       <label className="block text-[11px] font-semibold text-[#18181B]">
                         換季衣櫃歸屬（手動覆寫）
                       </label>
@@ -2488,7 +2516,7 @@ export default function ItemDetailModal({
                         <button
                           type="button"
                           onClick={() => setWardrobeBin('')}
-                          className="text-[10px] font-medium text-[#9A5B32] hover:underline"
+                          className="text-[10px] font-medium text-[#9A5B32] hover:underline shrink-0"
                         >
                           恢復預設規則
                         </button>
@@ -2520,7 +2548,7 @@ export default function ItemDetailModal({
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0 w-full">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       適用季節（可複選）
                     </label>
@@ -2547,8 +2575,8 @@ export default function ItemDetailModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
+                  <div className="grid grid-cols-2 gap-2.5 min-w-0 w-full">
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         物料（選填）
                       </label>
@@ -2558,7 +2586,7 @@ export default function ItemDetailModal({
                         value={material}
                         onChange={(e) => setMaterial(e.target.value)}
                         placeholder="純棉、尼龍、針織..."
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       />
                       <datalist id="ewardrobe-detail-material-options">
                         {MATERIAL_OPTIONS.map((m) => (
@@ -2566,7 +2594,7 @@ export default function ItemDetailModal({
                         ))}
                       </datalist>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         厚薄（選填）
                       </label>
@@ -2574,7 +2602,7 @@ export default function ItemDetailModal({
                         aria-label="厚薄"
                         value={thickness}
                         onChange={(e) => setThickness(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       >
                         <option value="">不指定</option>
                         {THICKNESS_OPTIONS.map((th) => (
@@ -2586,8 +2614,8 @@ export default function ItemDetailModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 w-full">
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         預留備註（選填）
                       </label>
@@ -2596,10 +2624,10 @@ export default function ItemDetailModal({
                         value={reservedNote}
                         onChange={(e) => setReservedNote(e.target.value)}
                         placeholder="例：預留給福岡 Day 1"
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                         預留日期（選填）
                       </label>
@@ -2607,12 +2635,12 @@ export default function ItemDetailModal({
                         type="date"
                         value={reservedDate}
                         onChange={(e) => setReservedDate(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                        className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
                       />
                     </div>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-semibold text-[#18181B] mb-1">
                       商品購買連結
                     </label>
@@ -2621,7 +2649,7 @@ export default function ItemDetailModal({
                       value={productUrl}
                       onChange={(e) => setProductUrl(e.target.value)}
                       placeholder="留空時自動提供「搜尋 Musinsa 實拍」按鈕"
-                      className="w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
+                      className="w-full min-w-0 max-w-full px-2.5 py-1.5 bg-white border border-[#E2DFD7] focus:border-[#18181B] focus:outline-none text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -2632,16 +2660,16 @@ export default function ItemDetailModal({
                 tabIndex={0}
                 onClick={() => setPasteTarget('inspo')}
                 onFocus={() => setPasteTarget('inspo')}
-                className={`bg-white border p-4 space-y-3 transition-all outline-none ${
+                className={`bg-white border p-3.5 sm:p-4 space-y-3 transition-all outline-none min-w-0 w-full max-w-full overflow-hidden ${
                   pasteTarget === 'inspo'
                     ? 'border-[#9A5B32] ring-2 ring-[#9A5B32]/20'
                     : 'border-[#E2DFD7]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <Images className="w-4 h-4 text-[#9A5B32]" />
+                <div className="flex items-center justify-between gap-2 flex-wrap min-w-0">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <Images className="w-4 h-4 text-[#9A5B32] shrink-0" />
                       <h4 className="text-xs font-bold text-[#18181B]">
                         真人實穿圖／買家上身參考圖庫
                       </h4>
@@ -2649,13 +2677,15 @@ export default function ItemDetailModal({
                         ({inspoImages.length})
                       </span>
                       {pasteTarget === 'inspo' && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] font-mono text-[9.5px] font-semibold">
-                          <ClipboardPaste className="w-2.5 h-2.5" />
-                          Cmd+V / Ctrl+V 直接貼上實穿圖{mainImage ? '（主圖已受保護）' : ''}
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/30 text-[#7C4421] font-mono text-[9.5px] font-semibold max-w-full break-words">
+                          <ClipboardPaste className="w-2.5 h-2.5 shrink-0" />
+                          <span className="break-words">
+                            Cmd+V / Ctrl+V 直接貼上實穿圖{mainImage ? '（主圖已受保護）' : ''}
+                          </span>
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#71717A] mt-0.5">
+                    <p className="text-[11px] text-[#71717A] mt-0.5 break-words">
                       可上載或按 Cmd+V / Ctrl+V 直接貼上真人實穿／素人上身截圖（原圖保存，不去背）
                     </p>
                   </div>
@@ -2677,12 +2707,12 @@ export default function ItemDetailModal({
                       inspoInputRef.current?.click();
                     }}
                     disabled={processingInspo}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#18181B]/25 text-xs font-medium transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F6F5F2] hover:bg-[#18181B] hover:text-white border border-[#18181B]/25 text-xs font-medium transition-colors shrink-0"
                   >
                     {processingInspo ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     ) : (
-                      <Upload className="w-3.5 h-3.5" />
+                      <Upload className="w-3.5 h-3.5 shrink-0" />
                     )}
                     <span>上載實拍圖（可多選）</span>
                   </button>
@@ -2695,7 +2725,7 @@ export default function ItemDetailModal({
                       setPasteTarget('inspo');
                       inspoInputRef.current?.click();
                     }}
-                    className="border border-dashed border-[#D8D4CB] bg-[#FAF9F6] py-6 text-center cursor-pointer hover:border-[#9A5B32] transition-colors"
+                    className="border border-dashed border-[#D8D4CB] bg-[#FAF9F6] py-6 px-3 text-center cursor-pointer hover:border-[#9A5B32] transition-colors"
                   >
                     <p className="text-xs text-[#71717A]">
                       尚未上載任何真人實穿圖／素人上身實拍圖
@@ -2705,11 +2735,11 @@ export default function ItemDetailModal({
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 min-w-0">
                     {inspoImages.map((imgSrc, idx) => (
                       <div
                         key={idx}
-                        className="group relative aspect-[3/4] bg-[#F6F5F2] border border-[#E2DFD7] overflow-hidden"
+                        className="group relative aspect-[3/4] bg-[#F6F5F2] border border-[#E2DFD7] overflow-hidden min-w-0"
                       >
                         <img
                           src={imgSrc}
@@ -2740,9 +2770,10 @@ export default function ItemDetailModal({
                   </div>
                 )}
               </div>
+              </div>
 
-              {/* Edit Mode Footer: 刪除單品 (left) | 取消 & 💾 儲存變更 (right) */}
-              <div className="pt-3 border-t border-[#E2DFD7] flex items-center justify-between gap-2 flex-wrap">
+              {/* Fixed Edit Mode Footer: 刪除單品 (left) | 取消 & 💾 儲存變更 (right) */}
+              <div className="shrink-0 px-4 sm:px-5 py-3 bg-white border-t border-[#E2DFD7] flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   {!confirmDelete ? (
                     <button

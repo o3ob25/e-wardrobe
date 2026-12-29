@@ -48,6 +48,8 @@ export const TAXONOMY_MAP = {
     '首飾／其他配飾',
     '帽款',
     '領呔／頸巾',
+    '皮帶',
+    '襪款',
   ],
 };
 
@@ -86,7 +88,7 @@ const BAG_KEYWORD_PATTERN =
   /背囊|背包|雙肩包|雙肩袋|書包|斜孭|斜揹|斜挎|側孭|單肩包|單肩袋|郵差袋|郵差包|胸包|腰包|手提袋|手提包|托特|帆布袋|環保袋|公事包|袋款|銀包|clutch|tote|backpack|rucksack|crossbody|messenger|sling\s*bag|shoulder\s*bag|duffel|satchel|bag\b/i;
 
 const ACCESSORY_KEYWORD_PATTERN =
-  /帽|冷帽|漁夫帽|鴨舌帽|棒球帽|cap|beanie|bucket\s*hat|領呔|領帶|頸巾|圍巾|絲巾|tie|scarf|耳機|airpods|headphone|earphone|earbud|手錶|錶|眼鏡|太陽眼鏡|墨鏡|飾物|頸鏈|項鍊|戒指|手鏈|手鍊|皮帶|腰帶|掛飾|鑰匙扣|鎖匙扣|watch|glasses|sunglasses|belt|jewelry|necklace|ring|bracelet/i;
+  /帽|冷帽|漁夫帽|鴨舌帽|棒球帽|cap|beanie|bucket\s*hat|領呔|領帶|頸巾|圍巾|絲巾|tie|scarf|耳機|airpods|headphone|earphone|earbud|手錶|錶|眼鏡|太陽眼鏡|墨鏡|飾物|頸鏈|項鍊|戒指|手鏈|手鍊|皮帶|腰帶|襪|長襪|短襪|中筒襪|船襪|掛飾|鑰匙扣|鎖匙扣|watch|glasses|sunglasses|belt|socks?|jewelry|necklace|ring|bracelet/i;
 
 /**
  * Normalizes a raw main category string (handling legacy `配件` and common aliases).
@@ -119,7 +121,7 @@ export function normalizeMainCategory(rawCategory, textHint = '') {
   if (/袋款|背囊|背包|雙肩|斜孭|斜揹|斜挎|側孭|手提袋|托特|包包|袋|bag|backpack|tote|crossbody/.test(lower)) {
     return '袋款';
   }
-  if (/配飾|飾物|帽|冷帽|耳機|領呔|領帶|頸巾|圍巾|眼鏡|手錶|皮帶|accessory|hat|cap|beanie|tie|scarf|headphone|glasses|watch/.test(lower)) {
+  if (/配飾|飾物|帽|冷帽|耳機|領呔|領帶|頸巾|圍巾|眼鏡|手錶|皮帶|腰帶|襪|長襪|短襪|中筒襪|船襪|accessory|hat|cap|beanie|tie|scarf|headphone|glasses|watch|belt|socks?/.test(lower)) {
     return '配飾';
   }
   if (/鞋履|鞋|波鞋|運動鞋|皮鞋|靴|拖鞋|涼鞋|shoe|boot|sneaker|loafer|sandal|slipper|footwear/.test(lower)) {
@@ -217,7 +219,9 @@ export function normalizeSubCategory(rawSub, mainCategory = '') {
   if (/領呔|領帶|頸巾|圍巾|絲巾|tie|scarf/.test(lower)) return '領呔／頸巾';
   if (/耳機|數碼|airpods|headphone|earphone|earbud/.test(lower)) return '耳機／數碼裝備';
   if (/眼鏡|太陽眼鏡|墨鏡|鏡框|glasses|sunglasses|eyewear/.test(lower)) return '眼鏡／太陽眼鏡';
-  if (/首飾|飾物|戒指|頸鏈|項鍊|手錶|錶|皮帶|腰帶|jewelry|ring|watch|belt/.test(lower)) return '首飾／其他配飾';
+  if (/皮帶|腰帶|belt/.test(lower)) return '皮帶';
+  if (/襪|長襪|短襪|中筒襪|船襪|socks?/.test(lower)) return '襪款';
+  if (/首飾|飾物|戒指|頸鏈|項鍊|手錶|錶|jewelry|ring|watch/.test(lower)) return '首飾／其他配飾';
 
   return '';
 }
@@ -304,6 +308,8 @@ export function inferSubCategoryForMain(mainCategory, item = {}) {
     if (/領呔|領帶|頸巾|圍巾|絲巾|tie|scarf/.test(lower)) return '領呔／頸巾';
     if (/耳機|數碼|airpods|earpods|headphone|earphone|earbud|相機|camera/.test(lower)) return '耳機／數碼裝備';
     if (/眼鏡|太陽眼鏡|墨鏡|鏡框|glasses|sunglasses|eyewear/.test(lower)) return '眼鏡／太陽眼鏡';
+    if (/皮帶|腰帶|belt/.test(lower)) return '皮帶';
+    if (/襪|長襪|短襪|中筒襪|船襪|socks?/.test(lower)) return '襪款';
     return '首飾／其他配飾';
   }
 
