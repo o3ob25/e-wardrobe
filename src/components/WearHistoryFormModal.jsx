@@ -15,8 +15,10 @@ import { getLocalDateStr } from '../utils/plannedLooks';
 import {
   getLocalTodayDateStr,
   getWearHistoryIncompleteWarning,
+  normalizePeopleTags,
 } from '../utils/wearHistory';
 import GarmentIllustration from './GarmentIllustration';
+import WearHistoryMetaInputs from './WearHistoryMetaInputs';
 
 const MODE_META = {
   canvas: {
@@ -73,6 +75,7 @@ export default function WearHistoryFormModal({
   mode = 'backfill',
   items = [],
   weather = null,
+  knownPeople = [],
   initialEntry = null,
   initialItemCodes = [],
   initialNote = '',
@@ -111,6 +114,12 @@ export default function WearHistoryFormModal({
     if (isEdit) return initialEntry.weatherText || '';
     return livePrefill.weatherText;
   });
+  const [location, setLocation] = useState(() =>
+    isEdit ? initialEntry.location || '' : ''
+  );
+  const [people, setPeople] = useState(() =>
+    isEdit ? normalizePeopleTags(initialEntry.people) : []
+  );
   const [note, setNote] = useState(() =>
     isEdit ? initialEntry.note || '' : String(initialNote || '')
   );
@@ -204,6 +213,8 @@ export default function WearHistoryFormModal({
         tempC: tempC.trim() === '' ? null : Number(tempC),
         humidity: humidity.trim() === '' ? null : Number(humidity),
         weatherText: weatherText.trim(),
+        location: location.trim(),
+        people: normalizePeopleTags(people),
         note: note.trim(),
       },
       { removePlannedLook: Boolean(plannedLookTitle) && removePlannedLook }
@@ -372,8 +383,19 @@ export default function WearHistoryFormModal({
               )}
             </div>
 
+            {/* Location & People Hashtag Tags */}
+            <div className="pt-2 border-t border-[#F0EDE6] min-w-0">
+              <WearHistoryMetaInputs
+                location={location}
+                onChangeLocation={setLocation}
+                people={people}
+                onChangePeople={setPeople}
+                knownPeople={knownPeople}
+              />
+            </div>
+
             {/* Note (no rating!) */}
-            <label className="block space-y-1 min-w-0">
+            <label className="block space-y-1 pt-1 border-t border-[#F0EDE6] min-w-0">
               <span className="block text-[11px] font-semibold text-[#18181B]">
                 備註（選填）
               </span>

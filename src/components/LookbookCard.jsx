@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Luggage,
-  Bookmark,
   Trash2,
   ArrowUpRight,
   Copy,
@@ -90,8 +89,8 @@ export default function LookbookCard({
     e.preventDefault();
     onUpdateEntry?.(entry, {
       name: draftName.trim() || entry?.name || '未命名套裝',
-      occasion: draftOccasion.trim(),
-      tempNote: draftTempNote.trim(),
+      occasion: entry?.isTrip ? draftOccasion.trim() : entry?.occasion || '',
+      tempNote: entry?.isTrip ? draftTempNote.trim() : entry?.tempNote || '',
       note: draftNote.trim(),
     });
     setIsEditing(false);
@@ -149,7 +148,7 @@ export default function LookbookCard({
           <span className="font-mono text-[10px] tracking-[0.12em] text-[#9A5B32] shrink-0">
             LOOK {String(index + 1).padStart(2, '0')}
           </span>
-          {entry.isTrip ? (
+          {entry.isTrip && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F4EAE2] border border-[#9A5B32]/40 text-[9.5px] font-semibold text-[#7C4421] truncate">
               <Luggage className="w-2.5 h-2.5 shrink-0" />
               <span className="truncate">
@@ -157,16 +156,13 @@ export default function LookbookCard({
                 {entry.dayLabel ? ` · ${entry.dayLabel}` : ''}
               </span>
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] text-[9.5px] font-semibold text-[#52525B] shrink-0">
-              <Bookmark className="w-2.5 h-2.5 text-[#9A5B32]" />
-              <span>日常穿搭</span>
-            </span>
           )}
         </div>
-        <span className="font-mono text-[10px] text-[#71717A] shrink-0 tabular-nums">
-          {entry.dateLabel || ''}
-        </span>
+        {entry.isTrip && (
+          <span className="font-mono text-[10px] text-[#71717A] shrink-0 tabular-nums">
+            {entry.dateLabel || ''}
+          </span>
+        )}
       </div>
 
       {/* Cover OR Collage Grid */}
@@ -223,22 +219,24 @@ export default function LookbookCard({
               placeholder="套裝名稱"
               className="w-full px-2 py-1 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-xs font-semibold"
             />
-            <div className="grid grid-cols-2 gap-1.5">
-              <input
-                type="text"
-                value={draftOccasion}
-                onChange={(e) => setDraftOccasion(e.target.value)}
-                placeholder="場合（例：見工）"
-                className="w-full px-2 py-1 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-[11px]"
-              />
-              <input
-                type="text"
-                value={draftTempNote}
-                onChange={(e) => setDraftTempNote(e.target.value)}
-                placeholder="天氣（例：25°C）"
-                className="w-full px-2 py-1 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-[11px] font-mono"
-              />
-            </div>
+            {entry.isTrip && (
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={draftOccasion}
+                  onChange={(e) => setDraftOccasion(e.target.value)}
+                  placeholder="場合（例：見工）"
+                  className="w-full px-2 py-1 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-[11px]"
+                />
+                <input
+                  type="text"
+                  value={draftTempNote}
+                  onChange={(e) => setDraftTempNote(e.target.value)}
+                  placeholder="天氣（例：25°C）"
+                  className="w-full px-2 py-1 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:outline-none text-[11px] font-mono"
+                />
+              </div>
+            )}
             <textarea
               rows={2}
               value={draftNote}
@@ -276,7 +274,7 @@ export default function LookbookCard({
               )}
             </div>
 
-            {(entry.tempNote || entry.occasion) && (
+            {entry.isTrip && (entry.tempNote || entry.occasion) && (
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 {entry.tempNote && (
                   <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[#FAF9F6] border border-[#E2DFD7] text-[#52525B]">
@@ -387,53 +385,55 @@ export default function LookbookCard({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              disabled={validGarments.length === 0}
-              onClick={handleCopyList}
-              className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#EFECE5] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#18181B]"
-            >
-              <Copy className="w-3 h-3 text-[#9A5B32]" />
-              <span>複製清單</span>
-            </button>
-            <button
-              type="button"
-              disabled={validGarments.length === 0}
-              onClick={handleCopyShareUrl}
-              className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#EFECE5] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#18181B]"
-            >
-              <Link2 className="w-3 h-3 text-[#9A5B32]" />
-              <span>分享連結</span>
-            </button>
-            {!entry.isTrip && onLogToHistory && (
+          {entry.isTrip ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 disabled={validGarments.length === 0}
-                onClick={() => onLogToHistory(entry, validGarments)}
-                title="記入穿搭歷史（保留此日常穿搭卡片）"
-                className="inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] hover:border-[#9A5B32] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#52525B] hover:text-[#7C4421]"
+                onClick={handleCopyList}
+                className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#EFECE5] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#18181B]"
               >
-                <History className="w-3 h-3 text-[#9A5B32]" />
-                <span>記入歷史</span>
+                <Copy className="w-3 h-3 text-[#9A5B32]" />
+                <span>複製清單</span>
               </button>
-            )}
-            {!entry.isTrip && trips.length > 0 && onAddToTripDay && (
               <button
                 type="button"
+                disabled={validGarments.length === 0}
+                onClick={handleCopyShareUrl}
+                className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 bg-[#FAF9F6] hover:bg-[#EFECE5] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#18181B]"
+              >
+                <Link2 className="w-3 h-3 text-[#9A5B32]" />
+                <span>分享連結</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={validGarments.length === 0 || !onLogToHistory}
+                onClick={() => onLogToHistory?.(entry, validGarments)}
+                title="記入穿搭歷史（保留此日常穿搭卡片）"
+                className="w-full inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-[#FAF9F6] hover:bg-[#F4EAE2] hover:border-[#9A5B32] disabled:opacity-40 border border-[#E2DFD7] text-[10.5px] font-medium text-[#52525B] hover:text-[#7C4421] whitespace-nowrap transition-colors"
+              >
+                <History className="w-3 h-3 text-[#9A5B32] shrink-0" />
+                <span>記入歷史</span>
+              </button>
+              <button
+                type="button"
+                disabled={trips.length === 0 || !onAddToTripDay}
                 onClick={() => setShowTripAssign((v) => !v)}
-                title="加入旅行衣櫃 Day N"
-                className={`inline-flex items-center justify-center gap-1 py-1 px-2 border text-[10.5px] font-medium ${
+                title={trips.length === 0 ? '請先於「旅行衣櫃」建立行程' : '加入旅行衣櫃 Day N'}
+                className={`w-full inline-flex items-center justify-center gap-1 py-1.5 px-2 border text-[10.5px] font-medium whitespace-nowrap disabled:opacity-40 transition-colors ${
                   showTripAssign
                     ? 'bg-[#F4EAE2] border-[#9A5B32] text-[#7C4421]'
                     : 'bg-[#FAF9F6] hover:bg-[#EFECE5] border-[#E2DFD7] text-[#52525B]'
                 }`}
               >
-                <CalendarPlus className="w-3 h-3 text-[#9A5B32]" />
+                <CalendarPlus className="w-3 h-3 text-[#9A5B32] shrink-0" />
                 <span>指派旅行</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </article>

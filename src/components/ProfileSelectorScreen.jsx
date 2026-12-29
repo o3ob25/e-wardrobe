@@ -26,6 +26,8 @@ export default function ProfileSelectorScreen({
   profiles,
   profilesLoading,
   pendingPinProfile = null,
+  autoEnterLastProfile = false,
+  onToggleAutoEnterLastProfile,
   onCancelPinPrompt,
   onUnlockPendingProfile,
   onSelectProfile,
@@ -295,8 +297,21 @@ export default function ProfileSelectorScreen({
           </div>
         </div>
 
+        {/* Remember Last Profile Option (per-device localStorage) */}
+        <label className="mt-7 inline-flex items-center gap-2 px-3.5 py-2 bg-white/85 border border-[#D8D4CB] hover:border-[#18181B] cursor-pointer select-none transition-colors max-w-full">
+          <input
+            type="checkbox"
+            checked={Boolean(autoEnterLastProfile)}
+            onChange={(e) => onToggleAutoEnterLastProfile?.(e.target.checked)}
+            className="w-3.5 h-3.5 accent-[#9A5B32] shrink-0"
+          />
+          <span className="text-xs font-medium text-[#18181B] leading-snug">
+            記住上次選擇，下次直接進入
+          </span>
+        </label>
+
         {/* Netflix-style Manage Profiles Toggle (Always available including Main Profile) */}
-        <div className="mt-9 flex items-center gap-3">
+        <div className="mt-4 flex items-center gap-3">
           <button
             type="button"
             onClick={() => setManageMode((v) => !v)}

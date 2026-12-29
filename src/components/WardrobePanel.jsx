@@ -38,6 +38,7 @@ import {
   DEFAULT_ADVANCED_FILTERS,
   countActiveAdvancedFilters,
   itemMatchesAdvancedFilters,
+  sortItemsByWearOrder,
 } from '../utils/wardrobeFilter';
 import AdvancedFilterBar from './AdvancedFilterBar';
 import GarmentIllustration, { getColorSwatchHex } from './GarmentIllustration';
@@ -55,6 +56,7 @@ export default function WardrobePanel({
   tripItems = [],
   tripUsageMap = {},
   lastWornMap = {},
+  currentTemp = null,
   onOpenTravelCloset,
   onUnlockTripMode,
   onReorderItems,
@@ -71,7 +73,8 @@ export default function WardrobePanel({
   const [dragOverId, setDragOverId] = useState(null);
   const draggingIdRef = useRef(null);
 
-  const isCustomSort = sortBy === 'custom';
+  const hasWearSort = Boolean(advancedFilters.wearSort && advancedFilters.wearSort !== 'default');
+  const isCustomSort = sortBy === 'custom' && !hasWearSort;
   const canDragReorder = isCustomSort && !activeTrip;
   const canDragToCanvas = !isCustomSort;
 
@@ -164,7 +167,7 @@ export default function WardrobePanel({
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase().replace(/^#/, '');
-    return sortedItems.filter((item) => {
+    const matched = sortedItems.filter((item) => {
       const catMatch = activeCategory === '全部' || item.category === activeCategory;
       if (!catMatch) return false;
       const subMatch =
@@ -175,6 +178,8 @@ export default function WardrobePanel({
       if (
         !itemMatchesAdvancedFilters(item, advancedFilters, {
           activeTripCodeSet,
+          lastWornMap,
+          currentTemp,
         })
       ) {
         return false;
@@ -185,7 +190,17 @@ export default function WardrobePanel({
       const haystack = `${item.item_code || ''} ${item.brand || ''} ${item.name} ${item.category} ${item.sub_category || ''} ${item.color} ${item.material || ''} ${item.thickness || ''} ${item.fit} ${item.tempRange} ${item.reserved_note || ''} ${tagsJoined} ${seasonJoined}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [sortedItems, activeCategory, activeSubCategory, advancedFilters, activeTripCodeSet, searchQuery]);
+    return sortItemsByWearOrder(matched, advancedFilters.wearSort, lastWornMap);
+  }, [
+    sortedItems,
+    activeCategory,
+    activeSubCategory,
+    advancedFilters,
+    activeTripCodeSet,
+    lastWornMap,
+    currentTemp,
+    searchQuery,
+  ]);
 
   const handleDragStart = (e, itemId) => {
     if (canDragReorder) {
@@ -372,6 +387,8 @@ export default function WardrobePanel({
             showTripMembershipFilter={Boolean(activeTrip)}
             tripName={activeTrip?.name || ''}
             compact
+            enableWardrobeMode
+            currentTemp={currentTemp}
             rightSlot={
               <div className="relative shrink-0 flex items-center">
                 <ArrowUpDown className="w-3 h-3 text-[#9A5B32] absolute left-2 pointer-events-none" />
@@ -487,7 +504,7 @@ export default function WardrobePanel({
       </div>
 
       {/* 2-Column Garment Card Grid */}
-      <div className="flex-1 overflow-y-auto p-3.5 pb-[calc(5.2rem+env(safe-area-inset-bottom))] md:pb-5">
+      <div className="flex-1 overflow-y-auto p-3.5 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-5">
         {items.length === 0 ? (
           <div className="h-52 flex flex-col items-center justify-center text-center border border-dashed border-[#D8D4CB] bg-white/70 px-5">
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#9A5B32] mb-1">

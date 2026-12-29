@@ -39,6 +39,8 @@ import {
   getLocalTodayDateStr,
   normalizeWearHistoryEntry,
   normalizeWearHistoryList,
+  normalizePeopleTags,
+  collectKnownPeopleFromHistory,
   createWearHistoryEntry,
   buildLastWornMap,
   formatWearHistoryWeatherSummary,
@@ -68,6 +70,12 @@ import {
   normalizeProfilesList,
   createProfileObject,
   normalizePinCode,
+  loadAutoEnterLastProfile,
+  saveAutoEnterLastProfile,
+  loadLastProfileId,
+  saveLastProfileId,
+  clearLastProfileId,
+  resolveAutoEnterProfileId,
 } from './utils/profiles';
 import {
   ensureItemsHaveSeasons,
@@ -113,18 +121,23 @@ export default function App() {
 
   const [profiles, setProfiles] = useState(() => loadLocalProfiles());
   const [profilesLoading, setProfilesLoading] = useState(false);
+  const [autoEnterLastProfile, setAutoEnterLastProfile] = useState(() =>
+    loadAutoEnterLastProfile()
+  );
   const [activeProfileId, setActiveProfileId] = useState(() => {
     const wantsDirectOpen =
       Boolean(initialUrlParams.view) || initialUrlParams.canvasCodes.length > 0;
-    if (!wantsDirectOpen) return null;
     const list = loadLocalProfiles();
-    const main = list.find((p) => p.id === MAIN_PROFILE_ID) || list[0];
-    if (!main) return null;
-    // Never bypass an enabled PIN lock
-    if (main.pinEnabled && main.pinCode && !isProfileUnlocked(main)) {
-      return null;
+    if (wantsDirectOpen) {
+      const main = list.find((p) => p.id === MAIN_PROFILE_ID) || list[0];
+      if (!main) return null;
+      // Never bypass an enabled PIN lock
+      if (main.pinEnabled && main.pinCode && !isProfileUnlocked(main)) {
+        return null;
+      }
+      return main.id;
     }
-    return main.id;
+    return resolveAutoEnterProfileId(list, isProfileUnlocked);
   });
   const [pendingPinProfileId, setPendingPinProfileId] = useState(null);
 
@@ -135,6 +148,15 @@ export default function App() {
     setSelectorToast({ message, type });
     if (selectorToastTimerRef.current) clearTimeout(selectorToastTimerRef.current);
     selectorToastTimerRef.current = setTimeout(() => setSelectorToast(null), 3400);
+  }, []);
+
+  const handleToggleAutoEnterLastProfile = useCallback((checked) => {
+    const next = Boolean(checked);
+    setAutoEnterLastProfile(next);
+    saveAutoEnterLastProfile(next);
+    if (!next) {
+      clearLastProfileId();
+    }
   }, []);
 
   // Sync multi-profile directory (names & independent PIN settings) with Supabase on boot
@@ -151,6 +173,13 @@ export default function App() {
           const normalized = normalizeProfilesList(res.profiles);
           setProfiles(normalized);
           saveLocalProfiles(normalized);
+          const savedLastId = loadLastProfileId();
+          if (savedLastId && !normalized.some((p) => p.id === savedLastId)) {
+            clearLastProfileId();
+          }
+          setActiveProfileId((curr) =>
+            curr && !normalized.some((p) => p.id === curr) ? null : curr
+          );
         } else if (res.ok && res.profiles === null) {
           // Initialize cloud directory from local profile list silently
           const localList = loadLocalProfiles();
@@ -236,6 +265,9 @@ export default function App() {
 
       deleteProfileLocalData(profileId);
       lockProfileSession(profileId);
+      if (loadLastProfileId() === profileId) {
+        clearLastProfileId();
+      }
       setActiveProfileId((curr) => (curr === profileId ? null : curr));
       notifySelector(`已刪除「${deletedName}」的獨立衣櫃（主衣櫃不受影響）`);
 
@@ -255,9 +287,12 @@ export default function App() {
         setPendingPinProfileId(profileId);
         return;
       }
+      if (autoEnterLastProfile) {
+        saveLastProfileId(profileId);
+      }
       setActiveProfileId(profileId);
     },
-    [profiles]
+    [profiles, autoEnterLastProfile]
   );
 
   const handleLockNow = useCallback((profileIdToLock) => {
@@ -281,9 +316,14 @@ export default function App() {
           profiles={profiles}
           profilesLoading={profilesLoading}
           pendingPinProfile={pendingPinProfile}
+          autoEnterLastProfile={autoEnterLastProfile}
+          onToggleAutoEnterLastProfile={handleToggleAutoEnterLastProfile}
           onCancelPinPrompt={() => setPendingPinProfileId(null)}
           onUnlockPendingProfile={() => {
             if (pendingPinProfileId) {
+              if (autoEnterLastProfile) {
+                saveLastProfileId(pendingPinProfileId);
+              }
               setActiveProfileId(pendingPinProfileId);
               setPendingPinProfileId(null);
             }
@@ -361,6 +401,10 @@ function WardrobeStudio({
   const [wearHistoryModalConfig, setWearHistoryModalConfig] = useState(null);
   const lastWornMap = React.useMemo(
     () => buildLastWornMap(wearHistory),
+    [wearHistory]
+  );
+  const knownHistoryPeople = React.useMemo(
+    () => collectKnownPeopleFromHistory(wearHistory),
     [wearHistory]
   );
   const [legacyAiWornLibrary, setLegacyAiWornLibrary] = useState(() =>
@@ -1958,6 +2002,24 @@ function WardrobeStudio({
     [notify]
   );
 
+  const handleUpdateWearHistoryMeta = useCallback(
+    (historyId, { location = '', people = [] } = {}) => {
+      if (!historyId) return;
+      setWearHistory((prev) =>
+        prev.map((h) => {
+          if (!h || h.id !== historyId) return h;
+          return normalizeWearHistoryEntry({
+            ...h,
+            location: String(location || '').trim(),
+            people: normalizePeopleTags(people),
+          });
+        })
+      );
+      notify('已更新地點與人物標籤');
+    },
+    [notify]
+  );
+
   const handleSaveHistoryToDaily = useCallback(
     (historyEntry) => {
       if (!historyEntry) return;
@@ -2622,6 +2684,7 @@ function WardrobeStudio({
             tripItems={tripItems}
             tripUsageMap={activeTripUsageMap}
             lastWornMap={lastWornMap}
+            currentTemp={effectiveWeather?.temp ?? null}
             onOpenTravelCloset={() => handleOpenTopView('trips')}
             onUnlockTripMode={() => {
               setActiveTripId(null);
@@ -2741,6 +2804,7 @@ function WardrobeStudio({
               tripItems={tripItems}
               tripUsageMap={activeTripUsageMap}
               lastWornMap={lastWornMap}
+              currentTemp={effectiveWeather?.temp ?? null}
               onOpenTravelCloset={() => handleOpenTopView('trips')}
               onUnlockTripMode={() => {
                 setActiveTripId(null);
@@ -2979,6 +3043,7 @@ function WardrobeStudio({
           onClearExpiredPlannedLooks={handleClearExpiredPlannedLooks}
           onOpenNewWearHistory={handleOpenBackfillWearHistory}
           onOpenEditWearHistory={handleOpenEditWearHistory}
+          onUpdateWearHistoryMeta={handleUpdateWearHistoryMeta}
           onDeleteWearHistory={handleDeleteWearHistory}
           onLoadHistoryToCanvas={handleLoadHistoryToCanvas}
           onSaveHistoryToDaily={handleSaveHistoryToDaily}
@@ -3070,6 +3135,7 @@ function WardrobeStudio({
           mode={wearHistoryModalConfig.mode}
           items={items}
           weather={effectiveWeather}
+          knownPeople={knownHistoryPeople}
           initialEntry={wearHistoryModalConfig.initialEntry || null}
           initialItemCodes={wearHistoryModalConfig.initialItemCodes || []}
           initialNote={wearHistoryModalConfig.initialNote || ''}
@@ -3083,7 +3149,7 @@ function WardrobeStudio({
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-16 md:bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border backdrop-blur-sm pointer-events-none select-none animate-editorial-in max-w-[92vw] text-center ${
+          className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 inset-x-4 mx-auto w-fit z-[70] px-4 py-2 text-xs font-medium shadow-float border backdrop-blur-sm pointer-events-none select-none animate-editorial-in max-w-[92vw] text-center ${
             toast.type === 'error'
               ? 'bg-red-700/50 text-white border-red-900/50'
               : 'bg-[#18181B]/50 text-white border-[#9A5B32]/50'

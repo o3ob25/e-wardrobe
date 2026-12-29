@@ -117,3 +117,71 @@ export function getProfileMonogram(name = 'S') {
   if (!trimmed) return 'U';
   return trimmed.slice(0, 1).toUpperCase();
 }
+
+export const AUTO_ENTER_LAST_PROFILE_KEY = 'e_wardrobe_auto_enter_last_profile';
+export const LAST_PROFILE_ID_KEY = 'e_wardrobe_last_profile_id';
+
+export function loadAutoEnterLastProfile() {
+  try {
+    return localStorage.getItem(AUTO_ENTER_LAST_PROFILE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveAutoEnterLastProfile(enabled) {
+  try {
+    localStorage.setItem(AUTO_ENTER_LAST_PROFILE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadLastProfileId() {
+  try {
+    const val = localStorage.getItem(LAST_PROFILE_ID_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastProfileId(profileId) {
+  try {
+    if (profileId && String(profileId).trim()) {
+      localStorage.setItem(LAST_PROFILE_ID_KEY, String(profileId).trim());
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearLastProfileId() {
+  try {
+    localStorage.removeItem(LAST_PROFILE_ID_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Resolves whether app boot should skip ProfileSelectorScreen and auto-enter the last profile.
+ * Strictly guards against missing/deleted profiles and enabled PIN locks.
+ */
+export function resolveAutoEnterProfileId(profilesList = [], isUnlockedFn = null) {
+  if (!loadAutoEnterLastProfile()) return null;
+  const lastId = loadLastProfileId();
+  if (!lastId) return null;
+  const list = Array.isArray(profilesList) ? profilesList : [];
+  const target = list.find((p) => p && p.id === lastId);
+  if (!target) {
+    clearLastProfileId();
+    return null;
+  }
+  const unlocked = typeof isUnlockedFn === 'function' ? Boolean(isUnlockedFn(target)) : false;
+  if (target.pinEnabled && target.pinCode && !unlocked) {
+    return null;
+  }
+  return target.id;
+}
+

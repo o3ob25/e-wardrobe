@@ -15,6 +15,7 @@ import {
   Edit3,
   History,
   CloudSun,
+  MapPin,
 } from 'lucide-react';
 import { findItemByCodeOrId, normalizeItemCode } from '../utils/itemMeta';
 import {
@@ -25,13 +26,16 @@ import {
 } from '../utils/plannedLooks';
 import {
   normalizeWearHistoryList,
+  normalizePeopleTags,
   groupWearHistoryByDate,
   formatWearHistoryWeatherSummary,
   formatWearHistoryPlainText,
+  collectKnownPeopleFromHistory,
 } from '../utils/wearHistory';
 import GarmentIllustration from './GarmentIllustration';
 import LookbookCard from './LookbookCard';
 import PlannedLookFormModal from './PlannedLookFormModal';
+import WearHistoryMetaInputs from './WearHistoryMetaInputs';
 
 class LookbookErrorBoundary extends Component {
   constructor(props) {
@@ -273,6 +277,7 @@ export default function LookbookTravelModal({
   onClearExpiredPlannedLooks,
   onOpenNewWearHistory,
   onOpenEditWearHistory,
+  onUpdateWearHistoryMeta,
   onDeleteWearHistory,
   onLoadHistoryToCanvas,
   onSaveHistoryToDaily,
@@ -297,6 +302,9 @@ export default function LookbookTravelModal({
   const [showAddPlannedModal, setShowAddPlannedModal] = useState(false);
   const [editingPlannedEntry, setEditingPlannedEntry] = useState(null);
   const [historySearchQuery, setHistorySearchQuery] = useState('');
+  const [editingMetaId, setEditingMetaId] = useState(null);
+  const [draftMetaLocation, setDraftMetaLocation] = useState('');
+  const [draftMetaPeople, setDraftMetaPeople] = useState([]);
 
   useEffect(() => {
     if (initialTab === 'planned' || initialTab === 'daily' || initialTab === 'history') {
@@ -403,13 +411,42 @@ export default function LookbookTravelModal({
     [wearHistory]
   );
 
+  const knownPeople = useMemo(
+    () => collectKnownPeopleFromHistory(normalizedHistory),
+    [normalizedHistory]
+  );
+
+  const handleOpenMetaEditor = (entry) => {
+    if (!entry) return;
+    if (editingMetaId === entry.id) {
+      setEditingMetaId(null);
+      return;
+    }
+    setEditingMetaId(entry.id);
+    setDraftMetaLocation(entry.location || '');
+    setDraftMetaPeople(normalizePeopleTags(entry.people));
+  };
+
+  const handleSaveMetaEditor = (entryId) => {
+    if (!entryId) return;
+    onUpdateWearHistoryMeta?.(entryId, {
+      location: draftMetaLocation.trim(),
+      people: normalizePeopleTags(draftMetaPeople),
+    });
+    setEditingMetaId(null);
+  };
+
   const filteredHistory = useMemo(() => {
     const q = historySearchQuery.trim().toLowerCase();
     if (!q) return normalizedHistory;
+    const qClean = q.replace(/^#/, '');
     return normalizedHistory.filter((entry) => {
       if (!entry) return false;
-      const metaHay = `${entry.wornDate || ''} ${entry.weatherText || ''} ${entry.note || ''}`.toLowerCase();
-      if (metaHay.includes(q)) return true;
+      const peopleText = normalizePeopleTags(entry.people)
+        .map((p) => `#${p} ${p}`)
+        .join(' ');
+      const metaHay = `${entry.wornDate || ''} ${entry.weatherText || ''} ${entry.location || ''} ${peopleText} ${entry.note || ''}`.toLowerCase();
+      if (metaHay.includes(q) || (qClean && metaHay.includes(qClean))) return true;
       for (const code of Array.isArray(entry.itemCodes) ? entry.itemCodes : []) {
         if (String(code || '').toLowerCase().includes(q)) return true;
         const g = findItemByCodeOrId(items, code);
@@ -737,7 +774,7 @@ export default function LookbookTravelModal({
                       type="text"
                       value={historySearchQuery}
                       onChange={(e) => setHistorySearchQuery(e.target.value)}
-                      placeholder="搜尋備註（人名／場合）、單品短 ID（如 OUT-003）或名稱..."
+                      placeholder="搜尋地點、人物、備註、單品短 ID（如 OUT-003）或名稱..."
                       className="w-full min-w-0 max-w-full pl-8 pr-7 py-1.5 bg-[#FAF9F6] border border-[#D8D4CB] focus:border-[#18181B] focus:bg-white focus:outline-none text-xs"
                     />
                     {historySearchQuery && (
@@ -822,6 +859,9 @@ export default function LookbookTravelModal({
                           {group.entries.map((entry) => {
                             const weatherSummary = formatWearHistoryWeatherSummary(entry);
                             const codes = Array.isArray(entry.itemCodes) ? entry.itemCodes : [];
+                            const entryPeople = normalizePeopleTags(entry.people);
+                            const entryLocation = String(entry.location || '').trim();
+                            const isMetaOpen = editingMetaId === entry.id;
                             const resolvedList = codes.map((code) => ({
                               code,
                               garment: findItemByCodeOrId(items, code) || null,
@@ -832,11 +872,11 @@ export default function LookbookTravelModal({
                             return (
                               <article
                                 key={entry.id}
-                                className="bg-white border border-[#E2DFD7] hover:border-[#18181B] transition-colors p-3 sm:p-3.5 space-y-2.5 min-w-0 overflow-hidden"
+                                className="bg-white border border-[#E2DFD7] hover:border-[#18181B] transition-colors p-3 sm:p-3.5 space-y-2.5 min-w-0 w-full max-w-full overflow-x-hidden"
                               >
                                 {/* Meta Row */}
                                 <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                     <span className="font-mono text-[10.5px] font-semibold text-[#18181B] tabular-nums">
                                       {entry.wornDate}
                                     </span>
@@ -848,6 +888,43 @@ export default function LookbookTravelModal({
                                     <span className="px-1.5 py-0.5 bg-[#F6F5F2] border border-[#E2DFD7] font-mono text-[10px] text-[#52525B] tabular-nums">
                                       {codes.length} 件
                                     </span>
+                                    {entryLocation && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenMetaEditor(entry)}
+                                        title="點擊編輯地點／人物標籤"
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-[#FAF9F6] hover:bg-[#F4EAE2] border border-[#E2DFD7] hover:border-[#9A5B32]/45 text-[10px] font-medium text-[#52525B] hover:text-[#7C4421] max-w-full transition-colors"
+                                      >
+                                        <MapPin className="w-2.5 h-2.5 text-[#9A5B32] shrink-0" />
+                                        <span className="truncate max-w-[140px]">{entryLocation}</span>
+                                      </button>
+                                    )}
+                                    {entryPeople.map((person) => (
+                                      <button
+                                        key={person}
+                                        type="button"
+                                        onClick={() => handleOpenMetaEditor(entry)}
+                                        title="點擊編輯地點／人物標籤"
+                                        className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#F4EAE2]/85 hover:bg-[#F4EAE2] border border-[#9A5B32]/35 text-[10px] font-medium text-[#7C4421] max-w-full transition-colors"
+                                      >
+                                        <span className="truncate max-w-[120px]">#{person}</span>
+                                      </button>
+                                    ))}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenMetaEditor(entry)}
+                                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border text-[10px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                        isMetaOpen
+                                          ? 'bg-[#18181B] text-white border-[#18181B]'
+                                          : 'bg-white hover:bg-[#F6F5F2] text-[#71717A] hover:text-[#18181B] border-dashed border-[#D8D4CB]'
+                                      }`}
+                                    >
+                                      {isMetaOpen ? (
+                                        <span>收起</span>
+                                      ) : (
+                                        <span>+ 地點 / 人物</span>
+                                      )}
+                                    </button>
                                     {weatherSummary && (
                                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FAF9F6] border border-[#E2DFD7] text-[10.5px] text-[#52525B] max-w-full">
                                         <CloudSun className="w-3 h-3 text-[#9A5B32] shrink-0" />
@@ -861,7 +938,7 @@ export default function LookbookTravelModal({
                                     onClick={() =>
                                       onCopyText?.(
                                         formatWearHistoryPlainText(entry, items),
-                                        '已複製該筆穿搭歷史文字（含日期、天氣、短 ID 與備註）'
+                                        '已複製該筆穿搭歷史文字（含日期、天氣、地點、人物、短 ID 與備註）'
                                       )
                                     }
                                     title="複製此筆歷史文字（方便貼俾其他 AI）"
@@ -872,6 +949,36 @@ export default function LookbookTravelModal({
                                   </button>
                                 </div>
 
+                                {/* Inline Expandable Location & People Editor */}
+                                {isMetaOpen && (
+                                  <div className="bg-[#FAF9F6] border border-[#E2DFD7] p-2.5 space-y-2 w-full max-w-full min-w-0 overflow-x-hidden animate-editorial-in">
+                                    <WearHistoryMetaInputs
+                                      compact
+                                      location={draftMetaLocation}
+                                      onChangeLocation={setDraftMetaLocation}
+                                      people={draftMetaPeople}
+                                      onChangePeople={setDraftMetaPeople}
+                                      knownPeople={knownPeople}
+                                    />
+                                    <div className="flex items-center justify-end gap-1.5 pt-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingMetaId(null)}
+                                        className="px-2.5 py-1 bg-white border border-[#D8D4CB] text-[11px] font-medium text-[#52525B] hover:text-[#18181B]"
+                                      >
+                                        取消
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveMetaEditor(entry.id)}
+                                        className="px-3 py-1 bg-[#18181B] hover:bg-[#9A5B32] text-white text-[11px] font-semibold transition-colors"
+                                      >
+                                        儲存
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
                                 {/* Optional Note */}
                                 {entry.note && (
                                   <p className="text-xs text-[#18181B] bg-[#FAF9F6] border-l-2 border-[#9A5B32]/55 px-2.5 py-1.5 leading-relaxed break-words">
@@ -879,8 +986,8 @@ export default function LookbookTravelModal({
                                   </p>
                                 )}
 
-                                {/* Mini Thumbnails + Short IDs (live lookup from wardrobe items) */}
-                                <div className="flex flex-wrap gap-2 min-w-0">
+                                {/* Mini Thumbnails + Short IDs (responsive grid prevents right-edge clipping) */}
+                                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 w-full min-w-0">
                                   {resolvedList.map(({ code, garment }) => (
                                     <div
                                       key={code}
@@ -889,10 +996,10 @@ export default function LookbookTravelModal({
                                           ? `${garment.brand?.trim() ? `${garment.brand.trim()} ` : ''}${garment.name}`
                                           : '原單品已從衣櫃移除'
                                       }`}
-                                      className="flex flex-col items-center w-[54px] shrink-0"
+                                      className="flex flex-col items-center min-w-0 w-full"
                                     >
                                       <div
-                                        className={`w-11 h-11 rounded flex items-center justify-center p-1 overflow-hidden ${
+                                        className={`w-11 h-11 rounded flex items-center justify-center p-1 overflow-hidden shrink-0 ${
                                           garment
                                             ? 'bg-white border border-[#E2DFD7]'
                                             : 'bg-[#ECEAE4] border border-dashed border-[#C8C3B8]'
@@ -918,7 +1025,7 @@ export default function LookbookTravelModal({
                                         )}
                                       </div>
                                       <span
-                                        className={`mt-1 font-mono text-[9.5px] leading-none tracking-tight truncate max-w-full ${
+                                        className={`mt-1 font-mono text-[9.5px] leading-tight tracking-tight text-center w-full whitespace-nowrap ${
                                           garment
                                             ? 'font-semibold text-[#18181B]'
                                             : 'font-medium text-[#71717A]'

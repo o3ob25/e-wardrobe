@@ -771,7 +771,7 @@ export default function AiStylistPanel({
           e.preventDefault();
           handleSendChat();
         }}
-        className="px-3.5 py-2.5 pb-[calc(4.4rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-white border-t border-[#E2DFD7] flex items-center gap-2 shrink-0"
+        className="px-3.5 py-2.5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-white border-t border-[#E2DFD7] flex items-center gap-2 shrink-0"
       >
         <input
           type="text"

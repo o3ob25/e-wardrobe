@@ -55,6 +55,32 @@ function normalizeItemCodesList(rawCodes) {
   return out;
 }
 
+export function normalizePeopleTags(raw) {
+  let candidates = [];
+  if (Array.isArray(raw)) {
+    candidates = raw;
+  } else if (typeof raw === 'string') {
+    candidates = raw.split(/[,，;；]+/);
+  } else {
+    return [];
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of candidates) {
+    if (item === null || item === undefined) continue;
+    const cleaned = String(item)
+      .trim()
+      .replace(/^[#＃]+/, '')
+      .trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
 export function normalizeWearHistoryEntry(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
@@ -64,6 +90,8 @@ export function normalizeWearHistoryEntry(raw) {
   const humidity = normalizeOptionalNumber(raw.humidity, { min: 0, max: 100 });
   const weatherText = String(raw.weatherText || '').trim();
   const note = String(raw.note || '').trim();
+  const location = String(raw.location || '').trim();
+  const people = normalizePeopleTags(raw.people);
   const linkedPlannedId =
     typeof raw.linkedPlannedId === 'string' ? raw.linkedPlannedId.trim() : '';
 
@@ -86,6 +114,8 @@ export function normalizeWearHistoryEntry(raw) {
     humidity,
     weatherText,
     note,
+    location,
+    people,
     createdAt,
   };
   if (linkedPlannedId) {
@@ -114,6 +144,8 @@ export function createWearHistoryEntry({
   humidity = null,
   weatherText = '',
   note = '',
+  location = '',
+  people = [],
   linkedPlannedId = '',
 } = {}) {
   return normalizeWearHistoryEntry({
@@ -124,6 +156,8 @@ export function createWearHistoryEntry({
     humidity,
     weatherText,
     note,
+    location,
+    people,
     linkedPlannedId,
     createdAt: new Date().toISOString(),
   });
@@ -300,6 +334,30 @@ export function formatWearHistoryWeatherSummary(entry) {
   return parts.join(' · ');
 }
 
+export function collectKnownPeopleFromHistory(wearHistory = []) {
+  const sorted = sortWearHistory(wearHistory);
+  const stats = new Map();
+  let order = 0;
+  for (const entry of sorted) {
+    const tags = normalizePeopleTags(entry?.people);
+    for (const tag of tags) {
+      const key = tag.toLowerCase();
+      const existing = stats.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        stats.set(key, { label: tag, count: 1, firstSeenOrder: order++ });
+      }
+    }
+  }
+  return Array.from(stats.values())
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.firstSeenOrder - b.firstSeenOrder;
+    })
+    .map((x) => x.label);
+}
+
 export function formatWearHistoryPlainText(entry, items = []) {
   if (!entry || typeof entry !== 'object') return '';
   const weatherSummary = formatWearHistoryWeatherSummary(entry);
@@ -307,6 +365,14 @@ export function formatWearHistoryPlainText(entry, items = []) {
   if (weatherSummary) headerParts.push(weatherSummary);
 
   const lines = [headerParts.join(' · ')];
+  const loc = String(entry.location || '').trim();
+  if (loc) {
+    lines.push(`地點：${loc}`);
+  }
+  const people = normalizePeopleTags(entry.people);
+  if (people.length > 0) {
+    lines.push(`人物：${people.map((p) => `#${p}`).join(' ')}`);
+  }
   const codes = Array.isArray(entry.itemCodes) ? entry.itemCodes : [];
   for (const code of codes) {
     const g = findItemByCodeOrId(items, code);

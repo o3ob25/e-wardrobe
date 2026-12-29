@@ -1421,7 +1421,7 @@ export default function CanvasStudio({
       )}
 
       {/* Bottom Studio Action Bar */}
-      <div className="px-3 sm:px-4 py-2.5 pb-[calc(4.4rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-3 sm:px-4 py-2.5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
         {/* Left AI Action Capsule Buttons + Collapsible Stylist Note Pill */}
         <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none">
           <button
