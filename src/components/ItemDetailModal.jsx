@@ -97,6 +97,7 @@ export default function ItemDetailModal({
   onAddToCanvas,
   onNotify,
   lastWornInfo = null,
+  isOffline = false,
 }) {
   const LAST_TRIP_STORAGE_KEY = 'ewardrobe_last_travel_trip_id';
   const PACKING_STATUS_OPTIONS = [
@@ -385,6 +386,12 @@ export default function ItemDetailModal({
   const runVisionAutoFill = useCallback(
     async (imageSource, { manualTrigger = true } = {}) => {
       if (!imageSource) return;
+      if (isOffline) {
+        if (manualTrigger) {
+          onNotify('離線中暫不可用 AI 辨識填表', 'info');
+        }
+        return;
+      }
       if (!geminiApiKey?.trim()) {
         if (manualTrigger) {
           onNotify('請先於「⚙️ 設定 → 🔑 API 設定」或右側「AI 造型顧問」填寫 Gemini API Key', 'error');
@@ -459,7 +466,7 @@ export default function ItemDetailModal({
         onNotify('🖼️ 已更新為主圖（保留完整原圖）');
         onPatchItem?.(item.id, { mainImage: dataUrl, originalImage: dataUrl });
 
-        if (isSupabaseConfigured) {
+        if (isSupabaseConfigured && !isOffline) {
           uploadDataUrlToSupabaseStorage(dataUrl, `orig-${item.id}`, profileId).then((res) => {
             if (res.uploaded && res.url) {
               setOriginalImage((prev) => (prev === dataUrl ? res.url : prev));
@@ -469,7 +476,7 @@ export default function ItemDetailModal({
           });
         }
 
-        if (geminiApiKey?.trim()) {
+        if (!isOffline && geminiApiKey?.trim()) {
           analyzeGarmentAnchorsWithGemini({
             apiKey: geminiApiKey,
             model: geminiModel,
@@ -747,7 +754,7 @@ export default function ItemDetailModal({
           }
         }
 
-        if (geminiApiKey?.trim()) {
+        if (!isOffline && geminiApiKey?.trim()) {
           analyzeGarmentAnchorsWithGemini({
             apiKey: geminiApiKey,
             model: geminiModel,
@@ -2117,11 +2124,15 @@ export default function ItemDetailModal({
                             onClick={() =>
                               runVisionAutoFill(originalImage || mainImage, { manualTrigger: true })
                             }
-                            disabled={processingMain || visionLoading}
-                            title="由 Gemini Vision 看圖自動辨識並更新單品資料"
+                            disabled={processingMain || visionLoading || isOffline}
+                            title={
+                              isOffline
+                                ? '離線中暫不可用 AI 辨識填表'
+                                : '由 Gemini Vision 看圖自動辨識並更新單品資料'
+                            }
                             className="min-w-0 truncate py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors"
                           >
-                            ✨ AI 辨識填表
+                            {isOffline ? '✨ 離線暫停' : '✨ AI 辨識填表'}
                           </button>
 
                           <button

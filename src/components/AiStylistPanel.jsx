@@ -70,6 +70,7 @@ export default function AiStylistPanel({
   onSaveAiConfig,
   onOpenApiSettings,
   onNotify,
+  isOffline = false,
 }) {
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyDraft, setApiKeyDraft] = useState(openaiApiKey || '');
@@ -213,6 +214,10 @@ export default function AiStylistPanel({
     : `備援 Gemini · ${geminiModel || DEFAULT_GEMINI_MODEL}`;
 
   const handleSendChat = async (customText) => {
+    if (isOffline) {
+      onNotify?.('離線中暫不可用 AI 造型顧問', 'info');
+      return;
+    }
     const question = (typeof customText === 'string' ? customText : chatInput).trim();
     if (!question || chatLoading) return;
 
@@ -419,12 +424,19 @@ export default function AiStylistPanel({
             <button
               type="button"
               onClick={onRefreshWeather}
-              title="重新抓取香港天文台（屯門）實時天氣"
-              className="inline-flex items-center gap-1 text-[10px] font-mono text-[#71717A] hover:text-[#9A5B32] transition-colors"
+              disabled={isOffline}
+              title={
+                isOffline
+                  ? `離線快取 · 最後更新 ${weather?.fetchedAt || '未知'}`
+                  : '重新抓取香港天文台（屯門）實時天氣'
+              }
+              className="inline-flex items-center gap-1 text-[10px] font-mono text-[#71717A] hover:text-[#9A5B32] disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
             >
-              <RefreshCw className={`w-3 h-3 ${weatherLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3 h-3 ${!isOffline && weatherLoading ? 'animate-spin' : ''}`} />
               <span>
-                {weather?.isManual
+                {isOffline
+                  ? `離線快取 · ${weather?.fetchedAt || '預設氣象'}`
+                  : weather?.isManual
                   ? '手動模擬'
                   : weather?.source === 'hko'
                   ? '香港天文台（屯門）'
@@ -748,19 +760,25 @@ export default function AiStylistPanel({
 
           {/* Quick Question Chips */}
           <div className="px-2.5 py-1.5 border-t border-[#F0EDE6] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {[
-              '點評目前畫布穿搭與捲袖/層次細節',
-              '用這批單品給我 2 套顯瘦方案',
-            ].map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => handleSendChat(q)}
-                className="shrink-0 px-2 py-0.5 text-[10px] bg-[#FAF9F6] hover:bg-[#18181B] hover:text-white text-[#52525B] border border-[#E2DFD7] transition-colors"
-              >
-                {q}
-              </button>
-            ))}
+            {isOffline ? (
+              <span className="text-[10.5px] text-[#7C4421] bg-[#F4EAE2]/80 border border-[#9A5B32]/30 px-2 py-0.5 whitespace-nowrap">
+                離線中暫不可用 AI 對話（恢復連線後即可繼續）
+              </span>
+            ) : (
+              [
+                '點評目前畫布穿搭與捲袖/層次細節',
+                '用這批單品給我 2 套顯瘦方案',
+              ].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => handleSendChat(q)}
+                  className="shrink-0 px-2 py-0.5 text-[10px] bg-[#FAF9F6] hover:bg-[#18181B] hover:text-white text-[#52525B] border border-[#E2DFD7] transition-colors"
+                >
+                  {q}
+                </button>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -777,12 +795,14 @@ export default function AiStylistPanel({
           type="text"
           value={chatInput}
           onChange={(e) => setChatInput(e.target.value)}
-          placeholder="詢問搭配、層次穿法或顯瘦比例..."
-          className="flex-1 px-2.5 py-1.5 text-xs bg-[#F6F5F2] border border-[#E2DFD7] focus:border-[#18181B] focus:bg-white focus:outline-none"
+          disabled={isOffline}
+          placeholder={isOffline ? '離線中暫不可用...' : '詢問搭配、層次穿法或顯瘦比例...'}
+          className="flex-1 px-2.5 py-1.5 text-xs bg-[#F6F5F2] border border-[#E2DFD7] focus:border-[#18181B] focus:bg-white focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
         />
         <button
           type="submit"
-          disabled={chatLoading || !chatInput.trim()}
+          disabled={isOffline || chatLoading || !chatInput.trim()}
+          title={isOffline ? '離線中暫不可用' : '發送訊息'}
           className="px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-40 text-white text-xs font-medium inline-flex items-center gap-1 transition-colors shrink-0"
         >
           <Send className="w-3.5 h-3.5" />

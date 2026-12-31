@@ -61,6 +61,7 @@ export default function AddItemModal({
   geminiModel,
   geminiLiteModel = '',
   geminiThinkingLevel = 'default',
+  isOffline = false,
   onClose,
   onAddItem,
   onNotify,
@@ -147,6 +148,12 @@ export default function AddItemModal({
   const runVisionAutoFill = useCallback(
     async (imageSource, { manualTrigger = false } = {}) => {
       if (!imageSource) return;
+      if (isOffline) {
+        if (manualTrigger) {
+          onNotify('離線中暫不可用 AI 辨識填表', 'info');
+        }
+        return;
+      }
       if (!geminiApiKey?.trim()) {
         if (manualTrigger) {
           onNotify('請先於右側「AI 造型師 → API 設定」填寫 Gemini API Key', 'error');
@@ -194,7 +201,7 @@ export default function AddItemModal({
         setVisionLoading(false);
       }
     },
-    [geminiApiKey, geminiModel, geminiLiteModel, geminiThinkingLevel, onNotify, productUrl]
+    [geminiApiKey, geminiModel, geminiLiteModel, geminiThinkingLevel, isOffline, onNotify, productUrl]
   );
 
   // Unified upload/paste flow: always keeps full intact `originalImage` first (no forced auto-cutout)
@@ -218,10 +225,14 @@ export default function AddItemModal({
 
         setOriginalImage(dataUrl);
         setMainImage(dataUrl);
-        setImageNote('🖼️ 已載入完整原圖；如需透明底可點擊下方「✂️ 去背」或「📐 剪裁 / 放大」');
+        setImageNote(
+          isOffline
+            ? '🖼️ 離線暫存原圖（恢復連線後自動同步上傳至雲端）'
+            : '🖼️ 已載入完整原圖；如需透明底可點擊下方「✂️ 去背」或「📐 剪裁 / 放大」'
+        );
 
         // Upload intact original to Supabase Storage in background if connected
-        if (isSupabaseConfigured) {
+        if (isSupabaseConfigured && !isOffline) {
           uploadDataUrlToSupabaseStorage(dataUrl, 'orig-new-item', profileId).then((res) => {
             if (res.uploaded && res.url) {
               setOriginalImage((prev) => (prev === dataUrl ? res.url : prev));
@@ -230,8 +241,8 @@ export default function AddItemModal({
           });
         }
 
-        // Automatically run Gemini Vision photo-to-form recognition if API Key is configured
-        if (geminiApiKey?.trim()) {
+        // Automatically run Gemini Vision photo-to-form recognition if API Key is configured and online
+        if (!isOffline && geminiApiKey?.trim()) {
           runVisionAutoFill(dataUrl, { manualTrigger: false });
         }
       } catch (err) {
@@ -245,7 +256,7 @@ export default function AddItemModal({
         setBgProgressText('');
       }
     },
-    [geminiApiKey, onNotify, profileId, runVisionAutoFill]
+    [geminiApiKey, isOffline, onNotify, profileId, runVisionAutoFill]
   );
 
   // On-demand manual background removal button: "✂️ 去背"
@@ -1035,11 +1046,15 @@ export default function AddItemModal({
                         onClick={() =>
                           runVisionAutoFill(originalImage || mainImage, { manualTrigger: true })
                         }
-                        disabled={imageProcessing || visionLoading}
-                        title="由 Gemini Vision 看圖自動辨識並填入單品資料"
+                        disabled={imageProcessing || visionLoading || isOffline}
+                        title={
+                          isOffline
+                            ? '離線中暫不可用 AI 辨識填表'
+                            : '由 Gemini Vision 看圖自動辨識並填入單品資料'
+                        }
                         className="min-w-0 truncate py-1.5 px-2 bg-[#F4EAE2] hover:bg-[#9A5B32] disabled:opacity-50 text-[#7C4421] hover:text-white border border-[#9A5B32]/40 text-xs font-semibold transition-colors"
                       >
-                        ✨ AI 辨識填表
+                        {isOffline ? '✨ 離線暫停' : '✨ AI 辨識填表'}
                       </button>
 
                       <button

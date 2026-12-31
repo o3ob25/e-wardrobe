@@ -209,6 +209,7 @@ export default function CanvasStudio({
   onOpenLogWearHistory,
   allowCanvasDrop = false,
   onDropItemToCanvas,
+  isOffline = false,
 }) {
   const canvasRef = useRef(null);
   const proportionStageRef = useRef(null);
@@ -227,6 +228,7 @@ export default function CanvasStudio({
   const [draggingUid, setDraggingUid] = useState(null);
   const [pinchingUid, setPinchingUid] = useState(null);
   const [isDragOverCanvas, setIsDragOverCanvas] = useState(false);
+  const [failedImgIds, setFailedImgIds] = useState(() => new Set());
 
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -1107,11 +1109,19 @@ export default function CanvasStudio({
                       mobileImgMaxHeight ? '[&>svg]:max-h-[var(--mobile-item-max-h)]' : ''
                     }`}
                   >
-                    {garment.mainImage ? (
+                    {garment.mainImage && !failedImgIds.has(garment.id) ? (
                       <img
                         src={garment.mainImage}
                         alt={garment.name}
                         draggable={false}
+                        onError={() =>
+                          setFailedImgIds((prev) => {
+                            if (prev.has(garment.id)) return prev;
+                            const next = new Set(prev);
+                            next.add(garment.id);
+                            return next;
+                          })
+                        }
                         style={mobileImgMaxHeight ? { maxHeight: mobileImgMaxHeight } : undefined}
                         className="w-full h-auto object-contain drop-shadow-[0_8px_14px_rgba(24,24,27,0.12)] pointer-events-none select-none"
                       />
@@ -1422,34 +1432,44 @@ export default function CanvasStudio({
 
       {/* Bottom Studio Action Bar */}
       <div className="px-3 sm:px-4 py-2.5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-2.5 bg-[#F6F5F2] border-t border-[#E2DFD7] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        {/* Left AI Action Capsule Buttons + Collapsible Stylist Note Pill */}
+          {/* Left AI Action Capsule Buttons + Collapsible Stylist Note Pill */}
         <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none">
           <button
             type="button"
             onClick={onAutoOutfit}
-            disabled={autoOutfitLoading}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-60 text-white text-xs font-semibold tracking-wide shadow-sm transition-all whitespace-nowrap"
+            disabled={autoOutfitLoading || isOffline}
+            title={isOffline ? '離線中暫不可用 AI 一鍵搭配' : '根據氣溫與風格一鍵生成搭配'}
+            data-testid="canvas-auto-outfit-btn"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wide shadow-sm transition-all whitespace-nowrap"
           >
             {autoOutfitLoading && (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D8B296]" />
             )}
-            <span>{autoOutfitLoading ? '造型搭配中...' : '✨ 一鍵為我搭配'}</span>
+            <span>
+              {autoOutfitLoading
+                ? '造型搭配中...'
+                : isOffline
+                ? '✨ 一鍵搭配（離線）'
+                : '✨ 一鍵為我搭配'}
+            </span>
           </button>
 
           <button
             type="button"
-            disabled={!autoOutfitNote}
+            disabled={!autoOutfitNote || isOffline}
             aria-expanded={Boolean(autoOutfitNote && isOutfitNoteOpen)}
             onClick={onToggleOutfitNote}
             title={
-              !autoOutfitNote
+              isOffline
+                ? '離線中暫不可用'
+                : !autoOutfitNote
                 ? '點擊左側「✨ 一鍵為我搭配」生成造型後即可查看或收起造型師點評'
                 : isOutfitNoteOpen
                 ? '收起畫布底部的造型師推薦點評框，還原完整無遮擋畫布'
                 : '重新展開畫布底部的造型師推薦點評框'
             }
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap ${
-              !autoOutfitNote
+              !autoOutfitNote || isOffline
                 ? 'bg-[#EFECE5] text-[#A1A1AA] border-[#E2DFD7] cursor-not-allowed opacity-65'
                 : isOutfitNoteOpen
                 ? 'bg-[#F4EAE2] text-[#7C4421] border-[#9A5B32] hover:bg-[#EAD7C7] shadow-sm'
@@ -1457,7 +1477,11 @@ export default function CanvasStudio({
             }`}
           >
             <span>
-              {autoOutfitNote && isOutfitNoteOpen ? '✨ 收起點評 ▴' : '✨ 造型師點評 ▾'}
+              {isOffline
+                ? '離線中暫不可用'
+                : autoOutfitNote && isOutfitNoteOpen
+                ? '✨ 收起點評 ▴'
+                : '✨ 造型師點評 ▾'}
             </span>
           </button>
         </div>

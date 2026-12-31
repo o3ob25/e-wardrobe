@@ -56,10 +56,17 @@ export function translateWmoCode(code) {
   return '多雲';
 }
 
-async function fetchHkoTuenMunWeather() {
+import {
+  isManualOfflineActive,
+  loadCachedWeatherSync,
+  saveCachedWeather,
+  WEAK_SIGNAL_TIMEOUT_MS,
+} from './offlineStore';
+
+async function fetchHkoTuenMunWeather(timeoutMs = WEAK_SIGNAL_TIMEOUT_MS) {
   const url = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc';
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeout);
@@ -75,6 +82,7 @@ async function fetchHkoTuenMunWeather() {
     }
     const humVal = json?.humidity?.data?.[0]?.value;
     const iconCode = Array.isArray(json?.icon) ? json.icon[0] : json?.icon;
+    const now = new Date();
     return {
       cityId: 'hongkong',
       cityName: '屯門',
@@ -84,7 +92,8 @@ async function fetchHkoTuenMunWeather() {
       condition: translateHkoIcon(iconCode),
       source: 'hko',
       isLive: true,
-      fetchedAt: new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }),
+      fetchedAt: now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }),
+      fetchedAtIso: now.toISOString(),
     };
   } catch (err) {
     clearTimeout(timeout);
@@ -92,12 +101,36 @@ async function fetchHkoTuenMunWeather() {
   }
 }
 
-export async function fetchCityWeather(cityId) {
+export async function fetchCityWeather(cityId, { timeoutMs = 4500 } = {}) {
   const city = CITIES[cityId] || CITIES.hongkong;
+  const cached = loadCachedWeatherSync(city.id);
+
+  // Strictly block outbound weather fetches when manual offline or browser offline
+  if (
+    isManualOfflineActive() ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    if (cached) {
+      return { ...cached, isLive: false, isCached: true };
+    }
+    return {
+      cityId: city.id,
+      cityName: city.name,
+      temp: city.fallbackTemp,
+      humidity: city.fallbackHumidity,
+      condition: city.fallbackCondition,
+      source: 'fallback',
+      isLive: false,
+      isCached: true,
+      fetchedAt: '預設氣象',
+    };
+  }
 
   if (city.id === 'hongkong') {
     try {
-      return await fetchHkoTuenMunWeather();
+      const liveHko = await fetchHkoTuenMunWeather(timeoutMs);
+      saveCachedWeather(city.id, liveHko).catch(() => {});
+      return liveHko;
     } catch (hkoErr) {
       console.warn('[Weather] HKO API fallback to Open-Meteo:', hkoErr?.message);
     }
@@ -107,7 +140,7 @@ export async function fetchCityWeather(cityId) {
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 7000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeout);
 
@@ -118,7 +151,8 @@ export async function fetchCityWeather(cityId) {
       throw new Error('Invalid Open-Meteo response');
     }
 
-    return {
+    const now = new Date();
+    const liveData = {
       cityId: city.id,
       cityName: city.name,
       temp: Math.round(current.temperature_2m),
@@ -126,10 +160,16 @@ export async function fetchCityWeather(cityId) {
       condition: translateWmoCode(current.weather_code),
       source: 'open-meteo',
       isLive: true,
-      fetchedAt: new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }),
+      fetchedAt: now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }),
+      fetchedAtIso: now.toISOString(),
     };
+    saveCachedWeather(city.id, liveData).catch(() => {});
+    return liveData;
   } catch (err) {
     console.warn(`[Weather] Open-Meteo fallback for ${city.name}:`, err?.message);
+    if (cached) {
+      return { ...cached, isLive: false, isCached: true };
+    }
     return {
       cityId: city.id,
       cityName: city.name,

@@ -86,16 +86,36 @@ import { ensureItemBrandField, migrateItemsBrandSplit } from './utils/brands';
 import { migrateItemsTaxonomy } from './utils/taxonomy';
 import { fetchCityWeather, CITIES } from './utils/weather';
 import { reorderItemsById } from './utils/wardrobeSort';
+import SyncConflictModal from './components/SyncConflictModal';
 import {
   isSupabaseConfigured,
   ENV_GEMINI_API_KEY,
   ENV_OPENAI_API_KEY,
   fetchCloudWardrobe,
+  fetchCloudWardrobeMeta,
   pushCloudWardrobe,
   deleteCloudWardrobe,
   fetchCloudProfiles,
   pushCloudProfiles,
 } from './utils/supabaseClient';
+import {
+  loadManualOffline,
+  saveManualOffline,
+  loadProfileSnapshot,
+  saveProfileSnapshot,
+  deleteProfileSnapshot,
+  saveProfilesMetaSnapshot,
+  loadProfilesMetaSnapshot,
+  loadCachedWeatherSync,
+  loadCachedWeather,
+  saveCachedWeather,
+  collectCacheableImageUrls,
+  preloadProfileImages,
+  getCachedImageCount,
+  clearOfflineCaches,
+  isNetworkOrTimeoutError,
+  WEAK_SIGNAL_TIMEOUT_MS,
+} from './utils/offlineStore';
 import {
   isProfileUnlocked,
   lockProfileSession,
@@ -150,6 +170,40 @@ export default function App() {
     selectorToastTimerRef.current = setTimeout(() => setSelectorToast(null), 3400);
   }, []);
 
+  // Global offline state: manualOffline (localStorage) || isBrowserOffline || isWeakSignalOffline
+  const [manualOffline, setManualOffline] = useState(() => loadManualOffline());
+  const [isBrowserOffline, setIsBrowserOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+  const [isWeakSignalOffline, setIsWeakSignalOffline] = useState(false);
+
+  const isOffline = manualOffline || isBrowserOffline || isWeakSignalOffline;
+  const offlineStatusLabel = manualOffline
+    ? '手動離線'
+    : isBrowserOffline
+    ? '偵測無網路'
+    : isWeakSignalOffline
+    ? '弱訊號自動離線'
+    : '正常連線';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleOnline = () => setIsBrowserOffline(false);
+    const handleOffline = () => setIsBrowserOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const handleSetManualOffline = useCallback((nextEnabled) => {
+    const clean = saveManualOffline(Boolean(nextEnabled));
+    setManualOffline(clean);
+    setIsWeakSignalOffline(false);
+  }, []);
+
   const handleToggleAutoEnterLastProfile = useCallback((checked) => {
     const next = Boolean(checked);
     setAutoEnterLastProfile(next);
@@ -159,20 +213,31 @@ export default function App() {
     }
   }, []);
 
-  // Sync multi-profile directory (names & independent PIN settings) with Supabase on boot
+  // Sync multi-profile directory (names & independent PIN settings) with Supabase on boot (or IndexedDB mirror offline)
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
-
     let cancelled = false;
     (async () => {
+      const idbProfiles = await loadProfilesMetaSnapshot();
+      if (!cancelled && Array.isArray(idbProfiles) && idbProfiles.length > 0) {
+        const localNow = loadLocalProfiles();
+        if (localNow.length <= 1 && idbProfiles.length > localNow.length) {
+          const normalizedIdb = normalizeProfilesList(idbProfiles);
+          setProfiles(normalizedIdb);
+          saveLocalProfiles(normalizedIdb);
+        }
+      }
+
+      if (!isSupabaseConfigured || manualOffline || isBrowserOffline) return;
+
       setProfilesLoading(true);
       try {
-        const res = await fetchCloudProfiles();
+        const res = await fetchCloudProfiles({ timeoutMs: WEAK_SIGNAL_TIMEOUT_MS });
         if (cancelled) return;
         if (res.ok && Array.isArray(res.profiles)) {
           const normalized = normalizeProfilesList(res.profiles);
           setProfiles(normalized);
           saveLocalProfiles(normalized);
+          saveProfilesMetaSnapshot(normalized).catch(() => {});
           const savedLastId = loadLastProfileId();
           if (savedLastId && !normalized.some((p) => p.id === savedLastId)) {
             clearLastProfileId();
@@ -181,9 +246,11 @@ export default function App() {
             curr && !normalized.some((p) => p.id === curr) ? null : curr
           );
         } else if (res.ok && res.profiles === null) {
-          // Initialize cloud directory from local profile list silently
           const localList = loadLocalProfiles();
+          saveProfilesMetaSnapshot(localList).catch(() => {});
           pushCloudProfiles(localList).catch(() => {});
+        } else if (res.isTimeout) {
+          setIsWeakSignalOffline(true);
         }
       } finally {
         if (!cancelled) setProfilesLoading(false);
@@ -193,24 +260,25 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [manualOffline, isBrowserOffline]);
 
   const handleCreateProfile = useCallback(
     async ({ name, avatarColor }) => {
       const created = createProfileObject(name, avatarColor);
       const nextList = normalizeProfilesList([...loadLocalProfiles(), created]);
       saveLocalProfiles(nextList);
+      saveProfilesMetaSnapshot(nextList).catch(() => {});
       setProfiles(nextList);
       notifySelector(`✨ 已建立「${created.name}」獨立衣櫃，點擊頭像即可進入！`);
 
-      if (isSupabaseConfigured) {
+      if (isSupabaseConfigured && !isOffline) {
         const res = await pushCloudProfiles(nextList);
         if (!res.ok && res.error) {
           console.warn('[Profiles] Cloud profile sync skipped:', res.error);
         }
       }
     },
-    [notifySelector]
+    [notifySelector, isOffline]
   );
 
   const handleUpdateProfile = useCallback(
@@ -241,14 +309,15 @@ export default function App() {
         )
       );
       saveLocalProfiles(nextList);
+      saveProfilesMetaSnapshot(nextList).catch(() => {});
       setProfiles(nextList);
       notifySelector(`已更新「${nextName}」使用者設定`);
 
-      if (isSupabaseConfigured) {
+      if (isSupabaseConfigured && !isOffline) {
         await pushCloudProfiles(nextList).catch(() => {});
       }
     },
-    [notifySelector]
+    [notifySelector, isOffline]
   );
 
   const handleDeleteProfile = useCallback(
@@ -261,9 +330,11 @@ export default function App() {
         currentList.filter((p) => p.id !== profileId)
       );
       saveLocalProfiles(nextList);
+      saveProfilesMetaSnapshot(nextList).catch(() => {});
       setProfiles(nextList);
 
       deleteProfileLocalData(profileId);
+      deleteProfileSnapshot(profileId).catch(() => {});
       lockProfileSession(profileId);
       if (loadLastProfileId() === profileId) {
         clearLastProfileId();
@@ -271,12 +342,12 @@ export default function App() {
       setActiveProfileId((curr) => (curr === profileId ? null : curr));
       notifySelector(`已刪除「${deletedName}」的獨立衣櫃（主衣櫃不受影響）`);
 
-      if (isSupabaseConfigured) {
+      if (isSupabaseConfigured && !isOffline) {
         await deleteCloudWardrobe(profileId);
         pushCloudProfiles(nextList).catch(() => {});
       }
     },
-    [notifySelector]
+    [notifySelector, isOffline]
   );
 
   const handleSelectProfile = useCallback(
@@ -355,6 +426,13 @@ export default function App() {
       key={activeProfile.id}
       profile={activeProfile}
       initialUrlParams={initialUrlParams}
+      manualOffline={manualOffline}
+      isBrowserOffline={isBrowserOffline}
+      isWeakSignalOffline={isWeakSignalOffline}
+      isOffline={isOffline}
+      offlineStatusLabel={offlineStatusLabel}
+      onSetManualOffline={handleSetManualOffline}
+      onSetWeakSignalOffline={setIsWeakSignalOffline}
       onUpdateProfile={(updates) => handleUpdateProfile(activeProfile.id, updates)}
       onSwitchProfile={() => {
         lockProfileSession(activeProfile.id);
@@ -368,6 +446,13 @@ export default function App() {
 function WardrobeStudio({
   profile,
   initialUrlParams = { view: null, canvasCodes: [], canvasMode: null },
+  manualOffline = false,
+  isBrowserOffline = false,
+  isWeakSignalOffline = false,
+  isOffline = false,
+  offlineStatusLabel = '正常連線',
+  onSetManualOffline,
+  onSetWeakSignalOffline,
   onUpdateProfile,
   onSwitchProfile,
   onLockNow,
@@ -504,32 +589,65 @@ function WardrobeStudio({
   const urlCanvasModeRef = useRef(initialUrlParams?.canvasMode || 'flatlay');
   const urlCanvasCodesRef = useRef(initialUrlParams?.canvasCodes || []);
 
-  // Supabase Cloud Sync states
-  const [syncStatus, setSyncStatus] = useState(
-    isSupabaseConfigured ? 'syncing' : 'local'
-  ); // 'local' | 'syncing' | 'synced' | 'error'
+  // Supabase Cloud Sync & Offline Queue states
+  const [syncStatus, setSyncStatus] = useState(() =>
+    !isSupabaseConfigured ? 'local' : isOffline ? 'offline' : 'syncing'
+  ); // 'local' | 'offline' | 'syncing' | 'synced' | 'error'
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [baseRemoteUpdatedAt, setBaseRemoteUpdatedAt] = useState(null);
+  const [localModifiedAt, setLocalModifiedAt] = useState(null);
+  const [hasPendingChanges, setHasPendingChanges] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [syncError, setSyncError] = useState('');
   const [syncProgressText, setSyncProgressText] = useState('');
+  const [cachedImageCount, setCachedImageCount] = useState(0);
+  const [preloadingImages, setPreloadingImages] = useState(false);
+  const [preloadProgressText, setPreloadProgressText] = useState('');
+  const [syncConflict, setSyncConflict] = useState(null);
+  const [resolvingConflict, setResolvingConflict] = useState(false);
 
   const isMountedRef = useRef(true);
   const cloudHydratedRef = useRef(false);
   const skipNextAutoSyncRef = useRef(false);
   const debounceSyncTimerRef = useRef(null);
   const latestPayloadRef = useRef(null);
+  const isOfflineRef = useRef(isOffline);
+  isOfflineRef.current = isOffline;
+  const manualOfflineRef = useRef(manualOffline);
+  manualOfflineRef.current = manualOffline;
+  const hasPendingChangesRef = useRef(hasPendingChanges);
+  hasPendingChangesRef.current = hasPendingChanges;
+  const pendingSyncCountRef = useRef(pendingSyncCount);
+  pendingSyncCountRef.current = pendingSyncCount;
+  const baseRemoteUpdatedAtRef = useRef(baseRemoteUpdatedAt);
+  baseRemoteUpdatedAtRef.current = baseRemoteUpdatedAt;
+  const localModifiedAtRef = useRef(localModifiedAt);
+  localModifiedAtRef.current = localModifiedAt;
+  const lastSyncedAtRef = useRef(lastSyncedAt);
+  lastSyncedAtRef.current = lastSyncedAt;
+  const syncConflictRef = useRef(syncConflict);
+  syncConflictRef.current = syncConflict;
+  const reconcilingRef = useRef(false);
+  const idlePreloadTriggeredRef = useRef(false);
+  const preloadAbortRef = useRef(false);
+  const prevWasOfflineRef = useRef(isOffline);
 
   useEffect(() => {
     isMountedRef.current = true;
+    preloadAbortRef.current = false;
     return () => {
       isMountedRef.current = false;
+      preloadAbortRef.current = true;
       if (debounceSyncTimerRef.current) {
         clearTimeout(debounceSyncTimerRef.current);
       }
     };
   }, []);
 
-  // Live weather state
+  // Live / Cached weather state (hydrates synchronously from last cached weather if present)
   const [liveWeather, setLiveWeather] = useState(() => {
+    const cached = loadCachedWeatherSync(initialData.current.selectedCity);
+    if (cached) return cached;
     const c = CITIES[initialData.current.selectedCity] || CITIES.hongkong;
     return {
       cityId: c.id,
@@ -538,8 +656,11 @@ function WardrobeStudio({
       humidity: c.fallbackHumidity,
       condition: c.fallbackCondition,
       isLive: false,
+      fetchedAt: '預設氣象',
     };
   });
+  const liveWeatherRef = useRef(liveWeather);
+  liveWeatherRef.current = liveWeather;
   const [manualTempOverride, setManualTempOverride] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
 
@@ -590,44 +711,51 @@ function WardrobeStudio({
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Automatically persist everything to this profile's isolated localStorage key
+  // Automatically persist everything to both localStorage and IndexedDB profile snapshot
   useEffect(() => {
-    const res = saveAppData(
-      {
-        items,
-        savedOotds,
-        trips,
-        trip_items: tripItems,
-        ootd_logs: ootdLogs,
-        plannedLooks,
-        wearHistory,
-        aiWornLibrary: legacyAiWornLibrary,
-        canvasItems,
-        aiProvider,
-        geminiApiKey,
-        geminiModel,
-        geminiLiteModel,
-        geminiThinkingLevel,
-        fetchedGeminiModels,
-        openaiApiKey,
-        openaiBaseUrl,
-        openaiModel,
-        selectedCity,
-        scenarioText,
-        wardrobeSortBy,
-        wardrobeSeasonMode,
-        isAcIndoorMode,
-        brandMigrationDone,
-        taxonomyMigrationDone,
-        seasonalBinResetV1Done,
-        pinnedItemIds,
-        dismissedSeedNames,
-      },
-      profileId
-    );
+    const snapshotPayload = {
+      items,
+      savedOotds,
+      trips,
+      trip_items: tripItems,
+      ootd_logs: ootdLogs,
+      plannedLooks,
+      wearHistory,
+      aiWornLibrary: legacyAiWornLibrary,
+      canvasItems,
+      aiProvider,
+      geminiApiKey,
+      geminiModel,
+      geminiLiteModel,
+      geminiThinkingLevel,
+      fetchedGeminiModels,
+      openaiApiKey,
+      openaiBaseUrl,
+      openaiModel,
+      selectedCity,
+      scenarioText,
+      wardrobeSortBy,
+      wardrobeSeasonMode,
+      isAcIndoorMode,
+      brandMigrationDone,
+      taxonomyMigrationDone,
+      seasonalBinResetV1Done,
+      pinnedItemIds,
+      dismissedSeedNames,
+    };
+    const res = saveAppData(snapshotPayload, profileId);
     if (!res.ok && res.error) {
       notify(res.error, 'error');
     }
+    saveProfileSnapshot(profileId, {
+      payload: snapshotPayload,
+      lastWeather: liveWeatherRef.current,
+      lastSyncedAt: lastSyncedAtRef.current,
+      baseRemoteUpdatedAt: baseRemoteUpdatedAtRef.current,
+      localModifiedAt: localModifiedAtRef.current,
+      hasPendingChanges: hasPendingChangesRef.current,
+      pendingSyncCount: pendingSyncCountRef.current,
+    }).catch(() => {});
   }, [
     profileId,
     items,
@@ -655,6 +783,7 @@ function WardrobeStudio({
     isAcIndoorMode,
     brandMigrationDone,
     taxonomyMigrationDone,
+    seasonalBinResetV1Done,
     pinnedItemIds,
     dismissedSeedNames,
     notify,
@@ -692,11 +821,131 @@ function WardrobeStudio({
     dismissedSeedNames,
   };
 
+  // Persist current metadata snapshot to IndexedDB helper
+  const persistSnapshotMeta = useCallback(
+    (metaPatch = {}) => {
+      return saveProfileSnapshot(profileId, {
+        payload: latestPayloadRef.current,
+        lastWeather: liveWeatherRef.current,
+        lastSyncedAt:
+          metaPatch.lastSyncedAt !== undefined
+            ? metaPatch.lastSyncedAt
+            : lastSyncedAtRef.current,
+        baseRemoteUpdatedAt:
+          metaPatch.baseRemoteUpdatedAt !== undefined
+            ? metaPatch.baseRemoteUpdatedAt
+            : baseRemoteUpdatedAtRef.current,
+        localModifiedAt:
+          metaPatch.localModifiedAt !== undefined
+            ? metaPatch.localModifiedAt
+            : localModifiedAtRef.current,
+        hasPendingChanges:
+          metaPatch.hasPendingChanges !== undefined
+            ? metaPatch.hasPendingChanges
+            : hasPendingChangesRef.current,
+        pendingSyncCount:
+          metaPatch.pendingSyncCount !== undefined
+            ? metaPatch.pendingSyncCount
+            : pendingSyncCountRef.current,
+      }).catch(() => {});
+    },
+    [profileId]
+  );
+
+  // Background / on-demand low-concurrency thumbnail preloader (3 concurrent max)
+  const runImagePreload = useCallback(
+    async ({ silent = true, itemsOverride = null, ootdsOverride = null } = {}) => {
+      if (isOfflineRef.current || manualOfflineRef.current) {
+        if (!silent) notify('離線中無法預載縮圖，請先恢復連線', 'info');
+        return;
+      }
+      const targetItems = itemsOverride || latestPayloadRef.current?.items || [];
+      const targetOotds = ootdsOverride || latestPayloadRef.current?.savedOotds || [];
+      const urls = collectCacheableImageUrls(targetItems, targetOotds);
+      if (urls.length === 0) {
+        const count = await getCachedImageCount();
+        if (isMountedRef.current) setCachedImageCount(count);
+        if (!silent) notify('目前衣櫃沒有需要預載的遠端縮圖');
+        return;
+      }
+
+      if (!silent) {
+        setPreloadingImages(true);
+        setPreloadProgressText(`準備預載 0 / ${urls.length} 張縮圖...`);
+      }
+
+      const result = await preloadProfileImages(urls, {
+        concurrency: 3,
+        shouldAbort: () =>
+          !isMountedRef.current ||
+          preloadAbortRef.current ||
+          isOfflineRef.current ||
+          manualOfflineRef.current,
+        onProgress: ({ processed, total }) => {
+          if (!silent && isMountedRef.current) {
+            setPreloadProgressText(`正在快取縮圖 ${processed} / ${total}...`);
+          }
+        },
+      });
+
+      if (!isMountedRef.current) return;
+      setCachedImageCount(result.cachedCount);
+      if (!silent) {
+        setPreloadingImages(false);
+        setPreloadProgressText('');
+        if (result.aborted) {
+          notify(`已暫停縮圖預載（目前共快取 ${result.cachedCount} 張）`);
+        } else {
+          notify(
+            result.newlyCached > 0
+              ? `已補齊 ${result.newlyCached} 張縮圖快取（共 ${result.cachedCount} 張可用於離線瀏覽）`
+              : `所有可快取縮圖均已就緒（共 ${result.cachedCount} 張）`
+          );
+        }
+      }
+    },
+    [notify]
+  );
+
+  const scheduleIdleImagePreload = useCallback(
+    (itemsOverride = null, ootdsOverride = null) => {
+      if (idlePreloadTriggeredRef.current || isOfflineRef.current || manualOfflineRef.current) {
+        return;
+      }
+      idlePreloadTriggeredRef.current = true;
+      const run = () => {
+        if (!isMountedRef.current || isOfflineRef.current || manualOfflineRef.current) return;
+        runImagePreload({ silent: true, itemsOverride, ootdsOverride });
+      };
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 3500 });
+      } else {
+        setTimeout(run, 1800);
+      }
+    },
+    [runImagePreload]
+  );
+
+  const handleClearOfflineCache = useCallback(async () => {
+    if (pendingSyncCountRef.current > 0 || hasPendingChangesRef.current) {
+      notify('尚有待同步的離線修改，請先恢復連線同步後再清除快取', 'error');
+      return;
+    }
+    const res = await clearOfflineCaches();
+    if (!isMountedRef.current) return;
+    if (res.ok) {
+      const count = await getCachedImageCount();
+      setCachedImageCount(count);
+      idlePreloadTriggeredRef.current = false;
+      notify('已清除離線圖片及靜態快取（雲端資料與本機紀錄不受影響）');
+    } else {
+      notify(res.error || '清除離線快取失敗', 'error');
+    }
+  }, [notify]);
+
   // Helper to apply a pulled cloud payload cleanly to React state without causing echo sync.
-  // When `preserveLocalPhotos` is true (initial boot sync), any locally uploaded photos
-  // won't be erased if the cloud copy of the same item doesn't have an image yet.
   const applyCloudPayloadToState = useCallback(
-    (cloudPayload, { preserveLocalPhotos = false } = {}) => {
+    (cloudPayload, { preserveLocalPhotos = false, skipMigrationSync = false } = {}) => {
       const cloudAlreadyBrandMigrated = Boolean(cloudPayload.brandMigrationDone);
       const cloudAlreadyTaxonomyMigrated = Boolean(cloudPayload.taxonomyMigrationDone);
       const cloudAlreadySeasonalReset = Boolean(cloudPayload.seasonalBinResetV1Done);
@@ -767,7 +1016,6 @@ function WardrobeStudio({
         brandMerged = seasonedMerged.map(ensureItemBrandField);
       }
 
-      // Automatic 2-tier taxonomy migration (fills `sub_category` & upgrades legacy `配件` -> `袋款`/`配飾`)
       const { items: taxonomyMerged, migratedCount: taxonomyMigratedCount } =
         migrateItemsTaxonomy(brandMerged);
 
@@ -786,13 +1034,12 @@ function WardrobeStudio({
       });
 
       const needsCloudMigrationSync =
-        !cloudAlreadyBrandMigrated ||
-        !cloudAlreadyTaxonomyMigrated ||
-        !cloudAlreadySeasonalReset ||
-        taxonomyMigratedCount > 0;
+        !skipMigrationSync &&
+        (!cloudAlreadyBrandMigrated ||
+          !cloudAlreadyTaxonomyMigrated ||
+          !cloudAlreadySeasonalReset ||
+          taxonomyMigratedCount > 0);
 
-      // Only skip echo auto-sync if cloud data is already up to date;
-      // otherwise let the 1s auto-sync write migrated brand / 2-tier taxonomy / seasonal reset back to Supabase once!
       skipNextAutoSyncRef.current = !needsCloudMigrationSync;
 
       setBrandMigrationDone(true);
@@ -837,7 +1084,6 @@ function WardrobeStudio({
       if (Array.isArray(cloudPayload.aiWornLibrary)) {
         setLegacyAiWornLibrary(cloudPayload.aiWornLibrary);
       }
-      // Do not overwrite canvas if boot URL carried `?canvas=...`
       if (urlCanvasOverridesCloudRef.current && urlCanvasCodesRef.current.length > 0) {
         const matched = [];
         for (const code of urlCanvasCodesRef.current) {
@@ -898,73 +1144,392 @@ function WardrobeStudio({
         brandSplitCount,
         taxonomyMigratedCount,
         needsCloudMigrationSync,
+        finalItems: finalMerged,
+        savedOotds: Array.isArray(cloudPayload.savedOotds) ? cloudPayload.savedOotds : [],
       };
     },
     [isMainProfile, profileId]
   );
 
-  // Push current payload to Supabase (migrating Base64 images to Storage bucket `wardrobe-images/${profileId}/`)
+  // Push current payload to Supabase with 3-second weak-signal timeout & offline fallback
   const performCloudPush = useCallback(
-    async ({ silent = false, showProgress = false } = {}) => {
-      if (!isSupabaseConfigured) return;
+    async ({ silent = false, showProgress = false, customToast = '' } = {}) => {
+      if (!isSupabaseConfigured) return { ok: false, skipped: true };
+      if (isOfflineRef.current || manualOfflineRef.current) {
+        const nowIso = new Date().toISOString();
+        setSyncStatus('offline');
+        setHasPendingChanges(true);
+        setPendingSyncCount((c) => Math.max(1, c));
+        setLocalModifiedAt(nowIso);
+        persistSnapshotMeta({
+          hasPendingChanges: true,
+          pendingSyncCount: Math.max(1, pendingSyncCountRef.current),
+          localModifiedAt: nowIso,
+        });
+        return { ok: false, offline: true };
+      }
+
       setSyncStatus('syncing');
       setSyncError('');
       try {
         const res = await pushCloudWardrobe(latestPayloadRef.current, {
           profileId,
+          timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
           onProgress: showProgress ? (msg) => setSyncProgressText(msg) : undefined,
         });
 
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current) return { ok: false };
 
-        // If any Base64 images were promoted to Supabase Storage Public URLs, update local state cleanly
         if (res.uploadedCount > 0 && res.migratedPayload) {
           skipNextAutoSyncRef.current = true;
           setItems(res.migratedPayload.items);
           setSavedOotds(res.migratedPayload.savedOotds);
         }
 
+        onSetWeakSignalOffline?.(false);
         setSyncStatus('synced');
         setLastSyncedAt(res.updatedAt);
+        setBaseRemoteUpdatedAt(res.updatedAt);
+        setHasPendingChanges(false);
+        setPendingSyncCount(0);
+        setLocalModifiedAt(null);
         setSyncProgressText('');
-        if (!silent) {
+
+        persistSnapshotMeta({
+          lastSyncedAt: res.updatedAt,
+          baseRemoteUpdatedAt: res.updatedAt,
+          localModifiedAt: null,
+          hasPendingChanges: false,
+          pendingSyncCount: 0,
+        });
+
+        if (customToast) {
+          notify(customToast);
+        } else if (!silent) {
           notify(
             res.uploadedCount > 0
               ? `☁️ 已同步「${profile.name}」至雲端並上傳 ${res.uploadedCount} 張圖片至專屬資料夾！`
               : `☁️ 「${profile.name}」本機資料已成功同步覆蓋至 Supabase 雲端！`
           );
         }
+        return { ok: true, updatedAt: res.updatedAt };
       } catch (err) {
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current) return { ok: false };
+        setSyncProgressText('');
+        if (isNetworkOrTimeoutError(err)) {
+          if (!manualOfflineRef.current) {
+            onSetWeakSignalOffline?.(true);
+          }
+          const nowIso = localModifiedAtRef.current || new Date().toISOString();
+          const nextCount = Math.max(1, pendingSyncCountRef.current || 1);
+          setSyncStatus('offline');
+          setSyncError('');
+          setHasPendingChanges(true);
+          setPendingSyncCount(nextCount);
+          setLocalModifiedAt(nowIso);
+          persistSnapshotMeta({
+            hasPendingChanges: true,
+            pendingSyncCount: nextCount,
+            localModifiedAt: nowIso,
+          });
+          notify('連線逾時或訊號微弱，修改已暫存本機並切換離線模式');
+          return { ok: false, offline: true };
+        }
         const msg = err?.message || '雲端同步失敗，請檢查 Supabase 連線與 RLS 權限';
         setSyncStatus('error');
         setSyncError(msg);
-        setSyncProgressText('');
         if (!silent) notify(`⚠️ ${msg}`, 'error');
+        return { ok: false, error: msg };
       }
     },
-    [notify, profile.name, profileId]
+    [notify, onSetWeakSignalOffline, persistSnapshotMeta, profile.name, profileId]
   );
 
-  // Initial Cloud Pull / Auto-Initialize for the active profile
-  useEffect(() => {
-    if (!isSupabaseConfigured || cloudHydratedRef.current) return;
+  // Conflict-checked reconciliation for pending offline changes before overwriting cloud
+  const reconcilePendingChanges = useCallback(
+    async ({ silentNoChange = false } = {}) => {
+      if (
+        !isSupabaseConfigured ||
+        reconcilingRef.current ||
+        manualOfflineRef.current ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        return { status: 'skipped' };
+      }
 
-    let cancelled = false;
-    (async () => {
+      reconcilingRef.current = true;
       setSyncStatus('syncing');
       setSyncError('');
       try {
-        const cloud = await fetchCloudWardrobe(profileId);
+        const meta = await fetchCloudWardrobeMeta(profileId, {
+          timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+        });
+        if (!isMountedRef.current) return { status: 'unmounted' };
+
+        onSetWeakSignalOffline?.(false);
+
+        const remoteMs = meta.updatedAt ? Date.parse(meta.updatedAt) : 0;
+        const baseMs = baseRemoteUpdatedAtRef.current
+          ? Date.parse(baseRemoteUpdatedAtRef.current)
+          : 0;
+
+        // Detect whether another device updated Supabase while this device was offline
+        const hasRemoteConflict = Boolean(
+          meta.exists && remoteMs > 0 && (!baseMs || remoteMs > baseMs + 1000)
+        );
+
+        if (hasRemoteConflict) {
+          setSyncStatus('offline');
+          setSyncConflict({
+            localModifiedAt: localModifiedAtRef.current || new Date().toISOString(),
+            remoteUpdatedAt: meta.updatedAt,
+            pendingSyncCount: Math.max(1, pendingSyncCountRef.current || 1),
+          });
+          return { status: 'conflict' };
+        }
+
+        // No cloud conflict -> automatically push queued local snapshot
+        const pushRes = await performCloudPush({
+          silent: silentNoChange,
+          showProgress: false,
+          customToast: '已自動同步離線修改',
+        });
+        return { status: pushRes?.ok ? 'synced' : 'failed' };
+      } catch (err) {
+        if (!isMountedRef.current) return { status: 'unmounted' };
+        if (isNetworkOrTimeoutError(err)) {
+          if (!manualOfflineRef.current) {
+            onSetWeakSignalOffline?.(true);
+          }
+          setSyncStatus('offline');
+          return { status: 'timeout' };
+        }
+        setSyncStatus('error');
+        setSyncError(err?.message || '檢查雲端同步狀態失敗');
+        return { status: 'error' };
+      } finally {
+        reconcilingRef.current = false;
+      }
+    },
+    [onSetWeakSignalOffline, performCloudPush, profileId]
+  );
+
+  // Conflict Modal Actions
+  const handleResolveConflictKeepLocal = useCallback(async () => {
+    setResolvingConflict(true);
+    try {
+      const res = await performCloudPush({
+        silent: true,
+        showProgress: true,
+        customToast: '已保留此裝置修改並覆蓋雲端版本',
+      });
+      if (res?.ok && isMountedRef.current) {
+        setSyncConflict(null);
+      }
+    } finally {
+      if (isMountedRef.current) setResolvingConflict(false);
+    }
+  }, [performCloudPush]);
+
+  const handleResolveConflictUseRemote = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    setResolvingConflict(true);
+    setSyncStatus('syncing');
+    try {
+      const cloud = await fetchCloudWardrobe(profileId, {
+        timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+      });
+      if (!isMountedRef.current) return;
+      if (cloud.exists && cloud.payload) {
+        urlCanvasOverridesCloudRef.current = false;
+        applyCloudPayloadToState(cloud.payload, { skipMigrationSync: true });
+        const syncedAt = cloud.updatedAt || new Date().toISOString();
+        setSyncStatus('synced');
+        setLastSyncedAt(syncedAt);
+        setBaseRemoteUpdatedAt(syncedAt);
+        setHasPendingChanges(false);
+        setPendingSyncCount(0);
+        setLocalModifiedAt(null);
+        setSyncConflict(null);
+        persistSnapshotMeta({
+          lastSyncedAt: syncedAt,
+          baseRemoteUpdatedAt: syncedAt,
+          localModifiedAt: null,
+          hasPendingChanges: false,
+          pendingSyncCount: 0,
+        });
+        notify('已採用雲端最新版本（本機離線修改已放棄）');
+      } else {
+        setSyncConflict(null);
+        setSyncStatus('synced');
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        notify(`⚠️ ${err?.message || '拉取雲端版本失敗'}`, 'error');
+      }
+    } finally {
+      if (isMountedRef.current) setResolvingConflict(false);
+    }
+  }, [applyCloudPayloadToState, notify, persistSnapshotMeta, profileId]);
+
+  // Refresh weather (strictly silent / cached when offline)
+  const refreshWeather = useCallback(async (cityId, { forceNetwork = false } = {}) => {
+    if (!forceNetwork && (isOfflineRef.current || manualOfflineRef.current)) {
+      const cached = await loadCachedWeather(cityId);
+      if (cached && isMountedRef.current) {
+        setLiveWeather({ ...cached, isLive: false, isCached: true });
+      } else if (isMountedRef.current) {
+        const c = CITIES[cityId] || CITIES.hongkong;
+        setLiveWeather({
+          cityId: c.id,
+          cityName: c.name,
+          temp: c.fallbackTemp,
+          humidity: c.fallbackHumidity,
+          condition: c.fallbackCondition,
+          source: 'fallback',
+          isLive: false,
+          isCached: true,
+          fetchedAt: '預設氣象',
+        });
+      }
+      return;
+    }
+
+    setWeatherLoading(true);
+    try {
+      const data = await fetchCityWeather(cityId);
+      if (!isMountedRef.current) return;
+      setLiveWeather(data);
+      setManualTempOverride(null);
+      if (data?.isLive) {
+        saveCachedWeather(cityId, data).catch(() => {});
+        persistSnapshotMeta({});
+      }
+    } finally {
+      if (isMountedRef.current) setWeatherLoading(false);
+    }
+  }, [persistSnapshotMeta]);
+
+  // Boot Hydration: 1) Read IndexedDB snapshot -> 2) If offline stop silently -> 3) If pending reconcile -> 4) Pull cloud with 3s timeout
+  useEffect(() => {
+    if (cloudHydratedRef.current) return;
+
+    let cancelled = false;
+    (async () => {
+      const [snapshot, imgCount] = await Promise.all([
+        loadProfileSnapshot(profileId),
+        getCachedImageCount(),
+      ]);
+      if (cancelled) return;
+
+      setCachedImageCount(imgCount);
+
+      let restoredPending = false;
+      if (snapshot) {
+        if (snapshot.lastSyncedAt) {
+          setLastSyncedAt(snapshot.lastSyncedAt);
+          lastSyncedAtRef.current = snapshot.lastSyncedAt;
+        }
+        const snapBase = snapshot.baseRemoteUpdatedAt || snapshot.lastSyncedAt || null;
+        if (snapBase) {
+          setBaseRemoteUpdatedAt(snapBase);
+          baseRemoteUpdatedAtRef.current = snapBase;
+        }
+        if (snapshot.localModifiedAt) {
+          setLocalModifiedAt(snapshot.localModifiedAt);
+          localModifiedAtRef.current = snapshot.localModifiedAt;
+        }
+        if (snapshot.hasPendingChanges) {
+          restoredPending = true;
+          const cnt = Math.max(1, Number(snapshot.pendingSyncCount) || 1);
+          setHasPendingChanges(true);
+          hasPendingChangesRef.current = true;
+          setPendingSyncCount(cnt);
+          pendingSyncCountRef.current = cnt;
+        }
+        if (snapshot.lastWeather && typeof snapshot.lastWeather.temp === 'number') {
+          setLiveWeather(snapshot.lastWeather);
+          liveWeatherRef.current = snapshot.lastWeather;
+        }
+        const localTs = initialData.current?.updatedAt
+          ? Date.parse(initialData.current.updatedAt)
+          : 0;
+        const snapTs = snapshot.updatedAt ? Date.parse(snapshot.updatedAt) : 0;
+        if (
+          snapshot.payload &&
+          Array.isArray(snapshot.payload.items) &&
+          (restoredPending || isOfflineRef.current || snapTs > localTs)
+        ) {
+          applyCloudPayloadToState(snapshot.payload, {
+            preserveLocalPhotos: true,
+            skipMigrationSync: true,
+          });
+        }
+      }
+
+      if (!isSupabaseConfigured) {
+        cloudHydratedRef.current = true;
+        setSyncStatus('local');
+        return;
+      }
+
+      // Strictly do not make any Supabase requests if offline on boot
+      if (
+        manualOfflineRef.current ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        cloudHydratedRef.current = true;
+        setSyncStatus('offline');
+        return;
+      }
+
+      // If we have queued local changes from a prior offline session, reconcile before pulling
+      if (restoredPending) {
+        cloudHydratedRef.current = true;
+        await reconcilePendingChanges({ silentNoChange: false });
+        return;
+      }
+
+      setSyncStatus('syncing');
+      setSyncError('');
+      try {
+        const cloud = await fetchCloudWardrobe(profileId, {
+          timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+        });
         if (cancelled) return;
 
         if (cloud.exists && cloud.payload) {
           const migrationInfo = applyCloudPayloadToState(cloud.payload, {
             preserveLocalPhotos: true,
           });
+          const syncedAt = cloud.updatedAt || new Date().toISOString();
           setSyncStatus(migrationInfo?.needsCloudMigrationSync ? 'syncing' : 'synced');
-          setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
+          setLastSyncedAt(syncedAt);
+          setBaseRemoteUpdatedAt(syncedAt);
+          baseRemoteUpdatedAtRef.current = syncedAt;
+          lastSyncedAtRef.current = syncedAt;
           cloudHydratedRef.current = true;
+          onSetWeakSignalOffline?.(false);
+
+          saveProfileSnapshot(profileId, {
+            payload: {
+              ...latestPayloadRef.current,
+              ...cloud.payload,
+              items: migrationInfo?.finalItems || cloud.payload.items,
+            },
+            lastWeather: liveWeatherRef.current,
+            lastSyncedAt: syncedAt,
+            baseRemoteUpdatedAt: syncedAt,
+            localModifiedAt: null,
+            hasPendingChanges: false,
+            pendingSyncCount: 0,
+          }).catch(() => {});
+
+          scheduleIdleImagePreload(
+            migrationInfo?.finalItems || cloud.payload.items,
+            migrationInfo?.savedOotds || cloud.payload.savedOotds
+          );
+
           notify(
             migrationInfo?.taxonomyMigratedCount > 0
               ? `✨ 已自動為 ${migrationInfo.taxonomyMigratedCount} 件單品升級主分類與細分類，正寫回雲端資料庫！`
@@ -973,7 +1538,6 @@ function WardrobeStudio({
               : `☁️ 已從 Supabase 雲端同步「${profile.name}」最新衣櫃資料`
           );
         } else if (isMainProfile || (latestPayloadRef.current?.items?.length || 0) > 0) {
-          // Cloud is empty -> auto-initialize cloud with local data + images
           cloudHydratedRef.current = true;
           setSyncProgressText('首次連線：正在將本機衣櫃與圖片初始化上傳至雲端...');
           await performCloudPush({ silent: true, showProgress: true });
@@ -981,29 +1545,226 @@ function WardrobeStudio({
             notify(`☁️ 雲端尚無資料，已自動將「${profile.name}」衣櫃初始化上傳至 Supabase！`);
           }
         } else {
-          // Brand new empty custom profile -> ready cleanly without overwriting anything
           cloudHydratedRef.current = true;
           setSyncStatus('synced');
         }
       } catch (err) {
         if (cancelled) return;
         cloudHydratedRef.current = true;
-        setSyncStatus('error');
-        setSyncError(err?.message || '無法連線 Supabase 雲端，已暫時使用本機資料');
+        if (isNetworkOrTimeoutError(err)) {
+          if (!manualOfflineRef.current) {
+            onSetWeakSignalOffline?.(true);
+          }
+          setSyncStatus('offline');
+          setSyncError('');
+          notify('訊號微弱逾時（>3 秒），已自動切換離線模式使用本機快取');
+        } else {
+          setSyncStatus('error');
+          setSyncError(err?.message || '無法連線 Supabase 雲端，已暫時使用本機資料');
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [isMainProfile, profile.name, profileId, applyCloudPayloadToState, performCloudPush, notify]);
+  }, [
+    isMainProfile,
+    profile.name,
+    profileId,
+    applyCloudPayloadToState,
+    performCloudPush,
+    reconcilePendingChanges,
+    onSetWeakSignalOffline,
+    scheduleIdleImagePreload,
+    notify,
+  ]);
 
-  // Debounced (1 second) automatic push to Supabase whenever this profile's state changes
+  // Silent connectivity probe & recovery (on online event, visibilitychange, or manual retry)
+  const probeAndReconnect = useCallback(
+    async ({ manual = false } = {}) => {
+      if (manualOfflineRef.current) {
+        if (manual) notify('目前為手動離線模式，請先關閉離線開關');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (manual) notify('目前偵測無網路連線，稍後恢復網路將自動同步');
+        return;
+      }
+      if (!isSupabaseConfigured) return;
+
+      if (hasPendingChangesRef.current) {
+        await reconcilePendingChanges({ silentNoChange: false });
+        refreshWeather(selectedCity, { forceNetwork: true });
+        return;
+      }
+
+      try {
+        const meta = await fetchCloudWardrobeMeta(profileId, {
+          timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+        });
+        if (!isMountedRef.current) return;
+        onSetWeakSignalOffline?.(false);
+        setSyncStatus('synced');
+        refreshWeather(selectedCity, { forceNetwork: true });
+
+        // If cloud has newer data than our last hydrated base, pull fresh cleanly
+        const remoteMs = meta.updatedAt ? Date.parse(meta.updatedAt) : 0;
+        const baseMs = baseRemoteUpdatedAtRef.current
+          ? Date.parse(baseRemoteUpdatedAtRef.current)
+          : 0;
+        if (meta.exists && (!baseMs || remoteMs > baseMs + 1000)) {
+          const cloud = await fetchCloudWardrobe(profileId, {
+            timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+          });
+          if (cloud.exists && cloud.payload && isMountedRef.current) {
+            applyCloudPayloadToState(cloud.payload, { preserveLocalPhotos: true });
+            const syncedAt = cloud.updatedAt || new Date().toISOString();
+            setLastSyncedAt(syncedAt);
+            setBaseRemoteUpdatedAt(syncedAt);
+            persistSnapshotMeta({
+              lastSyncedAt: syncedAt,
+              baseRemoteUpdatedAt: syncedAt,
+              hasPendingChanges: false,
+              pendingSyncCount: 0,
+              localModifiedAt: null,
+            });
+            scheduleIdleImagePreload(cloud.payload.items, cloud.payload.savedOotds);
+            notify(`☁️ 已恢復連線並同步「${profile.name}」最新衣櫃資料`);
+          }
+        } else if (manual) {
+          notify('☁️ 已恢復正常連線');
+        }
+      } catch (err) {
+        if (!isMountedRef.current) return;
+        if (isNetworkOrTimeoutError(err)) {
+          onSetWeakSignalOffline?.(true);
+          setSyncStatus('offline');
+          if (manual) notify('網路訊號仍然微弱，維持離線模式');
+        }
+      }
+    },
+    [
+      applyCloudPayloadToState,
+      notify,
+      onSetWeakSignalOffline,
+      persistSnapshotMeta,
+      profile.name,
+      profileId,
+      reconcilePendingChanges,
+      refreshWeather,
+      scheduleIdleImagePreload,
+      selectedCity,
+    ]
+  );
+
+  // Trigger reconnect flow when transitioning from offline -> online (manual toggle off or browser online)
+  useEffect(() => {
+    const wasOffline = prevWasOfflineRef.current;
+    prevWasOfflineRef.current = isOffline;
+
+    if (isOffline) {
+      if (debounceSyncTimerRef.current) {
+        clearTimeout(debounceSyncTimerRef.current);
+        debounceSyncTimerRef.current = null;
+      }
+      if (isSupabaseConfigured) {
+        setSyncStatus('offline');
+      }
+      return;
+    }
+
+    if (wasOffline && !isOffline && cloudHydratedRef.current) {
+      probeAndReconnect({ manual: false });
+    }
+  }, [isOffline, probeAndReconnect]);
+
+  // Silent foreground probe when user switches back to app tab
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (manualOfflineRef.current || isBrowserOffline) return;
+      if (isWeakSignalOffline || hasPendingChangesRef.current) {
+        probeAndReconnect({ manual: false });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [isBrowserOffline, isWeakSignalOffline, probeAndReconnect]);
+
+  // Toggle handlers for TopNav Wi-Fi pill & Settings Manual Offline switch (two-way synced)
+  const handleToggleManualOfflineSetting = useCallback(
+    (nextManualOffline) => {
+      const enabled = Boolean(nextManualOffline);
+      if (enabled) {
+        if (debounceSyncTimerRef.current) {
+          clearTimeout(debounceSyncTimerRef.current);
+          debounceSyncTimerRef.current = null;
+        }
+        onSetManualOffline?.(true);
+        setSyncStatus('offline');
+        notify('已切換至手動離線模式（暫停所有雲端與 AI 請求）');
+      } else {
+        onSetManualOffline?.(false);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          notify('已關閉手動離線，但目前偵測無網路');
+        } else {
+          notify('已關閉手動離線，正在恢復連線...');
+        }
+      }
+    },
+    [notify, onSetManualOffline]
+  );
+
+  const handleToggleTopNavOfflinePill = useCallback(() => {
+    if (!isOffline) {
+      handleToggleManualOfflineSetting(true);
+    } else if (manualOffline) {
+      handleToggleManualOfflineSetting(false);
+    } else if (isWeakSignalOffline) {
+      notify('正在重新探測雲端連線...');
+      probeAndReconnect({ manual: true });
+    } else {
+      notify('目前偵測無網路連線，已維持離線模式');
+    }
+  }, [
+    handleToggleManualOfflineSetting,
+    isOffline,
+    isWeakSignalOffline,
+    manualOffline,
+    notify,
+    probeAndReconnect,
+  ]);
+
+  // Debounced (1 second) automatic push to Supabase when online, or queue locally when offline
   useEffect(() => {
     if (!isSupabaseConfigured || !cloudHydratedRef.current) return;
 
     if (skipNextAutoSyncRef.current) {
       skipNextAutoSyncRef.current = false;
+      return;
+    }
+
+    if (isOfflineRef.current || syncConflictRef.current) {
+      if (debounceSyncTimerRef.current) {
+        clearTimeout(debounceSyncTimerRef.current);
+        debounceSyncTimerRef.current = null;
+      }
+      const nowIso = new Date().toISOString();
+      const nextCount = pendingSyncCountRef.current + 1;
+      setHasPendingChanges(true);
+      hasPendingChangesRef.current = true;
+      setPendingSyncCount(nextCount);
+      pendingSyncCountRef.current = nextCount;
+      setLocalModifiedAt(nowIso);
+      localModifiedAtRef.current = nowIso;
+      setSyncStatus('offline');
+      persistSnapshotMeta({
+        hasPendingChanges: true,
+        pendingSyncCount: nextCount,
+        localModifiedAt: nowIso,
+      });
       return;
     }
 
@@ -1013,7 +1774,11 @@ function WardrobeStudio({
     }
 
     debounceSyncTimerRef.current = setTimeout(() => {
-      performCloudPush({ silent: true, showProgress: false });
+      if (hasPendingChangesRef.current) {
+        reconcilePendingChanges({ silentNoChange: true });
+      } else {
+        performCloudPush({ silent: true, showProgress: false });
+      }
     }, 1000);
 
     return () => {
@@ -1046,6 +1811,8 @@ function WardrobeStudio({
     openaiModel,
     dismissedSeedNames,
     performCloudPush,
+    persistSnapshotMeta,
+    reconcilePendingChanges,
   ]);
 
   // Flush any pending debounced cloud write cleanly to this profile's own row before leaving studio
@@ -1053,7 +1820,7 @@ function WardrobeStudio({
     if (debounceSyncTimerRef.current) {
       clearTimeout(debounceSyncTimerRef.current);
       debounceSyncTimerRef.current = null;
-      if (isSupabaseConfigured && cloudHydratedRef.current) {
+      if (isSupabaseConfigured && cloudHydratedRef.current && !isOfflineRef.current) {
         pushCloudWardrobe(latestPayloadRef.current, { profileId }).catch(() => {});
       }
     }
@@ -1066,22 +1833,43 @@ function WardrobeStudio({
 
   // Manual Safety Button 1: Force upload local data & images to overwrite cloud
   const handleForceUploadCloud = async () => {
+    if (isOfflineRef.current) {
+      notify('離線中暫不可用雲端同步', 'info');
+      return;
+    }
     await performCloudPush({ silent: false, showProgress: true });
   };
 
   // Manual Safety Button 2: Re-pull latest data from cloud
   const handleForcePullCloud = async () => {
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured || isOfflineRef.current) {
+      if (isOfflineRef.current) notify('離線中暫不可用雲端拉取', 'info');
+      return;
+    }
     setSyncStatus('syncing');
     setSyncError('');
     setSyncProgressText('正在從 Supabase 雲端拉取最新資料...');
     try {
-      const cloud = await fetchCloudWardrobe(profileId);
+      const cloud = await fetchCloudWardrobe(profileId, {
+        timeoutMs: WEAK_SIGNAL_TIMEOUT_MS,
+      });
       if (cloud.exists && cloud.payload) {
         urlCanvasOverridesCloudRef.current = false;
         applyCloudPayloadToState(cloud.payload);
+        const syncedAt = cloud.updatedAt || new Date().toISOString();
         setSyncStatus('synced');
-        setLastSyncedAt(cloud.updatedAt || new Date().toISOString());
+        setLastSyncedAt(syncedAt);
+        setBaseRemoteUpdatedAt(syncedAt);
+        setHasPendingChanges(false);
+        setPendingSyncCount(0);
+        setLocalModifiedAt(null);
+        persistSnapshotMeta({
+          lastSyncedAt: syncedAt,
+          baseRemoteUpdatedAt: syncedAt,
+          localModifiedAt: null,
+          hasPendingChanges: false,
+          pendingSyncCount: 0,
+        });
         notify(
           `⬇️ 已從雲端重新拉取「${profile.name}」最新衣櫃（${cloud.payload.items?.length || 0} 件單品）！`
         );
@@ -1090,10 +1878,16 @@ function WardrobeStudio({
         notify('雲端目前沒有資料，請先點擊「強制上傳覆蓋雲端」初始化', 'error');
       }
     } catch (err) {
-      const msg = err?.message || '從雲端拉取資料失敗';
-      setSyncStatus('error');
-      setSyncError(msg);
-      notify(`⚠️ ${msg}`, 'error');
+      if (isNetworkOrTimeoutError(err)) {
+        if (!manualOfflineRef.current) onSetWeakSignalOffline?.(true);
+        setSyncStatus('offline');
+        notify('連線逾時，已維持離線模式');
+      } else {
+        const msg = err?.message || '從雲端拉取資料失敗';
+        setSyncStatus('error');
+        setSyncError(msg);
+        notify(`⚠️ ${msg}`, 'error');
+      }
     } finally {
       setSyncProgressText('');
     }
@@ -1106,15 +1900,6 @@ function WardrobeStudio({
       notify(`✨ 已自動為衣櫃追加 ${count} 件新單品（完整保留原有圖片與設定）！`);
     }
   }, [notify]);
-
-  // Fetch real-time Open-Meteo weather when city changes
-  const refreshWeather = useCallback(async (cityId) => {
-    setWeatherLoading(true);
-    const data = await fetchCityWeather(cityId);
-    setLiveWeather(data);
-    setManualTempOverride(null);
-    setWeatherLoading(false);
-  }, []);
 
   useEffect(() => {
     refreshWeather(selectedCity);
@@ -2438,6 +3223,10 @@ function WardrobeStudio({
 
   // One-Click Auto-Outfit with 3-Tier Auto Fallback (Primary AI -> Secondary AI -> Local Smart Engine)
   const handleAutoOutfit = async () => {
+    if (isOfflineRef.current) {
+      notify('離線中暫不可用 AI 一鍵搭配功能', 'info');
+      return;
+    }
     const candidatePoolItems = activeTrip ? activeTripGarments : items;
     if (candidatePoolItems.length === 0) {
       notify(
@@ -2661,6 +3450,13 @@ function WardrobeStudio({
         isAiPanelOpen={isAiPanelOpen}
         onToggleAiPanel={() => setIsAiPanelOpen((v) => !v)}
         itemCount={items.length}
+        isOffline={isOffline}
+        manualOffline={manualOffline}
+        offlineStatusLabel={offlineStatusLabel}
+        lastSyncedAt={lastSyncedAt}
+        pendingSyncCount={pendingSyncCount}
+        onToggleOfflinePill={handleToggleTopNavOfflinePill}
+        onRetryPendingSync={() => probeAndReconnect({ manual: true })}
       />
 
       {/* Desktop Full-Bleed Collapsible 3-Column (30% / 44% / 26%) <-> 2-Column (35% / 65%) Layout */}
@@ -2742,6 +3538,7 @@ function WardrobeStudio({
             onDropItemToCanvas={(garment, dropCoords) =>
               handleAddToCanvas(garment, dropCoords)
             }
+            isOffline={isOffline}
           />
         </div>
 
@@ -2782,6 +3579,7 @@ function WardrobeStudio({
               onSaveAiConfig={handleSaveAiConfig}
               onOpenApiSettings={() => handleOpenModal('apiSettings')}
               onNotify={notify}
+              isOffline={isOffline}
             />
           </div>
         </div>
@@ -2854,6 +3652,7 @@ function WardrobeStudio({
               onCopyShareUrl={handleCopyShareUrl}
               onOpenSavePlannedLook={() => handleOpenModal('savePlannedLook')}
               onOpenLogWearHistory={handleOpenCanvasWearHistory}
+              isOffline={isOffline}
             />
           </div>
         )}
@@ -2889,6 +3688,7 @@ function WardrobeStudio({
               onSaveAiConfig={handleSaveAiConfig}
               onOpenApiSettings={() => handleOpenModal('apiSettings')}
               onNotify={notify}
+              isOffline={isOffline}
             />
           </div>
         )}
@@ -2910,6 +3710,7 @@ function WardrobeStudio({
           geminiModel={geminiModel}
           geminiLiteModel={geminiLiteModel}
           geminiThinkingLevel={geminiThinkingLevel}
+          isOffline={isOffline}
           onClose={() => handleRequestClose()}
           onAddItem={handleAddItem}
           onNotify={notify}
@@ -2936,6 +3737,7 @@ function WardrobeStudio({
           geminiModel={geminiModel}
           geminiLiteModel={geminiLiteModel}
           geminiThinkingLevel={geminiThinkingLevel}
+          isOffline={isOffline}
           trips={trips}
           tripItems={tripItems}
           externalIsEditing={detailSubScreen === 'edit'}
@@ -2978,6 +3780,17 @@ function WardrobeStudio({
           syncError={syncError}
           syncProgressText={syncProgressText}
           isSupabaseConfigured={isSupabaseConfigured}
+          isOffline={isOffline}
+          manualOffline={manualOffline}
+          offlineStatusLabel={offlineStatusLabel}
+          cachedImageCount={cachedImageCount}
+          pendingSyncCount={pendingSyncCount}
+          preloadingImages={preloadingImages}
+          preloadProgressText={preloadProgressText}
+          onToggleManualOffline={handleToggleManualOfflineSetting}
+          onPreloadThumbnails={() => runImagePreload({ silent: false })}
+          onClearOfflineCache={handleClearOfflineCache}
+          onRetryPendingSync={() => probeAndReconnect({ manual: true })}
           onUpdateCurrentProfile={onUpdateProfile}
           onForceCloudPush={handleForceUploadCloud}
           onForceCloudPull={handleForcePullCloud}
@@ -3142,6 +3955,18 @@ function WardrobeStudio({
           plannedLookTitle={wearHistoryModalConfig.plannedLookTitle || ''}
           onSave={handleSaveWearHistoryModal}
           onClose={() => setWearHistoryModalConfig(null)}
+        />
+      )}
+
+      {syncConflict && (
+        <SyncConflictModal
+          profileName={profile.name}
+          localModifiedAt={syncConflict.localModifiedAt}
+          remoteUpdatedAt={syncConflict.remoteUpdatedAt}
+          pendingSyncCount={syncConflict.pendingSyncCount}
+          resolving={resolvingConflict}
+          onKeepLocal={handleResolveConflictKeepLocal}
+          onUseRemote={handleResolveConflictUseRemote}
         />
       )}
 

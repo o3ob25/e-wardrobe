@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import { MAIN_PROFILE_ID, normalizeProfilesList } from './profiles';
 import { ensureItemTaxonomy } from './taxonomy';
+import {
+  isManualOfflineActive,
+  createOfflineError,
+  WEAK_SIGNAL_TIMEOUT_MS,
+} from './offlineStore';
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -25,6 +30,49 @@ export const supabase = isSupabaseConfigured
       },
     })
   : null;
+
+function assertOnlineAllowed() {
+  if (isManualOfflineActive()) {
+    throw createOfflineError('目前為手動離線模式，已暫停雲端請求', 'MANUAL_OFFLINE');
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw createOfflineError('目前偵測無網路連線', 'BROWSER_OFFLINE');
+  }
+}
+
+async function runWithAbortTimeout(factory, timeoutMs = WEAK_SIGNAL_TIMEOUT_MS) {
+  assertOnlineAllowed();
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer = null;
+
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        controller.abort();
+      } catch {
+        // ignore
+      }
+      reject(createOfflineError('雲端連線逾時（超過 3 秒），已切換離線模式', 'OFFLINE_TIMEOUT'));
+    }, timeoutMs);
+  });
+
+  try {
+    const result = await Promise.race([
+      Promise.resolve().then(() => factory(controller.signal)),
+      timeoutPromise,
+    ]);
+    clearTimeout(timer);
+    return result;
+  } catch (err) {
+    clearTimeout(timer);
+    if (timedOut || controller.signal.aborted || err?.name === 'AbortError') {
+      throw createOfflineError('雲端連線逾時（超過 3 秒），已切換離線模式', 'OFFLINE_TIMEOUT');
+    }
+    throw err;
+  }
+}
 
 export function isBase64ImageDataUrl(value) {
   return typeof value === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(value);
@@ -72,6 +120,12 @@ export async function uploadDataUrlToSupabaseStorage(
 ) {
   if (!isSupabaseConfigured || !supabase || !isBase64ImageDataUrl(dataUrl)) {
     return { url: dataUrl, uploaded: false };
+  }
+  if (
+    isManualOfflineActive() ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    return { url: dataUrl, uploaded: false, offline: true };
   }
 
   try {
@@ -273,19 +327,61 @@ export async function migratePayloadImagesToCloud(
 }
 
 /**
- * Reads the synced wardrobe state for a specific Profile ID from `wardrobe_sync`.
+ * Lightweight remote timestamp check for conflict detection and connectivity probing
+ * without downloading the full wardrobe payload.
  */
-export async function fetchCloudWardrobe(profileId = MAIN_PROFILE_ID) {
+export async function fetchCloudWardrobeMeta(
+  profileId = MAIN_PROFILE_ID,
+  { timeoutMs = WEAK_SIGNAL_TIMEOUT_MS } = {}
+) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('尚未設定 Supabase 環境變數（VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY）。');
   }
 
   const rowId = profileId || MAIN_PROFILE_ID;
-  const { data, error } = await supabase
-    .from(SYNC_TABLE)
-    .select('id, payload, updated_at')
-    .eq('id', rowId)
-    .maybeSingle();
+  const { data, error } = await runWithAbortTimeout(
+    (signal) =>
+      supabase
+        .from(SYNC_TABLE)
+        .select('id, updated_at')
+        .eq('id', rowId)
+        .abortSignal(signal)
+        .maybeSingle(),
+    timeoutMs
+  );
+
+  if (error) {
+    throw new Error(error.message || '檢查雲端同步時間失敗');
+  }
+
+  return {
+    exists: Boolean(data),
+    updatedAt: data?.updated_at || null,
+  };
+}
+
+/**
+ * Reads the synced wardrobe state for a specific Profile ID from `wardrobe_sync`.
+ */
+export async function fetchCloudWardrobe(
+  profileId = MAIN_PROFILE_ID,
+  { timeoutMs = WEAK_SIGNAL_TIMEOUT_MS } = {}
+) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('尚未設定 Supabase 環境變數（VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY）。');
+  }
+
+  const rowId = profileId || MAIN_PROFILE_ID;
+  const { data, error } = await runWithAbortTimeout(
+    (signal) =>
+      supabase
+        .from(SYNC_TABLE)
+        .select('id, payload, updated_at')
+        .eq('id', rowId)
+        .abortSignal(signal)
+        .maybeSingle(),
+    timeoutMs
+  );
 
   if (error) {
     throw new Error(error.message || '讀取 Supabase 雲端資料失敗');
@@ -294,7 +390,7 @@ export async function fetchCloudWardrobe(profileId = MAIN_PROFILE_ID) {
   return {
     exists: Boolean(data && data.payload && Array.isArray(data.payload.items)),
     payload: data?.payload || null,
-    updatedAt: data?.updated_at || null,
+    updatedAt: data?.updated_at || data?.payload?.updatedAt || null,
   };
 }
 
@@ -304,11 +400,12 @@ export async function fetchCloudWardrobe(profileId = MAIN_PROFILE_ID) {
  */
 export async function pushCloudWardrobe(
   payload,
-  { profileId = MAIN_PROFILE_ID, onProgress } = {}
+  { profileId = MAIN_PROFILE_ID, onProgress, timeoutMs = WEAK_SIGNAL_TIMEOUT_MS } = {}
 ) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('尚未設定 Supabase 環境變數（VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY）。');
   }
+  assertOnlineAllowed();
 
   const rowId = profileId || MAIN_PROFILE_ID;
   const { migratedPayload, uploadedCount, failedCount } =
@@ -361,16 +458,21 @@ export async function pushCloudWardrobe(
   };
 
   onProgress?.('正在寫入 Supabase 雲端資料庫...');
-  const { error } = await supabase
-    .from(SYNC_TABLE)
-    .upsert(
-      {
-        id: rowId,
-        payload: cloudPayload,
-        updated_at: nowIso,
-      },
-      { onConflict: 'id' }
-    );
+  const { error } = await runWithAbortTimeout(
+    (signal) =>
+      supabase
+        .from(SYNC_TABLE)
+        .upsert(
+          {
+            id: rowId,
+            payload: cloudPayload,
+            updated_at: nowIso,
+          },
+          { onConflict: 'id' }
+        )
+        .abortSignal(signal),
+    timeoutMs
+  );
 
   if (error) {
     throw new Error(error.message || '寫入 Supabase 雲端資料失敗');
@@ -402,8 +504,16 @@ export async function deleteCloudWardrobe(profileId) {
   ) {
     return;
   }
+  if (
+    isManualOfflineActive() ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    return;
+  }
   try {
-    await supabase.from(SYNC_TABLE).delete().eq('id', profileId);
+    await runWithAbortTimeout((signal) =>
+      supabase.from(SYNC_TABLE).delete().eq('id', profileId).abortSignal(signal)
+    );
   } catch (err) {
     console.warn('[Supabase] Failed to delete custom profile row:', err?.message);
   }
@@ -412,16 +522,27 @@ export async function deleteCloudWardrobe(profileId) {
 /**
  * Reads shared multi-profile registry from Supabase so Desktop & iPhone see the same user list.
  */
-export async function fetchCloudProfiles() {
+export async function fetchCloudProfiles({ timeoutMs = WEAK_SIGNAL_TIMEOUT_MS } = {}) {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, profiles: null };
   }
+  if (
+    isManualOfflineActive() ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    return { ok: false, profiles: null, offline: true };
+  }
   try {
-    const { data, error } = await supabase
-      .from(SYNC_TABLE)
-      .select('id, payload, updated_at')
-      .eq('id', PROFILES_REGISTRY_ROW_ID)
-      .maybeSingle();
+    const { data, error } = await runWithAbortTimeout(
+      (signal) =>
+        supabase
+          .from(SYNC_TABLE)
+          .select('id, payload, updated_at')
+          .eq('id', PROFILES_REGISTRY_ROW_ID)
+          .abortSignal(signal)
+          .maybeSingle(),
+      timeoutMs
+    );
 
     if (error) {
       return { ok: false, profiles: null, error: error.message };
@@ -435,33 +556,58 @@ export async function fetchCloudProfiles() {
     }
     return { ok: true, profiles: null };
   } catch (err) {
-    return { ok: false, profiles: null, error: err?.message };
+    return {
+      ok: false,
+      profiles: null,
+      error: err?.message,
+      isTimeout: Boolean(err?.isTimeout),
+      offline: Boolean(err?.isOfflineError),
+    };
   }
 }
 
 /**
  * Syncs the profile directory list to Supabase (`e_wardrobe_profiles_registry`).
  */
-export async function pushCloudProfiles(profiles) {
+export async function pushCloudProfiles(
+  profiles,
+  { timeoutMs = WEAK_SIGNAL_TIMEOUT_MS } = {}
+) {
   if (!isSupabaseConfigured || !supabase) return { ok: false };
+  if (
+    isManualOfflineActive() ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    return { ok: false, offline: true };
+  }
   try {
     const normalized = normalizeProfilesList(profiles);
     const nowIso = new Date().toISOString();
-    const { error } = await supabase
-      .from(SYNC_TABLE)
-      .upsert(
-        {
-          id: PROFILES_REGISTRY_ROW_ID,
-          payload: { profiles: normalized, updatedAt: nowIso },
-          updated_at: nowIso,
-        },
-        { onConflict: 'id' }
-      );
+    const { error } = await runWithAbortTimeout(
+      (signal) =>
+        supabase
+          .from(SYNC_TABLE)
+          .upsert(
+            {
+              id: PROFILES_REGISTRY_ROW_ID,
+              payload: { profiles: normalized, updatedAt: nowIso },
+              updated_at: nowIso,
+            },
+            { onConflict: 'id' }
+          )
+          .abortSignal(signal),
+      timeoutMs
+    );
     if (error) {
       return { ok: false, error: error.message };
     }
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err?.message };
+    return {
+      ok: false,
+      error: err?.message,
+      isTimeout: Boolean(err?.isTimeout),
+      offline: Boolean(err?.isOfflineError),
+    };
   }
 }

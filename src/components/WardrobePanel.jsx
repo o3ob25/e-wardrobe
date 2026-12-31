@@ -71,6 +71,7 @@ export default function WardrobePanel({
   const [advancedFilters, setAdvancedFilters] = useState({ ...DEFAULT_ADVANCED_FILTERS });
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
+  const [failedImgIds, setFailedImgIds] = useState(() => new Set());
   const draggingIdRef = useRef(null);
 
   const hasWearSort = Boolean(advancedFilters.wearSort && advancedFilters.wearSort !== 'default');
@@ -636,15 +637,32 @@ export default function WardrobePanel({
 
                   {/* Garment Preview Frame */}
                   <div className="relative mx-2 my-1 aspect-[4/4.1] bg-[#FAF9F6] border border-[#F0EDE6] flex items-center justify-center p-2.5 overflow-hidden">
-                    {item.mainImage ? (
+                    {item.mainImage && !failedImgIds.has(item.id) ? (
                       <img
                         src={item.mainImage}
                         alt={item.name}
                         loading="lazy"
                         decoding="async"
                         draggable={false}
+                        onError={() =>
+                          setFailedImgIds((prev) => {
+                            if (prev.has(item.id)) return prev;
+                            const next = new Set(prev);
+                            next.add(item.id);
+                            return next;
+                          })
+                        }
                         className="max-w-full max-h-full object-contain group-hover:scale-[1.04] transition-transform duration-300"
                       />
+                    ) : item.mainImage ? (
+                      <div className="w-full h-full bg-[#EFECE5] border border-[#E2DFD7] flex flex-col items-center justify-center gap-1 px-2 text-center select-none">
+                        <span className="font-mono text-[11px] font-bold text-[#52525B] tracking-wider">
+                          {itemCode || item.category}
+                        </span>
+                        <span className="text-[9.5px] text-[#71717A] leading-tight">
+                          縮圖未快取
+                        </span>
+                      </div>
                     ) : (
                       <GarmentIllustration
                         item={item}

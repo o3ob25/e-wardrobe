@@ -21,6 +21,10 @@ import {
   Smartphone,
   ChevronDown,
   ChevronUp,
+  Wifi,
+  WifiOff,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
 import {
   CHANGELOG_ENTRIES,
@@ -58,6 +62,17 @@ export default function SettingsModal({
   syncError = '',
   syncProgressText = '',
   isSupabaseConfigured = false,
+  isOffline = false,
+  manualOffline = false,
+  offlineStatusLabel = '正常連線',
+  cachedImageCount = 0,
+  pendingSyncCount = 0,
+  preloadingImages = false,
+  preloadProgressText = '',
+  onToggleManualOffline,
+  onPreloadThumbnails,
+  onClearOfflineCache,
+  onRetryPendingSync,
   onUpdateCurrentProfile,
   onForceCloudPush,
   onForceCloudPull,
@@ -429,6 +444,157 @@ export default function SettingsModal({
             )}
           </section>
 
+          {/* 離線模式 */}
+          <section
+            data-testid="settings-offline-section"
+            className="bg-white border border-[#E2DFD7] p-4 space-y-3 min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                {isOffline ? (
+                  <WifiOff className="w-4 h-4 text-[#9A5B32] shrink-0" />
+                ) : (
+                  <Wifi className="w-4 h-4 text-[#9A5B32] shrink-0" />
+                )}
+                <h4 className="text-xs font-bold tracking-wide text-[#18181B]">
+                  離線模式
+                </h4>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border ${
+                  isOffline
+                    ? 'bg-[#F4EAE2] border-[#9A5B32]/40 text-[#7C4421]'
+                    : 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {offlineStatusLabel}
+              </span>
+            </div>
+
+            {/* Manual Offline Toggle (two-way synced with TopNav Wi-Fi pill) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#18181B]">手動離線模式</p>
+                <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
+                  開啟後強制使用本機快取並停止所有對外網路請求，與頂部 Wi-Fi 開關即時同步；關閉時自動連線（弱訊號逾時 3 秒自動切換）。
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={manualOffline}
+                aria-label="手動離線模式"
+                data-testid="settings-manual-offline-switch"
+                onClick={() => onToggleManualOffline?.(!manualOffline)}
+                className="inline-flex items-center gap-2 shrink-0 cursor-pointer"
+              >
+                <span className="text-[10.5px] font-medium text-[#52525B] whitespace-nowrap">
+                  {manualOffline ? '已開啟' : '自動連線'}
+                </span>
+                <span
+                  className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                    manualOffline ? 'bg-[#9A5B32] justify-end' : 'bg-[#D8D4CB] justify-start'
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+                </span>
+              </button>
+            </div>
+
+            {/* Status Metrics Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <div className="bg-[#FAF9F6] border border-[#E2DFD7] px-2.5 py-2 min-w-0">
+                <p className="text-[10px] text-[#71717A]">目前連線狀態</p>
+                <p className="text-[11.5px] font-semibold text-[#18181B] mt-0.5 truncate">
+                  {offlineStatusLabel}
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] border border-[#E2DFD7] px-2.5 py-2 min-w-0">
+                <p className="text-[10px] text-[#71717A]">已快取圖片數</p>
+                <p className="font-mono text-[11.5px] font-semibold text-[#18181B] mt-0.5 tabular-nums">
+                  {cachedImageCount} 張
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] border border-[#E2DFD7] px-2.5 py-2 min-w-0">
+                <p className="text-[10px] text-[#71717A]">上次同步時間</p>
+                <p className="font-mono text-[11px] font-semibold text-[#18181B] mt-0.5 truncate tabular-nums">
+                  {formattedLastSync}
+                </p>
+              </div>
+              <div className="bg-[#FAF9F6] border border-[#E2DFD7] px-2.5 py-2 min-w-0">
+                <p className="text-[10px] text-[#71717A]">待同步項目數</p>
+                <p
+                  className={`font-mono text-[11.5px] font-semibold mt-0.5 tabular-nums ${
+                    pendingSyncCount > 0 ? 'text-[#9A5B32]' : 'text-[#18181B]'
+                  }`}
+                >
+                  {pendingSyncCount} 項
+                </p>
+              </div>
+            </div>
+
+            {preloadProgressText && (
+              <p className="text-[10.5px] text-[#9A5B32] font-mono tabular-nums">
+                {preloadProgressText}
+              </p>
+            )}
+
+            {pendingSyncCount > 0 && (
+              <p className="text-[10.5px] text-[#7C4421] bg-[#F4EAE2]/70 border border-[#9A5B32]/30 px-2.5 py-1.5 leading-relaxed">
+                尚有 <span className="font-mono font-semibold tabular-nums">{pendingSyncCount}</span> 項本機修改等待同步；為免遺失離線修改，請先恢復連線完成同步後再清除快取。
+              </p>
+            )}
+
+            {/* Utility Actions */}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={onPreloadThumbnails}
+                disabled={isOffline || preloadingImages}
+                title={
+                  isOffline
+                    ? '離線中無法下載新縮圖，恢復連線後即可預載'
+                    : '在背景補齊目前衣櫃所有縮圖快取'
+                }
+                className="px-3 py-1.5 bg-[#18181B] hover:bg-[#9A5B32] disabled:opacity-45 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                {preloadingImages ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{preloadingImages ? '預載縮圖中...' : '立即預載縮圖'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onClearOfflineCache}
+                disabled={pendingSyncCount > 0 || preloadingImages}
+                title={
+                  pendingSyncCount > 0
+                    ? '尚有未同步的離線修改，已禁止清除快取以防遺失變更'
+                    : '僅清除圖片及靜態檔案快取，保留待同步佇列與雲端資料'
+                }
+                className="px-3 py-1.5 bg-white hover:bg-[#FAF9F6] hover:border-red-400 hover:text-red-600 disabled:opacity-45 border border-[#D8D4CB] text-[#18181B] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>清除離線快取</span>
+              </button>
+
+              {pendingSyncCount > 0 && !manualOffline && (
+                <button
+                  type="button"
+                  onClick={onRetryPendingSync}
+                  disabled={syncStatus === 'syncing'}
+                  className="px-3 py-1.5 bg-[#F4EAE2] hover:bg-[#9A5B32] hover:text-white disabled:opacity-45 border border-[#9A5B32]/40 text-[#7C4421] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  <span>重試同步</span>
+                </button>
+              )}
+            </div>
+          </section>
+
           {/* 介面與工具 */}
           <section className="bg-white border border-[#E2DFD7] p-4 space-y-3 min-w-0">
             <div className="flex items-center gap-2">
@@ -511,16 +677,24 @@ export default function SettingsModal({
                 {isSupabaseConfigured ? (
                   <span
                     className={`inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border ${
-                      syncStatus === 'error'
+                      isOffline || syncStatus === 'offline'
+                        ? 'bg-[#F4EAE2] border-[#9A5B32]/40 text-[#7C4421]'
+                        : syncStatus === 'error'
                         ? 'bg-red-50 border-red-200 text-red-700'
                         : syncStatus === 'syncing'
                         ? 'bg-[#F4EAE2] border-[#9A5B32]/35 text-[#7C4421]'
                         : 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
                     }`}
                   >
-                    <Cloud className="w-3 h-3" />
+                    {isOffline || syncStatus === 'offline' ? (
+                      <WifiOff className="w-3 h-3" />
+                    ) : (
+                      <Cloud className="w-3 h-3" />
+                    )}
                     <span>
-                      {syncStatus === 'syncing'
+                      {isOffline || syncStatus === 'offline'
+                        ? offlineStatusLabel
+                        : syncStatus === 'syncing'
                         ? '同步中...'
                         : syncStatus === 'error'
                         ? '同步異常'
@@ -658,7 +832,8 @@ export default function SettingsModal({
                     <button
                       type="button"
                       onClick={onForceCloudPush}
-                      disabled={syncStatus === 'syncing'}
+                      disabled={syncStatus === 'syncing' || isOffline}
+                      title={isOffline ? '離線中暫不可用' : '將本機資料立即同步至雲端'}
                       className="px-2.5 py-1.5 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 border border-[#D8D4CB] hover:border-[#9A5B32] text-[#18181B] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                     >
                       <Upload className="w-3 h-3 text-[#9A5B32]" />
@@ -667,7 +842,8 @@ export default function SettingsModal({
                     <button
                       type="button"
                       onClick={onForceCloudPull}
-                      disabled={syncStatus === 'syncing'}
+                      disabled={syncStatus === 'syncing' || isOffline}
+                      title={isOffline ? '離線中暫不可用' : '從雲端重新拉取最新資料'}
                       className="px-2.5 py-1.5 bg-white hover:bg-[#F4EAE2] disabled:opacity-50 border border-[#D8D4CB] hover:border-[#9A5B32] text-[#18181B] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                     >
                       <Download className="w-3 h-3 text-[#9A5B32]" />
