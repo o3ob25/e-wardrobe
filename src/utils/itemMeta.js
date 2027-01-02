@@ -233,6 +233,8 @@ export function ensureItemsHaveCodes(items = []) {
     const reserved_date =
       typeof item.reserved_date === 'string' ? item.reserved_date.trim() : '';
 
+    const noBeltRequired = isPantsItem(item) && item.noBeltRequired === true;
+
     return {
       ...item,
       item_code: code,
@@ -240,6 +242,7 @@ export function ensureItemsHaveCodes(items = []) {
       thickness,
       reserved_note,
       reserved_date,
+      ...(noBeltRequired ? { noBeltRequired: true } : { noBeltRequired: false }),
     };
   });
 }
@@ -273,5 +276,33 @@ export function hasItemReservedMarker(item) {
     item &&
       ((typeof item.reserved_note === 'string' && item.reserved_note.trim()) ||
         (typeof item.reserved_date === 'string' && item.reserved_date.trim()))
+  );
+}
+
+/**
+ * Strict pants-only check: main category must be `下身` and sub-category must not be skirt-type (`裙`).
+ */
+export function isPantsItem(item) {
+  if (!item || item.category !== '下身') return false;
+  return !/裙/.test(String(item.sub_category || ''));
+}
+
+/**
+ * True only when the item is a pants item with `noBeltRequired === true`.
+ */
+export function isNoBeltRequired(item) {
+  return isPantsItem(item) && item?.noBeltRequired === true;
+}
+
+/**
+ * Checks whether an item is a belt accessory (`配飾 → 皮帶` or belt naming).
+ */
+export function isBeltAccessoryItem(item) {
+  if (!item) return false;
+  const isAcc = item.category === '配飾' || item.category === '配件';
+  if (!isAcc) return false;
+  return (
+    item.sub_category === '皮帶' ||
+    /皮帶|腰帶|\bbelt\b/i.test(`${item.name || ''} ${item.sub_category || ''}`)
   );
 }

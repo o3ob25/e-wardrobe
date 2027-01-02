@@ -62,6 +62,8 @@ import {
   saveAiProviderPreference,
   loadAiProviderPreference,
   sanitizeGeminiModelId,
+  loadDefaultStartTab,
+  saveDefaultStartTab,
 } from './utils/storage';
 import {
   MAIN_PROFILE_ID,
@@ -548,9 +550,18 @@ function WardrobeStudio({
 
   // Studio UI states
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
-  const [mobileTab, setMobileTab] = useState(
-    initialUrlParams?.canvasCodes?.length > 0 ? 'studio' : 'wardrobe'
-  ); // 'wardrobe' | 'studio' | 'ai'
+  const [defaultStartTab, setDefaultStartTab] = useState(() => loadDefaultStartTab());
+  const handleChangeDefaultStartTab = useCallback((nextTab) => {
+    const saved = saveDefaultStartTab(nextTab);
+    setDefaultStartTab(saved);
+  }, []);
+  const [mobileTab, setMobileTab] = useState(() => {
+    if (initialUrlParams?.canvasCodes?.length > 0) return 'studio';
+    if (!initialUrlParams?.view) {
+      return loadDefaultStartTab() === 'canvas' ? 'studio' : 'wardrobe';
+    }
+    return 'wardrobe';
+  }); // 'wardrobe' | 'studio' | 'ai'
   const [showMobileAiTab, setShowMobileAiTab] = useState(() => {
     try {
       const raw = localStorage.getItem('e_wardrobe_show_mobile_ai_tab_v1');
@@ -3810,6 +3821,8 @@ function WardrobeStudio({
           onOpenApiSettings={() => handleOpenModal('apiSettings')}
           showMobileAiTab={showMobileAiTab}
           onToggleShowMobileAiTab={handleToggleShowMobileAiTab}
+          defaultStartTab={defaultStartTab}
+          onChangeDefaultStartTab={handleChangeDefaultStartTab}
           onOpenCatalogView={() => handleSwitchTopView('catalog')}
           onExportJson={handleExportJson}
           onImportJsonFile={handleImportJsonFile}

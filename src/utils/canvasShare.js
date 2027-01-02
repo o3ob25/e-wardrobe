@@ -3,7 +3,7 @@
  * and safe AI Catalog exports (Markdown & JSON with ZERO secrets/API keys).
  */
 
-import { normalizeItemCode } from './itemMeta.js';
+import { normalizeItemCode, isNoBeltRequired } from './itemMeta.js';
 import { getPackingStatusMeta } from './travelCloset.js';
 
 export function canvasModeToUrlParam(canvasMode = 'flatlay') {
@@ -159,6 +159,9 @@ export function buildCatalogMarkdown(
       const u = usageMap[code];
       statusParts.push(u.wearCount > 0 ? `行程×${u.wearCount}次` : '未安排穿著');
     }
+    if (isNoBeltRequired(item)) {
+      statusParts.push('無須皮帶');
+    }
     if (item?.reserved_note || item?.reserved_date) {
       statusParts.push(
         `預留:${[item.reserved_date, item.reserved_note].filter(Boolean).join(' ')}`
@@ -210,6 +213,9 @@ export function buildCatalogSafeJson(
       reserved_note: item?.reserved_note || '',
       reserved_date: item?.reserved_date || '',
     };
+    if (isNoBeltRequired(item)) {
+      record.noBeltRequired = true;
+    }
     if (trip && tripItemMap[code]) {
       record.trip_packing_status = tripItemMap[code];
     }

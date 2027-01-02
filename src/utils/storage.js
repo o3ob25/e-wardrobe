@@ -32,10 +32,11 @@ import {
   ensureItemTaxonomy,
   migrateItemsTaxonomy,
 } from './taxonomy';
-import { ensureItemsHaveCodes, THICKNESS_OPTIONS } from './itemMeta';
+import { ensureItemsHaveCodes, THICKNESS_OPTIONS, isPantsItem } from './itemMeta';
 import { normalizeTravelData } from './travelCloset';
 
 export const STORAGE_KEY = 'e_wardrobe_data_v1';
+export const DEFAULT_START_TAB_KEY = 'e_wardrobe_default_start_tab';
 export const AI_PROVIDER_PREF_KEY_PREFIX = 'e_wardrobe_ai_provider_v1';
 export const DEFAULT_GEMINI_MODEL = ENV_GEMINI_MODEL || 'gemini-3.8-flash';
 export const DEFAULT_GEMINI_LITE_MODEL = ENV_GEMINI_LITE_MODEL || '';
@@ -46,6 +47,26 @@ export const DEFAULT_AI_PROVIDER =
   ENV_GEMINI_API_KEY && !ENV_OPENAI_API_KEY ? 'gemini' : 'openai';
 
 const VALID_AI_PROVIDERS = new Set(['gemini', 'openai']);
+const VALID_DEFAULT_START_TABS = new Set(['wardrobe', 'canvas']);
+
+export function loadDefaultStartTab() {
+  try {
+    const val = localStorage.getItem(DEFAULT_START_TAB_KEY);
+    return VALID_DEFAULT_START_TABS.has(val) ? val : 'wardrobe';
+  } catch {
+    return 'wardrobe';
+  }
+}
+
+export function saveDefaultStartTab(tab) {
+  const safeTab = VALID_DEFAULT_START_TABS.has(tab) ? tab : 'wardrobe';
+  try {
+    localStorage.setItem(DEFAULT_START_TAB_KEY, safeTab);
+  } catch {
+    // ignore storage quota errors
+  }
+  return safeTab;
+}
 
 export function sanitizeGeminiModelId(model) {
   const raw = String(model || '').trim();
@@ -490,6 +511,9 @@ export function parseBackupJson(rawText) {
             : {}),
           ...(typeof item.reserved_note === 'string' ? { reserved_note: item.reserved_note.trim() } : {}),
           ...(typeof item.reserved_date === 'string' ? { reserved_date: item.reserved_date.trim() } : {}),
+          ...(isPantsItem(item) && item.noBeltRequired === true
+            ? { noBeltRequired: true }
+            : {}),
           tempRange: String(item.tempRange || '全年'),
           fit: String(item.fit || '標準'),
           tags: Array.isArray(item.tags) ? item.tags.map(String) : [],

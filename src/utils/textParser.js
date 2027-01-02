@@ -5,7 +5,7 @@ import {
   isValidSubCategory,
   SUB_CATEGORY_TO_MAIN,
 } from './taxonomy.js';
-import { THICKNESS_OPTIONS } from './itemMeta.js';
+import { THICKNESS_OPTIONS, isPantsItem } from './itemMeta.js';
 
 /**
  * Maps free-text thickness words to canonical dropdown values (`薄` / `中` / `厚`).
@@ -180,6 +180,13 @@ export function parseQuickImportText(input) {
       } else if (/^(連結|網址|購買連結|商品連結|link|url|producturl)$/.test(key)) {
         result.productUrl = val;
         matchedFields++;
+      } else if (/^(無須皮帶|毋須皮帶|不需皮帶|不用皮帶|nobeltrequired|no\s*belt)$/.test(key)) {
+        if (/^(是|true|1|yes|y|✓|要|無須|毋須)$/i.test(val)) {
+          result.noBeltRequired = true;
+        } else if (/^(否|false|0|no|n|✗)$/i.test(val)) {
+          result.noBeltRequired = false;
+        }
+        matchedFields++;
       }
     }
   }
@@ -223,6 +230,9 @@ export function parseQuickImportText(input) {
 
   result.category = inferred.category;
   result.sub_category = inferred.sub_category;
+  if (typeof result.noBeltRequired === 'boolean' && !isPantsItem(result)) {
+    delete result.noBeltRequired;
+  }
 
   return { ok: true, data: result, matchedFields };
 }

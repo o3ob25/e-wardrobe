@@ -62,6 +62,8 @@ import {
   THICKNESS_OPTIONS,
   hasItemReservedMarker,
   normalizeItemCode,
+  isPantsItem,
+  isNoBeltRequired,
 } from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
@@ -158,6 +160,9 @@ export default function ItemDetailModal({
   const [fit, setFit] = useState(item.fit || '');
   const [material, setMaterial] = useState(item.material || '');
   const [thickness, setThickness] = useState(item.thickness || '');
+  const [noBeltRequired, setNoBeltRequired] = useState(
+    isPantsItem(initialTaxonomy) && item.noBeltRequired === true
+  );
   const [reservedNote, setReservedNote] = useState(item.reserved_note || '');
   const [reservedDate, setReservedDate] = useState(item.reserved_date || '');
   const [tagsText, setTagsText] = useState((item.tags || []).join(', '));
@@ -219,6 +224,7 @@ export default function ItemDetailModal({
     setFit(src.fit || '');
     setMaterial(src.material || '');
     setThickness(src.thickness || '');
+    setNoBeltRequired(isPantsItem(tax) && src.noBeltRequired === true);
     setReservedNote(src.reserved_note || '');
     setReservedDate(src.reserved_date || '');
     setTagsText((src.tags || []).join(', '));
@@ -283,6 +289,11 @@ export default function ItemDetailModal({
       color,
       tempRange,
       fit,
+      material,
+      thickness,
+      noBeltRequired: isPantsItem({ category, sub_category: subCategory }) && Boolean(noBeltRequired),
+      reserved_note: reservedNote,
+      reserved_date: reservedDate,
       tags: tagsText
         .split(/[,，、/#]+/)
         .map((t) => t.trim())
@@ -1116,6 +1127,8 @@ export default function ItemDetailModal({
       fit: fit.trim() || '標準',
       material: material.trim(),
       thickness: thickness.trim(),
+      noBeltRequired:
+        isPantsItem({ category, sub_category: resolvedSub }) && Boolean(noBeltRequired),
       reserved_note: reservedNote.trim(),
       reserved_date: reservedDate.trim(),
       tags,
@@ -1198,6 +1211,10 @@ export default function ItemDetailModal({
       color: color.trim() || item.color,
       tempRange: tempRange.trim() || item.tempRange,
       fit: fit.trim() || item.fit,
+      material: material.trim(),
+      thickness: thickness.trim(),
+      noBeltRequired:
+        isPantsItem({ category, sub_category: subCategory }) && Boolean(noBeltRequired),
       tags: parsedTags,
       seasons,
       ...(wardrobeBin ? { wardrobeBin } : {}),
@@ -1425,6 +1442,15 @@ export default function ItemDetailModal({
                           {thickness.trim() || '未指定'}
                         </p>
                       </div>
+
+                      {isNoBeltRequired({ category, sub_category: subCategory, noBeltRequired }) && (
+                        <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
+                          <p className="text-[10.5px] font-medium text-[#71717A]">皮帶需求</p>
+                          <span className="px-2 py-0.5 bg-[#FAF4EE] border border-[#D8B296]/70 text-[10.5px] font-semibold text-[#7C4421]">
+                            無須皮帶
+                          </span>
+                        </div>
+                      )}
 
                       <div className="col-span-2 pt-1 border-t border-[#F0EDE6] flex items-center justify-between gap-2">
                         <p className="text-[10.5px] font-medium text-[#71717A]">上次着過</p>
@@ -1696,6 +1722,14 @@ export default function ItemDetailModal({
                       {thickness.trim() || '未指定'}
                     </p>
                   </div>
+                  {isNoBeltRequired({ category, sub_category: subCategory, noBeltRequired }) && (
+                    <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2 min-w-0">
+                      <span className="text-[10px] text-[#71717A] shrink-0">皮帶需求</span>
+                      <span className="px-2 py-0.5 bg-[#FAF4EE] border border-[#D8B296]/70 text-[10.5px] font-semibold text-[#7C4421] shrink-0">
+                        無須皮帶
+                      </span>
+                    </div>
+                  )}
                   <div className="col-span-2 pt-1.5 border-t border-[#F0EDE6] flex items-center justify-between gap-2 min-w-0">
                     <span className="text-[10px] text-[#71717A] shrink-0">上次着過</span>
                     <span className="text-[11px] font-mono font-semibold text-[#18181B] tabular-nums inline-flex items-center gap-1 min-w-0 truncate">
@@ -2624,6 +2658,29 @@ export default function ItemDetailModal({
                       </select>
                     </div>
                   </div>
+
+                  {isPantsItem({ category, sub_category: subCategory }) && (
+                    <div className="min-w-0 w-full flex items-center justify-between gap-3 px-3 py-2 bg-white border border-[#E2DFD7]">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-[#18181B]">無須皮帶</p>
+                        <p className="text-[10.5px] text-[#71717A] leading-tight mt-0.5">
+                          鬆緊腰／抽繩等毋須配皮帶褲款
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={noBeltRequired}
+                        aria-label="無須皮帶"
+                        onClick={() => setNoBeltRequired((prev) => !prev)}
+                        className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer ${
+                          noBeltRequired ? 'bg-[#9A5B32] justify-end' : 'bg-[#D8D4CB] justify-start'
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+                      </button>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 w-full">
                     <div className="min-w-0">

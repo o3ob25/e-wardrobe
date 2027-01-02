@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { CATEGORIES } from '../data/defaultWardrobe';
 import { getSubCategoriesForMain } from '../utils/taxonomy';
-import { normalizeItemCode } from '../utils/itemMeta';
+import { normalizeItemCode, isNoBeltRequired } from '../utils/itemMeta';
 import {
   getTripItemsForTrip,
   getTripCodeSet,
@@ -83,7 +83,8 @@ export default function CatalogView({
       if (!itemMatchesAdvancedFilters(it, filters, { activeTripCodeSet })) return false;
       if (!q) return true;
       const tagsText = (it.tags || []).join(' ');
-      const hay = `${it.item_code || ''} ${it.brand || ''} ${it.name} ${it.category} ${it.sub_category || ''} ${it.color} ${it.material || ''} ${it.thickness || ''} ${it.fit} ${it.tempRange} ${tagsText} ${it.reserved_note || ''}`.toLowerCase();
+      const noBeltText = isNoBeltRequired(it) ? '無須皮帶' : '';
+      const hay = `${it.item_code || ''} ${it.brand || ''} ${it.name} ${it.category} ${it.sub_category || ''} ${it.color} ${it.material || ''} ${it.thickness || ''} ${it.fit} ${it.tempRange} ${tagsText} ${noBeltText} ${it.reserved_note || ''}`.toLowerCase();
       return hay.includes(q);
     });
   }, [items, activeCat, activeSub, filters, activeTripCodeSet, searchQuery]);
@@ -302,6 +303,7 @@ export default function CatalogView({
                   const statusBits = [];
                   if (tEntry) statusBits.push(getPackingStatusMeta(tEntry.packing_status).shortLabel);
                   if (uStat) statusBits.push(uStat.wearCount > 0 ? `×${uStat.wearCount}次` : '未安排');
+                  if (isNoBeltRequired(item)) statusBits.push('無須皮帶');
                   if (item.reserved_note || item.reserved_date) {
                     statusBits.push(
                       `預留:${[item.reserved_date, item.reserved_note].filter(Boolean).join(' ')}`

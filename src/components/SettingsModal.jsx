@@ -92,6 +92,8 @@ export default function SettingsModal({
   onOpenApiSettings,
   showMobileAiTab = true,
   onToggleShowMobileAiTab,
+  defaultStartTab = 'wardrobe',
+  onChangeDefaultStartTab,
   onOpenCatalogView,
   onExportJson,
   onImportJsonFile,
@@ -655,6 +657,46 @@ export default function SettingsModal({
                     <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
                   </span>
                 </button>
+              </div>
+
+              {/* Default Start Tab Setting */}
+              <div className="pt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#18181B]">
+                    預設啟動頁
+                  </p>
+                  <p className="text-[11px] text-[#71717A] mt-0.5 leading-relaxed">
+                    一開啟 App 預設顯示的分頁（主要適用於手機版及窄螢幕）
+                  </p>
+                </div>
+                <div
+                  role="group"
+                  aria-label="預設啟動頁"
+                  className="inline-flex items-center p-0.5 rounded-full bg-[#EFECE5] border border-[#E2DFD7] self-start sm:self-auto shrink-0"
+                >
+                  {[
+                    { id: 'wardrobe', label: '衣櫃清單' },
+                    { id: 'canvas', label: '穿搭畫布' },
+                  ].map((opt) => {
+                    const active = defaultStartTab === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`default-start-tab-${opt.id}`}
+                        onClick={() => onChangeDefaultStartTab?.(opt.id)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#18181B] text-white shadow-sm'
+                            : 'text-[#52525B] hover:text-[#18181B]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>

@@ -34,6 +34,7 @@ import {
   computeProportionCompactMaxHeightPx,
 } from '../utils/responsiveCanvas';
 import { CANVAS_DRAG_ITEM_MIME } from '../utils/wardrobeSort';
+import { isNoBeltRequired, isBeltAccessoryItem } from '../utils/itemMeta';
 
 function ProportionGuideOverlay() {
   return (
@@ -471,6 +472,16 @@ export default function CanvasStudio({
     () => pinnedItemIds.map((id) => itemMap[id]).filter(Boolean),
     [pinnedItemIds, itemMap]
   );
+
+  const [dismissedBeltHintKey, setDismissedBeltHintKey] = useState('');
+  const beltConflictKey = React.useMemo(() => {
+    const resolved = canvasItems.map((ci) => itemMap[ci.itemId]).filter(Boolean);
+    const noBeltPants = resolved.filter((g) => isNoBeltRequired(g));
+    const belts = resolved.filter((g) => isBeltAccessoryItem(g));
+    if (noBeltPants.length === 0 || belts.length === 0) return '';
+    return `${noBeltPants.map((g) => g.id).sort().join(',')}|${belts.map((g) => g.id).sort().join(',')}`;
+  }, [canvasItems, itemMap]);
+  const showNoBeltHint = Boolean(beltConflictKey && dismissedBeltHintKey !== beltConflictKey);
 
   const handlePointerDown = (e, ci) => {
     e.stopPropagation();
@@ -1426,6 +1437,28 @@ export default function CanvasStudio({
             className="text-[10.5px] font-semibold text-[#7C4421] hover:text-red-700 underline underline-offset-2 whitespace-nowrap shrink-0"
           >
             清除鎖定
+          </button>
+        </div>
+      )}
+
+      {/* Non-blocking hint when pants marked noBeltRequired is paired with a belt */}
+      {showNoBeltHint && (
+        <div
+          role="status"
+          data-testid="canvas-nobelt-hint"
+          className="px-3 sm:px-4 py-1.5 bg-[#FAF4EE] border-t border-[#D8B296]/60 flex items-center justify-between gap-2 shrink-0"
+        >
+          <span className="text-[11px] font-medium text-[#7C4421] min-w-0 truncate">
+            此褲標記為無須皮帶
+          </span>
+          <button
+            type="button"
+            onClick={() => setDismissedBeltHintKey(beltConflictKey)}
+            aria-label="忽略提示"
+            title="忽略提示"
+            className="p-0.5 text-[#9A5B32]/80 hover:text-[#7C4421] shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}

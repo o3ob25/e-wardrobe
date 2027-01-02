@@ -20,6 +20,7 @@ import {
   TAXONOMY_MAP,
   inferTaxonomyForItem,
 } from './taxonomy.js';
+import { isNoBeltRequired } from './itemMeta.js';
 
 /**
  * 專業男裝穿搭憲法（System Prompt・繁體中文香港書面語）
@@ -2829,6 +2830,7 @@ export function buildStylingPrompt({
         if (pinnedItemIds.includes(i.id)) badges.push('📌必穿鎖定');
         if (isRelaxedBaseTeeCandidate(i, temp)) badges.push('14-24°C內搭候選');
         if (isRelaxedTransitionalShortsCandidate(i, temp)) badges.push('18-26°C上長下短候選');
+        if (isNoBeltRequired(i)) badges.push('無須皮帶');
         const badgeStr = badges.length ? ` [${badges.join(' / ')}]` : '';
         return `  - [${i.id}]${badgeStr} ${
           i.brand?.trim() ? `[${i.brand.trim()}] ` : ''
@@ -2849,7 +2851,7 @@ export function buildStylingPrompt({
       (i) =>
         `${i.brand?.trim() ? `${i.brand.trim()} ` : ''}${i.name}（${i.category}${
           i.sub_category ? `·${i.sub_category}` : ''
-        }／${i.color}）`
+        }／${i.color}${isNoBeltRequired(i) ? '／無須皮帶' : ''}）`
     );
 
   const cityLabel = weather?.cityName || '香港';
@@ -2863,7 +2865,7 @@ export function buildStylingPrompt({
           '📌 用戶指定必穿單品（固定不可更換、不可移除）：',
           ...pinnedItems.map(
             (p) =>
-              `  - [${p.id}] ${p.brand?.trim() ? `[${p.brand.trim()}] ` : ''}${p.name}（主分類：${p.category}${
+              `  - [${p.id}] ${isNoBeltRequired(p) ? '[無須皮帶] ' : ''}${p.brand?.trim() ? `[${p.brand.trim()}] ` : ''}${p.name}（主分類：${p.category}${
                 p.sub_category ? `｜細分類：${p.sub_category}` : ''
               }｜顏色：${p.color}｜版型：${p.fit}｜標籤：${(p.tags || []).join('、')}）`
           ),
@@ -2910,6 +2912,10 @@ export function buildStylingPrompt({
       ? `🔁 防重複輪換（最近 3 次已推薦過，請優先避開改搭其他單品）：${recentAvoidNames.join('、')}`
       : '';
 
+  const noBeltRuleBlock = visibleItems.some((i) => isNoBeltRequired(i))
+    ? '皮帶規則：遇到標記「無須皮帶」的褲款（鬆緊腰／抽繩等）時，避免主動搭配皮帶。'
+    : '';
+
   const smartCasualRuleBlock = buildSmartCasualRuleBlock(isSmartCasual);
 
   return [
@@ -2935,6 +2941,7 @@ export function buildStylingPrompt({
     smartCasualRuleBlock,
     summerRuleBlock,
     relaxedPoolBlock,
+    noBeltRuleBlock,
     pinnedBlock,
     recentAvoidBlock,
     isSmartCasual

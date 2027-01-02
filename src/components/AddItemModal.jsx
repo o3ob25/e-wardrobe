@@ -47,6 +47,7 @@ import {
   generateNextItemCode,
   inferDefaultMaterial,
   inferDefaultThickness,
+  isPantsItem,
 } from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
@@ -79,6 +80,7 @@ export default function AddItemModal({
   const [tagsText, setTagsText] = useState('');
   const [material, setMaterial] = useState('');
   const [thickness, setThickness] = useState('');
+  const [noBeltRequired, setNoBeltRequired] = useState(false);
   const [reservedNote, setReservedNote] = useState('');
   const [reservedDate, setReservedDate] = useState('');
   const [seasons, setSeasons] = useState(['summer', 'spring_autumn']);
@@ -669,6 +671,9 @@ export default function AddItemModal({
     if (d.color) setColor(d.color);
     if (d.material) setMaterial(d.material);
     if (d.thickness) setThickness(d.thickness);
+    if (typeof d.noBeltRequired === 'boolean') {
+      setNoBeltRequired(d.noBeltRequired);
+    }
     if (d.tempRange) setTempRange(d.tempRange);
     if (d.fit) setFit(d.fit);
     if (d.tags.length > 0) setTagsText(d.tags.join(', '));
@@ -738,6 +743,9 @@ export default function AddItemModal({
       thickness.trim() ||
       inferDefaultThickness({ brand, name, category, sub_category: resolvedSub, fit, tempRange, tags });
 
+    const resolvedNoBeltRequired =
+      isPantsItem({ category, sub_category: resolvedSub }) && Boolean(noBeltRequired);
+
     const newItem = {
       id: `item-${Date.now()}`,
       item_code: nextCode,
@@ -750,6 +758,7 @@ export default function AddItemModal({
       fit: fit.trim() || '標準',
       material: resolvedMaterial,
       thickness: resolvedThickness,
+      noBeltRequired: resolvedNoBeltRequired,
       reserved_note: reservedNote.trim(),
       reserved_date: reservedDate.trim(),
       tags: tags.length > 0 ? tags : ['韓系日常'],
@@ -1543,6 +1552,29 @@ export default function AddItemModal({
                   </select>
                 </div>
               </div>
+
+              {isPantsItem({ category, sub_category: subCategory }) && (
+                <div className="min-w-0 w-full flex items-center justify-between gap-3 px-3 py-2 bg-white border border-[#E2DFD7]">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#18181B]">無須皮帶</p>
+                    <p className="text-[10.5px] text-[#71717A] leading-tight mt-0.5">
+                      鬆緊腰／抽繩等毋須配皮帶褲款
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={noBeltRequired}
+                    aria-label="無須皮帶"
+                    onClick={() => setNoBeltRequired((prev) => !prev)}
+                    className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer ${
+                      noBeltRequired ? 'bg-[#9A5B32] justify-end' : 'bg-[#D8D4CB] justify-start'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 w-full">
                 <div className="min-w-0">
