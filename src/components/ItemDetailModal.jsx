@@ -67,6 +67,7 @@ import {
 } from '../utils/itemMeta';
 import GarmentIllustration from './GarmentIllustration';
 import ImageCropModal from './ImageCropModal';
+import ImageLightboxModal from './ImageLightboxModal';
 
 const CHECKERBOARD_BG_STYLE = {
   backgroundColor: '#FFFFFF',
@@ -194,7 +195,7 @@ export default function ItemDetailModal({
   const [backImageNote, setBackImageNote] = useState('');
   const [backImageError, setBackImageError] = useState('');
   const [processingInspo, setProcessingInspo] = useState(false);
-  const [lightboxImg, setLightboxImg] = useState(null);
+  const [lightboxState, setLightboxState] = useState(null);
   const [cropTarget, setCropTarget] = useState(null);
   const [pasteTarget, setPasteTarget] = useState(item.mainImage ? 'inspo' : 'main');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -362,8 +363,8 @@ export default function ItemDetailModal({
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (lightboxImg) {
-          setLightboxImg(null);
+        if (lightboxState) {
+          setLightboxState(null);
         } else if (cropTarget) {
           setCropTarget(null);
         } else if (isEditing) {
@@ -373,7 +374,7 @@ export default function ItemDetailModal({
         }
         return;
       }
-      if (!isEditing && !lightboxImg && mainImage && backImage) {
+      if (!isEditing && !lightboxState && mainImage && backImage) {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
         }
@@ -381,7 +382,49 @@ export default function ItemDetailModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [backImage, cropTarget, handleCancelEdit, isEditing, lightboxImg, mainImage, onClose]);
+  }, [backImage, cropTarget, handleCancelEdit, isEditing, lightboxState, mainImage, onClose]);
+
+  const openGarmentLightbox = useCallback(
+    (requestedIndex = 0) => {
+      const slides = [];
+      if (mainImage) {
+        slides.push({
+          src: mainImage,
+          label: backImage ? '主單品圖 · 正面' : '主單品圖',
+          isCutout: true,
+        });
+      }
+      if (backImage) {
+        slides.push({
+          src: backImage,
+          label: mainImage ? '主單品圖 · 背面' : '主單品圖 · 背面',
+          isCutout: true,
+        });
+      }
+      if (slides.length === 0) return;
+      const safeIdx = Math.max(0, Math.min(requestedIndex, slides.length - 1));
+      setLightboxState({ slides, initialIndex: safeIdx });
+    },
+    [backImage, mainImage]
+  );
+
+  const openInspoLightbox = useCallback(
+    (requestedIndex = 0) => {
+      if (!Array.isArray(inspoImages) || inspoImages.length === 0) return;
+      const total = inspoImages.length;
+      const slides = inspoImages
+        .map((src, idx) => ({
+          src,
+          label: total > 1 ? `買家上身實拍 ${idx + 1}/${total}` : '買家上身實拍',
+          isCutout: false,
+        }))
+        .filter((s) => Boolean(s.src));
+      if (slides.length === 0) return;
+      const safeIdx = Math.max(0, Math.min(requestedIndex, slides.length - 1));
+      setLightboxState({ slides, initialIndex: safeIdx });
+    },
+    [inspoImages]
+  );
 
   const handleCategoryChange = (nextMain) => {
     setCategory(nextMain);
@@ -1034,7 +1077,7 @@ export default function ItemDetailModal({
   // Edit-Mode Clipboard Paste handler: protects existing mainImage by routing default Cmd+V/Ctrl+V to Inspo photos
   const handlePasteEvent = useCallback(
     (e) => {
-      if (!isEditing || cropTarget || lightboxImg) return;
+      if (!isEditing || cropTarget || lightboxState) return;
       const activeEl = document.activeElement;
       const activeTag = activeEl?.tagName;
       if (
@@ -1066,7 +1109,7 @@ export default function ItemDetailModal({
       handleProcessBackSource,
       handleProcessMainBlob,
       isEditing,
-      lightboxImg,
+      lightboxState,
       pasteTarget,
     ]
   );
@@ -1301,19 +1344,40 @@ export default function ItemDetailModal({
                   {/* Left Image Column (Read-Only: Strict Single Photo at a Time + Switcher only when 2 images exist) */}
                   <div className="col-span-5 space-y-2.5">
                     <div
-                      className="aspect-square border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden"
+                      role={displayedImage ? 'button' : undefined}
+                      tabIndex={displayedImage ? 0 : undefined}
+                      aria-label={displayedImage ? '放大檢視主單品圖' : undefined}
+                      data-testid="desktop-main-image-zoom-trigger"
+                      onClick={() => displayedImage && openGarmentLightbox(activeImageIndex)}
+                      onKeyDown={(e) => {
+                        if (displayedImage && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          openGarmentLightbox(activeImageIndex);
+                        }
+                      }}
+                      className={`group aspect-square border border-[#E2DFD7] relative flex items-center justify-center p-4 overflow-hidden ${
+                        displayedImage ? 'cursor-zoom-in' : ''
+                      }`}
                       style={displayedImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }}
                     >
                       {displayedImage ? (
-                        <img
-                          src={displayedImage}
-                          alt={
-                            hasDualImages
-                              ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
-                              : name || item.name
-                          }
-                          className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
-                        />
+                        <>
+                          <img
+                            src={displayedImage}
+                            alt={
+                              hasDualImages
+                                ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
+                                : name || item.name
+                            }
+                            className="max-w-full max-h-full object-contain drop-shadow-sm select-none transition-transform duration-200 group-hover:scale-[1.03]"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-2 right-2 w-6 h-6 rounded-full bg-[#18181B]/65 text-white flex items-center justify-center opacity-70 group-hover:opacity-100 transition-opacity shadow-sm"
+                          >
+                            <ZoomIn className="w-3.5 h-3.5" />
+                          </span>
+                        </>
                       ) : (
                         <GarmentIllustration item={draftPreview} className="w-4/5 h-4/5" />
                       )}
@@ -1325,7 +1389,10 @@ export default function ItemDetailModal({
                           </span>
                           <button
                             type="button"
-                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
+                            }}
                             aria-label="上一張相片"
                             className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#E2DFD7] shadow-sm flex items-center justify-center transition-colors"
                           >
@@ -1333,7 +1400,10 @@ export default function ItemDetailModal({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
+                            }}
                             aria-label="下一張相片"
                             className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 hover:bg-[#18181B] text-[#18181B] hover:text-white border border-[#E2DFD7] shadow-sm flex items-center justify-center transition-colors"
                           >
@@ -1344,7 +1414,10 @@ export default function ItemDetailModal({
                               <button
                                 key={idx}
                                 type="button"
-                                onClick={() => setActiveImageIndex(idx)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveImageIndex(idx);
+                                }}
                                 aria-label={idx === 0 ? '檢視正面相片' : '檢視背面相片'}
                                 className={`h-1.5 rounded-full transition-all ${
                                   activeImageIndex === idx
@@ -1536,13 +1609,14 @@ export default function ItemDetailModal({
                           <img
                             src={imgSrc}
                             alt={`買家參考圖 ${idx + 1}`}
-                            className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300"
-                            onClick={() => setLightboxImg(imgSrc)}
+                            className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                            onClick={() => openInspoLightbox(idx)}
                           />
                           <button
                             type="button"
-                            onClick={() => setLightboxImg(imgSrc)}
-                            className="absolute bottom-1.5 left-1.5 p-1 bg-[#18181B]/75 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => openInspoLightbox(idx)}
+                            aria-label={`放大檢視買家上身實拍 ${idx + 1}`}
+                            className="absolute bottom-1.5 right-1.5 p-1 rounded-full bg-[#18181B]/70 hover:bg-[#18181B] text-white opacity-80 group-hover:opacity-100 transition-opacity"
                             title="放大檢視"
                           >
                             <ZoomIn className="w-3 h-3" />
@@ -1585,21 +1659,42 @@ export default function ItemDetailModal({
                 <div className="flex items-start gap-3 min-w-0 w-full">
                   <div className="w-[108px] shrink-0 space-y-1">
                     <div
-                      className="w-[108px] h-[108px] relative rounded-lg border border-[#E2DFD7] flex items-center justify-center p-1.5 overflow-hidden"
+                      role={displayedImage ? 'button' : undefined}
+                      tabIndex={displayedImage ? 0 : undefined}
+                      aria-label={displayedImage ? '放大檢視主單品圖' : undefined}
+                      data-testid="mobile-main-image-zoom-trigger"
+                      onClick={() => displayedImage && openGarmentLightbox(activeImageIndex)}
+                      onKeyDown={(e) => {
+                        if (displayedImage && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          openGarmentLightbox(activeImageIndex);
+                        }
+                      }}
+                      className={`w-[108px] h-[108px] relative rounded-lg border border-[#E2DFD7] flex items-center justify-center p-1.5 overflow-hidden ${
+                        displayedImage ? 'cursor-zoom-in active:scale-[0.98] transition-transform' : ''
+                      }`}
                       style={
                         displayedImage ? CHECKERBOARD_BG_STYLE : { backgroundColor: '#FFFFFF' }
                       }
                     >
                       {displayedImage ? (
-                        <img
-                          src={displayedImage}
-                          alt={
-                            hasDualImages
-                              ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
-                              : name || item.name
-                          }
-                          className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
-                        />
+                        <>
+                          <img
+                            src={displayedImage}
+                            alt={
+                              hasDualImages
+                                ? `${name || item.name}（${activeImageIndex === 1 ? '背面' : '正面'}）`
+                                : name || item.name
+                            }
+                            className="max-w-full max-h-full object-contain drop-shadow-sm select-none"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#18181B]/65 text-white flex items-center justify-center shadow-sm"
+                          >
+                            <ZoomIn className="w-2.5 h-2.5" />
+                          </span>
+                        </>
                       ) : (
                         <GarmentIllustration item={draftPreview} className="w-4/5 h-4/5" />
                       )}
@@ -1608,7 +1703,10 @@ export default function ItemDetailModal({
                         <>
                           <button
                             type="button"
-                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
+                            }}
                             aria-label="上一張相片"
                             className="absolute left-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/90 text-[#18181B] border border-[#E2DFD7] flex items-center justify-center shadow-sm"
                           >
@@ -1616,7 +1714,10 @@ export default function ItemDetailModal({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setActiveImageIndex((prev) => (prev === 0 ? 1 : 0))}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveImageIndex((prev) => (prev === 0 ? 1 : 0));
+                            }}
                             aria-label="下一張相片"
                             className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/90 text-[#18181B] border border-[#E2DFD7] flex items-center justify-center shadow-sm"
                           >
@@ -1627,7 +1728,10 @@ export default function ItemDetailModal({
                               <button
                                 key={idx}
                                 type="button"
-                                onClick={() => setActiveImageIndex(idx)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveImageIndex(idx);
+                                }}
                                 aria-label={idx === 0 ? '檢視正面相片' : '檢視背面相片'}
                                 className={`h-1 rounded-full transition-all ${
                                   activeImageIndex === idx
@@ -1789,14 +1893,22 @@ export default function ItemDetailModal({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => setLightboxImg(imgSrc)}
-                          className="w-11 h-14 shrink-0 rounded border border-[#E2DFD7] overflow-hidden bg-white"
+                          onClick={() => openInspoLightbox(idx)}
+                          aria-label={`放大檢視買家上身實拍 ${idx + 1}`}
+                          data-testid={`mobile-inspo-thumb-${idx}`}
+                          className="relative w-11 h-14 shrink-0 rounded border border-[#E2DFD7] overflow-hidden bg-white cursor-zoom-in active:scale-95 transition-transform"
                         >
                           <img
                             src={imgSrc}
                             alt={`買家參考圖 ${idx + 1}`}
                             className="w-full h-full object-cover"
                           />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#18181B]/65 text-white flex items-center justify-center"
+                          >
+                            <ZoomIn className="w-2 h-2" />
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -2812,13 +2924,14 @@ export default function ItemDetailModal({
                         <img
                           src={imgSrc}
                           alt={`買家參考圖 ${idx + 1}`}
-                          className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300"
-                          onClick={() => setLightboxImg(imgSrc)}
+                          className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                          onClick={() => openInspoLightbox(idx)}
                         />
                         <button
                           type="button"
-                          onClick={() => setLightboxImg(imgSrc)}
-                          className="absolute bottom-1.5 left-1.5 p-1 bg-[#18181B]/75 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => openInspoLightbox(idx)}
+                          aria-label={`放大檢視買家上身實拍 ${idx + 1}`}
+                          className="absolute bottom-1.5 left-1.5 p-1 rounded-full bg-[#18181B]/70 text-white opacity-80 group-hover:opacity-100 transition-opacity"
                           title="放大檢視"
                         >
                           <ZoomIn className="w-3 h-3" />
@@ -2913,27 +3026,13 @@ export default function ItemDetailModal({
           />
         )}
 
-      {/* Lightbox Preview for Inspo Photo */}
-      {lightboxImg && (
-        <div
-          onClick={() => setLightboxImg(null)}
-          className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxImg(null)}
-            aria-label="關閉大圖預覽"
-            className="absolute top-4 right-4 p-2 bg-white/15 hover:bg-white/30 text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxImg}
-            alt="實拍大圖"
-            className="max-w-full max-h-[88vh] object-contain border border-white/20"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
+      {/* Full-Screen Image Lightbox (Portal above ItemDetailModal & Mobile Nav) */}
+      {lightboxState && (
+        <ImageLightboxModal
+          slides={lightboxState.slides}
+          initialIndex={lightboxState.initialIndex}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </div>
   );
